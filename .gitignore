@@ -1,0 +1,15 @@
+.gradle/
+.gradle-user/
+build/
+out/
+run/
+run-data/
+.idea/
+*.iml
+*.log
+.env
+.tmp-*/
+output/
+/docs/
+__pycache__/
+*.pyc

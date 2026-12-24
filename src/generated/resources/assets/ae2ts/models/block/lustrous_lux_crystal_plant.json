@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cross",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "cross": "ae2ts:block/lustrous_lux_crystal_plant_sheen"
+  }
+}

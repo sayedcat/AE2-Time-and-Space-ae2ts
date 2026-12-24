@@ -1,0 +1,7 @@
+{
+  "includes":["../common/common.json"],
+  "generatedBackground": {"width":520,"height":326},
+  "slots": {
+    "CONFIG":{"left":12,"top":36}
+  }
+}

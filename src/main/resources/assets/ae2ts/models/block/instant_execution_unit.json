@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ae2ts:block/instant_execution_unit/front",
+    "north": "ae2ts:block/instant_execution_unit/front",
+    "south": "ae2ts:block/instant_execution_unit/back",
+    "east": "ae2ts:block/instant_execution_unit/side",
+    "west": "ae2ts:block/instant_execution_unit/side",
+    "up": "ae2ts:block/instant_execution_unit/top",
+    "down": "ae2ts:block/instant_execution_unit/bottom"
+  }
+}

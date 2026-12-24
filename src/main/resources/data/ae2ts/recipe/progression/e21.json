@@ -1,0 +1,51 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "engraver",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "ae2ts:time_engraver"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "ae2:pattern_provider"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:time_memory_unit"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:time_parallel_unit"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:lux_crystal_block"
+      },
+      "count": 32
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:time_storage_component_64k"
+      },
+      "count": 2
+    }
+  ],
+  "result": {
+    "item": {
+      "id": "ae2ts:spacetime_assembly_unit"
+    },
+    "count": 1
+  },
+  "ticks": 1280,
+  "energy": 1310720,
+  "time_mb": 0
+}

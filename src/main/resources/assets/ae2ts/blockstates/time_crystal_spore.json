@@ -1,0 +1,30 @@
+{
+  "variants": {
+    "facing=up": {
+      "model": "ae2ts:block/time_crystal_spore"
+    },
+    "facing=down": {
+      "model": "ae2ts:block/time_crystal_spore",
+      "x": 180
+    },
+    "facing=north": {
+      "model": "ae2ts:block/time_crystal_spore",
+      "x": 90
+    },
+    "facing=east": {
+      "model": "ae2ts:block/time_crystal_spore",
+      "x": 90,
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ae2ts:block/time_crystal_spore",
+      "x": 90,
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ae2ts:block/time_crystal_spore",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

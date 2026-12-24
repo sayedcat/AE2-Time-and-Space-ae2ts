@@ -1,0 +1,39 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "injector",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "ae2ts:time_injector"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:time_injected_crystal_block"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:piston"
+      },
+      "count": 64
+    },
+    {
+      "ingredient": {
+        "item": "ae2:inscriber"
+      },
+      "count": 64
+    }
+  ],
+  "result": {
+    "item": {
+      "id": "ae2ts:time_engraver"
+    },
+    "count": 1
+  },
+  "ticks": 640,
+  "energy": 81920,
+  "time_mb": 0
+}

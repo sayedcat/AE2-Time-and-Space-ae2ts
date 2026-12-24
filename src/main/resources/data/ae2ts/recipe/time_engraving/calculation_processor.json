@@ -1,0 +1,11 @@
+{
+  "type": "ae2ts:time_engraving",
+  "ingredient": {
+    "item": "ae2:quartz_block"
+  },
+  "result": {
+    "id": "ae2:calculation_processor",
+    "count": 4
+  },
+  "ticks": 80
+}

@@ -1,0 +1,18 @@
+{
+  "type": "ae2ts:interface_production",
+  "tier": 0,
+  "time_mb": 30000,
+  "amount": 1000,
+  "kind": "mother",
+  "form": "part",
+  "targets": [
+    "ae2ts:entropy_reduced_damaged_time_crystal_mother_rock",
+    "ae2ts:entropy_reduced_cracked_time_crystal_mother_rock",
+    "ae2ts:entropy_reduced_flawed_time_crystal_mother_rock",
+    "ae2ts:entropy_increased_flawless_time_crystal_mother_rock"
+  ],
+  "results": [
+    "ae2ts:time_crystal"
+  ],
+  "marker_per_item": 0
+}

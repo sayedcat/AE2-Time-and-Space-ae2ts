@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "ae2ts:polished_time_crystal_block"
+  },
+  "result": {
+    "id": "ae2ts:polished_time_crystal_pillar",
+    "count": 1
+  }
+}

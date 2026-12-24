@@ -1,0 +1,18 @@
+{
+  "type": "ae2ts:interface_production",
+  "tier": 1,
+  "time_mb": 300000,
+  "amount": 100000,
+  "kind": "mother",
+  "form": "part",
+  "targets": [
+    "ae2ts:sparkling_lux_mother_rock",
+    "ae2ts:faded_lux_mother_rock",
+    "ae2ts:lustreless_lux_mother_rock",
+    "ae2ts:fully_dim_lux_mother_rock"
+  ],
+  "results": [
+    "ae2ts:lux_crystal"
+  ],
+  "marker_per_item": 0
+}

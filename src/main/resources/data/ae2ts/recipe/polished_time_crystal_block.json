@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": ["TT", "TT"],
+  "key": { "T": { "item": "ae2ts:time_crystal" } },
+  "result": { "id": "ae2ts:polished_time_crystal_block", "count": 4 }
+}

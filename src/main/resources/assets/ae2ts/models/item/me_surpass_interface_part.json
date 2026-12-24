@@ -1,0 +1,7 @@
+{
+  "parent": "ae2:item/cable_interface",
+  "textures": {
+    "back": "ae2ts:block/me_surpass_interface_back",
+    "front": "ae2ts:block/me_surpass_interface"
+  }
+}

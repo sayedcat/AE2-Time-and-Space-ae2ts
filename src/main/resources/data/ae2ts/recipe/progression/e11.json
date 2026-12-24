@@ -1,0 +1,33 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "engraver",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "ae2ts:time_constraint_cube"
+      },
+      "count": 32
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:space_constraint_cube"
+      },
+      "count": 32
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:topological_processor"
+      },
+      "count": 16
+    }
+  ],
+  "result": {
+    "item": {
+      "id": "ae2ts:spacetime_constraint_cube"
+    },
+    "count": 32
+  },
+  "ticks": 160,
+  "energy": 163840,
+  "time_mb": 0
+}

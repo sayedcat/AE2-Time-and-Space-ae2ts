@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    "ae2ts:entropy_reduced_damaged_time_crystal_mother_rock",
+    "ae2ts:entropy_reduced_cracked_time_crystal_mother_rock",
+    "ae2ts:entropy_reduced_flawed_time_crystal_mother_rock",
+    "ae2ts:entropy_increased_flawless_time_crystal_mother_rock",
+    "ae2ts:sparkling_lux_mother_rock",
+    "ae2ts:faded_lux_mother_rock",
+    "ae2ts:lustreless_lux_mother_rock",
+    "ae2ts:fully_dim_lux_mother_rock"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ae2ts:block/silver_keyhole_side",
+    "north": "ae2ts:block/silver_keyhole_front",
+    "south": "ae2ts:block/silver_keyhole_side",
+    "east": "ae2ts:block/silver_keyhole_side",
+    "west": "ae2ts:block/silver_keyhole_side",
+    "up": "ae2ts:block/silver_keyhole_top",
+    "down": "ae2ts:block/silver_keyhole_top"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "assembly",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "ae2ts:optical_circuit_board"
+      },
+      "count": 16
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:spatial_circuit_board"
+      },
+      "count": 16
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:time_processor"
+      },
+      "count": 16
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:redstone"
+      },
+      "count": 16
+    }
+  ],
+  "result": {
+    "item": {
+      "id": "ae2ts:topological_processor"
+    },
+    "count": 16
+  },
+  "ticks": 160,
+  "energy": 163840,
+  "time_mb": 0
+}

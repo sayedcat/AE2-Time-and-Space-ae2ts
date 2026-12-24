@@ -1,0 +1,44 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "engraver",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "ae2ts:extended_conjugate_pattern_provider"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": [
+        {
+          "item": "ae2ts:me_time_interface"
+        },
+        {
+          "item": "ae2ts:me_time_interface_part"
+        }
+      ],
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "item": "ae2:molecular_assembler"
+      },
+      "count": 16
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:topological_processor"
+      },
+      "count": 32
+    }
+  ],
+  "result": {
+    "item": {
+      "id": "ae2ts:spacetime_pattern_unit"
+    },
+    "count": 1
+  },
+  "ticks": 640,
+  "energy": 655360,
+  "time_mb": 0
+}

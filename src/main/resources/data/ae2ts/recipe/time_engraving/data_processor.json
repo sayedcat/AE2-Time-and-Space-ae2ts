@@ -1,0 +1,17 @@
+{
+  "type": "ae2ts:time_engraving",
+  "ingredient": {
+    "item": "data_energistics:data_crystal_block"
+  },
+  "result": {
+    "id": "data_energistics:data_processor",
+    "count": 4
+  },
+  "ticks": 80,
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "data_energistics"
+    }
+  ]
+}

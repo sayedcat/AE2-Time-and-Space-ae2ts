@@ -1,0 +1,52 @@
+{
+  "variants": {
+    "axis=x,facing=north,mounted=true": {
+      "model": "ae2ts:block/shimmering_lens_x_north"
+    },
+    "axis=x,facing=north,mounted=false": {
+      "model": "ae2ts:block/shimmering_lens_x_north_gap"
+    },
+    "axis=x,facing=south,mounted=true": {
+      "model": "ae2ts:block/shimmering_lens_x_south"
+    },
+    "axis=x,facing=south,mounted=false": {
+      "model": "ae2ts:block/shimmering_lens_x_south_gap"
+    },
+    "axis=x,facing=east,mounted=true": {
+      "model": "ae2ts:block/shimmering_lens_x_east"
+    },
+    "axis=x,facing=east,mounted=false": {
+      "model": "ae2ts:block/shimmering_lens_x_east_gap"
+    },
+    "axis=x,facing=west,mounted=true": {
+      "model": "ae2ts:block/shimmering_lens_x_west"
+    },
+    "axis=x,facing=west,mounted=false": {
+      "model": "ae2ts:block/shimmering_lens_x_west_gap"
+    },
+    "axis=z,facing=north,mounted=true": {
+      "model": "ae2ts:block/shimmering_lens_z_north"
+    },
+    "axis=z,facing=north,mounted=false": {
+      "model": "ae2ts:block/shimmering_lens_z_north_gap"
+    },
+    "axis=z,facing=south,mounted=true": {
+      "model": "ae2ts:block/shimmering_lens_z_south"
+    },
+    "axis=z,facing=south,mounted=false": {
+      "model": "ae2ts:block/shimmering_lens_z_south_gap"
+    },
+    "axis=z,facing=east,mounted=true": {
+      "model": "ae2ts:block/shimmering_lens_z_east"
+    },
+    "axis=z,facing=east,mounted=false": {
+      "model": "ae2ts:block/shimmering_lens_z_east_gap"
+    },
+    "axis=z,facing=west,mounted=true": {
+      "model": "ae2ts:block/shimmering_lens_z_west"
+    },
+    "axis=z,facing=west,mounted=false": {
+      "model": "ae2ts:block/shimmering_lens_z_west_gap"
+    }
+  }
+}

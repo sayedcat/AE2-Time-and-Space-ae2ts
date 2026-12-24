@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "RPR",
+    "CGC",
+    "RCR"
+  ],
+  "key": {
+    "R": {
+      "item": "ae2ts:lux_crystal_dust"
+    },
+    "P": {
+      "item": "ae2ts:time_processor"
+    },
+    "C": {
+      "item": "ae2ts:time_storage_component_64m"
+    },
+    "G": {
+      "item": "ae2:quartz_vibrant_glass"
+    }
+  },
+  "result": {
+    "id": "ae2ts:time_storage_component_256m",
+    "count": 1
+  }
+}

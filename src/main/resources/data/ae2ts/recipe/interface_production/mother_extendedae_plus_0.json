@@ -1,0 +1,24 @@
+{
+  "type": "ae2ts:interface_production",
+  "tier": 0,
+  "time_mb": 30000,
+  "amount": 1000,
+  "kind": "mother",
+  "form": "part",
+  "targets": [
+    "extendedae_plus:lattra_budding_fully",
+    "extendedae_plus:lattra_budding_mostly",
+    "extendedae_plus:lattra_budding_half",
+    "extendedae_plus:lattra_budding_hardly"
+  ],
+  "results": [
+    "extendedae_plus:lattra_crystal"
+  ],
+  "marker_per_item": 0,
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "extendedae_plus"
+    }
+  ]
+}

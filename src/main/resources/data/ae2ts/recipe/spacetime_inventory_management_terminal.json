@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "ae2:crafting_terminal" },
+    { "item": "ae2ts:time_processor" }
+  ],
+  "result": { "id": "ae2ts:spacetime_inventory_management_terminal", "count": 1 }
+}

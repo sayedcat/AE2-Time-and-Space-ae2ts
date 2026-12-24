@@ -1,0 +1,33 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "engraver",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "ae2ts:conjugate_pattern_provider"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:time_processor"
+      },
+      "count": 64
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:lux_crystal_block"
+      },
+      "count": 16
+    }
+  ],
+  "result": {
+    "item": {
+      "id": "ae2ts:extended_conjugate_pattern_provider"
+    },
+    "count": 1
+  },
+  "ticks": 160,
+  "energy": 163840,
+  "time_mb": 0
+}

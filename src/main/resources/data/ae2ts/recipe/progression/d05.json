@@ -1,0 +1,58 @@
+{
+  "type": "ae2ts:hollow_dimension",
+  "inputs": [
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:time_reversal_core",
+      "#": 4
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:time_storage_component_long_max",
+      "#": 4
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:zhongtian_assembly_unit",
+      "#": 3
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:instant_execution_unit",
+      "#": 1
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:cosmic_singularity_disc",
+      "#": 4
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:alpha_positive_particle",
+      "#": 128
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:beta_negative_particle",
+      "#": 128
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:stellar_pulsation",
+      "#": 64
+    },
+    {
+      "#t": "ae2ts:time",
+      "#": 1048576000
+    }
+  ],
+  "outputs": [
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:euler_supercomputing_cube",
+      "#": 1
+    }
+  ],
+  "ticks": 2560,
+  "ae_energy": 167772160
+}

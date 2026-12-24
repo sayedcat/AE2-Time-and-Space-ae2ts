@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "ae2ts:block/silver_keyhole" },
+    "facing=east": { "model": "ae2ts:block/silver_keyhole", "y": 90 },
+    "facing=south": { "model": "ae2ts:block/silver_keyhole", "y": 180 },
+    "facing=west": { "model": "ae2ts:block/silver_keyhole", "y": 270 }
+  }
+}

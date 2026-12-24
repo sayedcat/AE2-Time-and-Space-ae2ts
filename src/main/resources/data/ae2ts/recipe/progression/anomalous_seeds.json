@@ -1,0 +1,48 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "engraver",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "mysticalagriculture:supremium_essence"
+      },
+      "count": 16
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:time_storage_component_256k"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "item": "appflux:charged_redstone"
+      },
+      "count": 512
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:time_crystal_block"
+      },
+      "count": 256
+    }
+  ],
+  "result": {
+    "item": {
+      "id": "ae2ts:anomalous_seeds"
+    },
+    "count": 1
+  },
+  "ticks": 640,
+  "energy": 262144,
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "appflux"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "mysticalagriculture"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "type": "ae2ts:interface_production",
+  "tier": 1,
+  "time_mb": 300000,
+  "amount": 100000,
+  "kind": "mother",
+  "form": "part",
+  "targets": [
+    "ae2lt:flawless_budding_overload_crystal",
+    "ae2lt:flawed_budding_overload_crystal",
+    "ae2lt:cracked_budding_overload_crystal",
+    "ae2lt:damaged_budding_overload_crystal"
+  ],
+  "results": [
+    "ae2lt:overload_crystal"
+  ],
+  "marker_per_item": 0,
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ae2lt"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "assembly",
+  "inputs": [
+    { "ingredient": { "item": "minecraft:clock" }, "count": 64 },
+    { "ingredient": { "item": "ae2ts:entropy" }, "count": 16 },
+    { "ingredient": { "item": "ae2ts:time_processor" }, "count": 16 },
+    { "ingredient": { "item": "ae2ts:time_ingot" }, "count": 8 },
+    { "ingredient": { "item": "ae2ts:spatial_crystal" }, "count": 4 },
+    { "ingredient": { "item": "ae2ts:time_storage_component_16m" }, "count": 1 }
+  ],
+  "result": {
+    "item": { "id": "ae2ts:parity_pocket_watch" },
+    "count": 1
+  },
+  "ticks": 1280,
+  "energy": 10485760,
+  "time_mb": 256000
+}

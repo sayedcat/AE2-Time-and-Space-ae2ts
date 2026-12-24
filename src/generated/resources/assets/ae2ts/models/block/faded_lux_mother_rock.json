@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "ae2ts:block/faded_lux_mother_rock_side_placed",
+    "top": "ae2ts:block/faded_lux_mother_rock_top_placed",
+    "bottom": "ae2ts:block/faded_lux_mother_rock_bottom_placed"
+  }
+}

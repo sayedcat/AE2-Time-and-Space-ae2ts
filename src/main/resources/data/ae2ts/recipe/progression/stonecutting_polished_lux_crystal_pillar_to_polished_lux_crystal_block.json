@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": {
+    "item": "ae2ts:polished_lux_crystal_pillar"
+  },
+  "result": {
+    "id": "ae2ts:polished_lux_crystal_block",
+    "count": 1
+  }
+}

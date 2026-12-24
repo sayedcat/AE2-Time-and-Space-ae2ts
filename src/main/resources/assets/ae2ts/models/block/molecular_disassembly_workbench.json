@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ae2ts:block/molecular_disassembly_workbench_side",
+    "down": "ae2ts:block/molecular_disassembly_workbench_side",
+    "up": "ae2ts:block/molecular_disassembly_workbench_top",
+    "north": "ae2ts:block/molecular_disassembly_workbench_side",
+    "south": "ae2ts:block/molecular_disassembly_workbench_side",
+    "east": "ae2ts:block/molecular_disassembly_workbench_side",
+    "west": "ae2ts:block/molecular_disassembly_workbench_side"
+  }
+}

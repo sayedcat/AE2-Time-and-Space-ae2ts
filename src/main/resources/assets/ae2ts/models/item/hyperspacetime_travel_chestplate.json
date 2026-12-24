@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "ae2ts:item/hyperspacetime_travel_chestplate"
+  }
+}

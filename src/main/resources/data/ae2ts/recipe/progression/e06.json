@@ -1,0 +1,51 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "engraver",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "ae2ts:time_crystal_block"
+      },
+      "count": 16
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:gold_block"
+      },
+      "count": 16
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:emerald_block"
+      },
+      "count": 16
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:glass"
+      },
+      "count": 64
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:shulker_shell"
+      },
+      "count": 16
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:time_storage_component_256k"
+      },
+      "count": 1
+    }
+  ],
+  "result": {
+    "item": {
+      "id": "ae2ts:shimmering_lens"
+    },
+    "count": 1
+  },
+  "ticks": 640,
+  "energy": 655360,
+  "time_mb": 0
+}

@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:block",
+  "pools": [{
+    "rolls": 1,
+    "entries": [{ "type": "minecraft:item", "name": "ae2ts:parity_left_helix_hub" }],
+    "conditions": [{ "condition": "minecraft:survives_explosion" }]
+  }]
+}

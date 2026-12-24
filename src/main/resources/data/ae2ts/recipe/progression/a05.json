@@ -1,0 +1,45 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "engraver",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "ae2ts:space_constraint_cube"
+      },
+      "count": 16
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:time_constraint_cube"
+      },
+      "count": 16
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:extended_conjugate_pattern_provider"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "item": "ae2:speed_card"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:time_processor"
+      },
+      "count": 32
+    }
+  ],
+  "result": {
+    "item": {
+      "id": "ae2ts:progressive_spatial_core"
+    },
+    "count": 1
+  },
+  "ticks": 1280,
+  "energy": 1310720,
+  "time_mb": 0
+}

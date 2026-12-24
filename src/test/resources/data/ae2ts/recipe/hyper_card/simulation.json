@@ -1,0 +1,1 @@
+{"type": "ae2lt:lightning_simulation", "priority": 1000, "inputs": [{"ingredient": {"item": "minecraft:stick"}, "count": 1}], "result": {"id": "minecraft:diamond", "count": 1}, "totalEnergy": 128000000, "lightningCost": 1, "lightningTier": "high_voltage"}

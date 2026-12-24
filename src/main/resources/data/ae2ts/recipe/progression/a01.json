@@ -1,0 +1,27 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "assembly",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "ae2:singularity"
+      },
+      "count": 8192
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:clock"
+      },
+      "count": 64
+    }
+  ],
+  "result": {
+    "item": {
+      "id": "ae2ts:entropy"
+    },
+    "count": 16
+  },
+  "ticks": 80,
+  "energy": 655360,
+  "time_mb": 32000
+}

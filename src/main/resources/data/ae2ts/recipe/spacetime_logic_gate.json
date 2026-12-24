@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["LTL", "HDH", "TCT"],
+  "key": {
+    "L": { "item": "ae2:logic_processor" },
+    "T": { "item": "ae2ts:time_processor" },
+    "H": { "item": "ae2:chest" },
+    "D": { "item": "ae2:drive" },
+    "C": { "item": "ae2:calculation_processor" }
+  },
+  "result": { "id": "ae2ts:spacetime_logic_gate", "count": 1 }
+}

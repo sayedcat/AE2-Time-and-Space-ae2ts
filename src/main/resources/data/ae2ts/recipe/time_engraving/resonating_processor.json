@@ -1,0 +1,17 @@
+{
+  "type": "ae2ts:time_engraving",
+  "ingredient": {
+    "item": "ae2cs:resonating_crystal_block"
+  },
+  "result": {
+    "id": "ae2cs:resonating_processor",
+    "count": 9
+  },
+  "ticks": 80,
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ae2cs"
+    }
+  ]
+}

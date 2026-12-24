@@ -1,0 +1,51 @@
+{
+  "$schema": "schema.json",
+  "includes": [
+    "common/common.json",
+    "common/player_inventory.json",
+    "common/toolbox.json"
+  ],
+  "background": {
+    "texture": "ae2ts:textures/guis/spacetime_io_port.png",
+    "srcRect": [
+      0,
+      0,
+      176,
+      204
+    ]
+  },
+  "slots": {
+    "MACHINE_INPUT": {
+      "left": 19,
+      "top": 17,
+      "grid": "BREAK_AFTER_2COLS"
+    },
+    "MACHINE_OUTPUT": {
+      "left": 122,
+      "top": 17,
+      "grid": "BREAK_AFTER_2COLS"
+    },
+    "CONFIG": {
+      "left": 71,
+      "top": 53,
+      "grid": "BREAK_AFTER_2COLS"
+    }
+  },
+  "text": {
+    "dialog_title": {
+      "text": {
+        "translate": "block.ae2ts.spacetime_io_port"
+      },
+      "position": {
+        "left": 8,
+        "top": 6
+      }
+    }
+  },
+  "widgets": {
+    "operationMode": {
+      "left": 80,
+      "top": 17
+    }
+  }
+}

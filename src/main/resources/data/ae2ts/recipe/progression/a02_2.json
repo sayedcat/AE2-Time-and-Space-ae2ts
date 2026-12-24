@@ -1,0 +1,33 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "assembly",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "ae2:fluix_covered_cable"
+      },
+      "count": 64
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:spatial_crystal"
+      },
+      "count": 256
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:lux_crystal"
+      },
+      "count": 16
+    }
+  ],
+  "result": {
+    "item": {
+      "id": "ae2ts:covered_optical_fiber"
+    },
+    "count": 64
+  },
+  "ticks": 80,
+  "energy": 655360,
+  "time_mb": 4000
+}

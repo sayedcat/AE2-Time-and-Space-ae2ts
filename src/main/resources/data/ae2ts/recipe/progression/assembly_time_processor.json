@@ -1,0 +1,17 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "assembly",
+  "inputs": [
+    {
+      "ingredient": { "item": "ae2ts:time_injected_crystal_block" },
+      "count": 1
+    }
+  ],
+  "result": {
+    "item": { "id": "ae2ts:time_processor" },
+    "count": 9
+  },
+  "ticks": 80,
+  "energy": 10240,
+  "time_mb": 256000
+}

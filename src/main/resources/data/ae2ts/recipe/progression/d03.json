@@ -1,0 +1,43 @@
+{
+  "type": "ae2ts:hollow_dimension",
+  "inputs": [
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:me_surpass_interface",
+      "#": 2
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:time_reversal_core",
+      "#": 8
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:time_parallel_unit",
+      "#": 32
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:hyperspacetime_acceleration_card",
+      "#": 64
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:stellar_pulsation",
+      "#": 32
+    },
+    {
+      "#t": "ae2ts:time",
+      "#": 262144000
+    }
+  ],
+  "outputs": [
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:instant_execution_unit",
+      "#": 1
+    }
+  ],
+  "ticks": 640,
+  "ae_energy": 41943040
+}

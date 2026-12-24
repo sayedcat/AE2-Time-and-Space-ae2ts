@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": {"model": "ae2ts:block/spacetime_logic_gate"},
+    "facing=east": {"model": "ae2ts:block/spacetime_logic_gate", "y": 90},
+    "facing=south": {"model": "ae2ts:block/spacetime_logic_gate", "y": 180},
+    "facing=west": {"model": "ae2ts:block/spacetime_logic_gate", "y": 270}
+  }
+}

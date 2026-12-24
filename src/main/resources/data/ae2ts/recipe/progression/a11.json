@@ -1,0 +1,45 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "assembly",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "ae2ts:spacetime_assembly_unit"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:time_computation_core"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:spacetime_pattern_unit"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "item": "ae2:speed_card"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:entropy"
+      },
+      "count": 8
+    }
+  ],
+  "result": {
+    "item": {
+      "id": "ae2ts:spacetime_factory_nucleus"
+    },
+    "count": 1
+  },
+  "ticks": 2560,
+  "energy": 20971520,
+  "time_mb": 2048000
+}

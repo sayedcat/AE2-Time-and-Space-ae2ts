@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "TWT",
+    "IPI",
+    "TWT"
+  ],
+  "key": {
+    "T": {
+      "item": "ae2ts:time_crystal_block"
+    },
+    "W": {
+      "item": "minecraft:crafting_table"
+    },
+    "I": {
+      "item": "ae2:inscriber"
+    },
+    "P": {
+      "item": "minecraft:piston"
+    }
+  },
+  "result": {
+    "id": "ae2ts:time_injector",
+    "count": 1
+  }
+}

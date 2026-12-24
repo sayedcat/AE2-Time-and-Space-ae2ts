@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": ["LL", "LL"],
+  "key": {
+    "L": { "item": "ae2ts:lux_crystal_block" }
+  },
+  "result": {
+    "id": "ae2ts:polished_lux_crystal_block",
+    "count": 4
+  }
+}

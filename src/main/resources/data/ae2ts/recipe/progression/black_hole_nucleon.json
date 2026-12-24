@@ -1,0 +1,43 @@
+{
+  "ae_energy": 33554432,
+  "ticks": 1,
+  "type": "ae2ts:hollow_dimension",
+  "inputs": [
+    {
+      "id": "ae2:singularity",
+      "#t": "ae2:i",
+      "#": 64
+    },
+    {
+      "id": "ae2ts:alpha_positive_particle",
+      "#t": "ae2:i",
+      "#": 256
+    },
+    {
+      "id": "ae2ts:beta_negative_particle",
+      "#t": "ae2:i",
+      "#": 256
+    },
+    {
+      "id": "ae2ts:progressive_spatial_core",
+      "#t": "ae2:i",
+      "#": 8
+    },
+    {
+      "id": "ae2ts:stellar_pulsation",
+      "#t": "ae2:i",
+      "#": 4
+    },
+    {
+      "#t": "ae2ts:time",
+      "#": 65536000
+    }
+  ],
+  "outputs": [
+    {
+      "id": "ae2ts:black_hole_nucleon",
+      "#t": "ae2:i",
+      "#": 16
+    }
+  ]
+}

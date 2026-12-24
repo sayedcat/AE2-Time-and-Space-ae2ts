@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ae2ts:block/photosensitive_port_side",
+    "down": "ae2ts:block/photosensitive_port_side",
+    "up": "ae2ts:block/photosensitive_port_side",
+    "north": "ae2ts:block/photosensitive_port_front",
+    "south": "ae2ts:block/photosensitive_port_front",
+    "west": "ae2ts:block/photosensitive_port_side",
+    "east": "ae2ts:block/photosensitive_port_side"
+  }
+}

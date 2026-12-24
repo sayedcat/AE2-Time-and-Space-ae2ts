@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "ae2ts:lux_crystal_block"
+    }
+  ],
+  "result": {
+    "id": "ae2ts:lux_crystal",
+    "count": 9
+  }
+}

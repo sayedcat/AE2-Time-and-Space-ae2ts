@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IFI",
+    "TPT",
+    "IWI"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "F": {
+      "item": "ae2:fluix_crystal"
+    },
+    "T": {
+      "item": "ae2ts:time_crystal"
+    },
+    "P": {
+      "item": "ae2:calculation_processor"
+    },
+    "W": {
+      "item": "ae2:certus_quartz_wrench"
+    }
+  },
+  "result": {
+    "id": "ae2ts:structure_scheduler",
+    "count": 1
+  }
+}

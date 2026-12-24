@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "CCC",
+    "CCC",
+    "CCC"
+  ],
+  "key": {
+    "C": {
+      "item": "ae2ts:time_crystal"
+    }
+  },
+  "result": {
+    "id": "ae2ts:time_crystal_block",
+    "count": 1
+  }
+}

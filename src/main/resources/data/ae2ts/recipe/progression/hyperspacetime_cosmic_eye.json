@@ -1,0 +1,14 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "assembly",
+  "inputs": [
+    { "ingredient": { "item": "ae2ts:time_constraint_cube" }, "count": 512 },
+    { "ingredient": { "item": "ae2ts:space_constraint_cube" }, "count": 512 },
+    { "ingredient": { "item": "ae2:spatial_cell_component_128" }, "count": 128 },
+    { "ingredient": { "item": "ae2ts:time_storage_component_256k" }, "count": 16 }
+  ],
+  "result": { "item": { "id": "ae2ts:hyperspacetime_cosmic_eye" }, "count": 1 },
+  "ticks": 1280,
+  "energy": 10485760,
+  "time_mb": 128000
+}

@@ -1,0 +1,62 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "assembly",
+  "inputs": [
+    {
+      "ingredient": [
+        {
+          "item": "ae2ts:me_time_interface"
+        },
+        {
+          "item": "ae2ts:me_time_interface_part"
+        }
+      ],
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "item": "ae2:spatial_cell_component_128"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "item": "ae2:speed_card"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "item": "ae2:spatial_pylon"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "item": "ae2:spatial_anchor"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:time_storage_component_64m"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:entropy"
+      },
+      "count": 8
+    }
+  ],
+  "result": {
+    "item": {
+      "id": "ae2ts:me_catchup_interface"
+    },
+    "count": 1
+  },
+  "ticks": 1280,
+  "energy": 10485760,
+  "time_mb": 128000
+}

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="660" viewBox="0 0 1000 660">
+<defs>
+<pattern id="face" width="16" height="16" patternUnits="userSpaceOnUse">
+<path fill="#484751" d="M0 0h16v16H0z"/>
+<path fill="#b9b8c1" d="M0 0h16v1H0zM0 0h1v16H0z"/>
+<path fill="#73717e" d="M1 1h14v1H1zM1 1h1v14H1z"/>
+<path fill="#252530" d="M15 1h1v15h-1zM1 15h15v1H1zM3 3h10v10H3z"/>
+<path fill="#93909e" d="M2 2h3v1H3v2H2zM11 2h3v3h-1V3h-2zM2 11h1v2h2v1H2zM13 11h1v3h-3v-1h2z"/>
+<path fill="#46515f" d="M4 4h8v8H4z"/>
+<path fill="#222835" d="M5 5h6v6H5z"/>
+<path fill="#50b5cd" d="M3 6h3V3h1v4H4v3H3zM9 9h4v1h-3v3H9z"/>
+<path fill="#ad86df" d="M9 3h1v3h3v1H9zM3 9h4v4H6v-3H3z"/>
+<path fill="#a4f2ef" d="M4 6h2v1H4zM6 4h1v2H6zM10 9h2v1h-2zM9 10h1v2H9z"/>
+<path fill="#dcc6fa" d="M10 6h2v1h-2zM6 10h1v2H6z"/>
+<path fill="#c6d9e5" d="M7 6h2v1H7zM6 7h1v2H6zM9 7h1v2H9zM7 9h2v1H7z"/>
+<path fill="#7c88b0" d="M7 7h2v2H7z"/>
+<path fill="#ede9f7" d="M7 7h1v1H7z"/>
+</pattern>
+<pattern id="idle" width="16" height="16" patternUnits="userSpaceOnUse"><path fill="#484751" d="M0 0h16v16H0z"/><path fill="#b9b8c1" d="M0 0h16v1H0zM0 0h1v16H0z"/><path fill="#252530" d="M15 1h1v15h-1zM1 15h15v1H1zM3 3h10v10H3z"/><path fill="#93909e" d="M2 2h3v1H3v2H2zM11 2h3v3h-1V3h-2zM2 11h1v2h2v1H2zM13 11h1v3h-3v-1h2z"/><path fill="#536374" d="M3 6h3V3h1v4H4v3H3zM9 9h4v1h-3v3H9z"/><path fill="#665b7c" d="M9 3h1v3h3v1H9zM3 9h4v4H6v-3H3z"/><path fill="#8a899b" d="M7 6h2v1H7zM6 7h1v2H6zM9 7h1v2H9zM7 9h2v1H7z"/></pattern>
+</defs>
+<rect width="1000" height="660" fill="#171920"/>
+<g font-family="Microsoft YaHei, sans-serif"><text x="48" y="58" fill="#eff0f6" font-size="28" font-weight="bold">超时空控制器</text><text x="49" y="88" fill="#9298aa" font-size="14">V1 · 16 × 16 像素概念贴图 / 灰色框架 · 冰蓝时间回路 · 紫色空间回路</text>
+<rect x="48" y="124" width="400" height="420" rx="12" fill="#20232d"/>
+<svg x="120" y="163" width="256" height="256" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect width="16" height="16" fill="url(#face)"/></svg>
+<text x="248" y="460" text-anchor="middle" fill="#e3e6f0" font-size="18">运行态 · 单面放大</text><text x="248" y="490" text-anchor="middle" fill="#9298aa" font-size="13">中心相位核 / 双色回路交错</text>
+<g transform="translate(686 310)"><g transform="matrix(8 4.5 -8 4.5 0 -144)" shape-rendering="crispEdges"><rect width="16" height="16" fill="url(#face)"/><rect width="16" height="16" fill="#fff" opacity=".10"/></g><g transform="matrix(8 4.5 0 9 -128 -72)" shape-rendering="crispEdges"><rect width="16" height="16" fill="url(#face)"/><rect width="16" height="16" fill="#000" opacity=".10"/></g><g transform="matrix(8 -4.5 0 9 0 0)" shape-rendering="crispEdges"><rect width="16" height="16" fill="url(#face)"/><rect width="16" height="16" fill="#000" opacity=".25"/></g></g>
+<text x="686" y="460" text-anchor="middle" fill="#e3e6f0" font-size="18">方块效果示意</text><text x="686" y="490" text-anchor="middle" fill="#9298aa" font-size="13">六面同纹理 · 静态预览，非游戏截图</text>
+<svg x="50" y="575" width="48" height="48" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect width="16" height="16" fill="url(#idle)"/></svg><text x="113" y="594" fill="#d0d4df" font-size="14">待机配色</text><text x="113" y="617" fill="#9298aa" font-size="12">熄灯后保留回路轮廓</text><text x="952" y="615" text-anchor="end" fill="#777f94" font-size="12">外观提案 · 尚未写入游戏资源</text>
+</g></svg>

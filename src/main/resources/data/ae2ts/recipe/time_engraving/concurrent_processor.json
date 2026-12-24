@@ -1,0 +1,17 @@
+{
+  "type": "ae2ts:time_engraving",
+  "ingredient": {
+    "item": "extendedae:entro_block"
+  },
+  "result": {
+    "id": "extendedae:concurrent_processor",
+    "count": 4
+  },
+  "ticks": 80,
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "extendedae"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "ae2ts:block/spacetime_assembly_unit"
+    },
+    "lit=true": {
+      "model": "ae2ts:block/spacetime_assembly_unit_active"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "injector",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "ae2:pattern_provider"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:time_injected_crystal_block"
+      },
+      "count": 1
+    }
+  ],
+  "result": {
+    "item": {
+      "id": "ae2ts:conjugate_pattern_provider"
+    },
+    "count": 1
+  },
+  "ticks": 80,
+  "energy": 10240,
+  "time_mb": 0
+}

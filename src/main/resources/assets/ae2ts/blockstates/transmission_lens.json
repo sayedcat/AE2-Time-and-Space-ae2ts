@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ae2ts:block/transmission_lens",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "ae2ts:block/transmission_lens",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ae2ts:block/transmission_lens",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ae2ts:block/transmission_lens",
+      "y": 270
+    }
+  }
+}

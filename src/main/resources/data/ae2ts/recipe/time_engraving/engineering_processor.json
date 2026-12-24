@@ -1,0 +1,11 @@
+{
+  "type": "ae2ts:time_engraving",
+  "ingredient": {
+    "item": "minecraft:diamond_block"
+  },
+  "result": {
+    "id": "ae2:engineering_processor",
+    "count": 9
+  },
+  "ticks": 80
+}

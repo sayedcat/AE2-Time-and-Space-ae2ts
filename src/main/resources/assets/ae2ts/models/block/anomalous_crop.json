@@ -1,0 +1,7 @@
+{
+  "parent": "mysticalagriculture:block/mystical_resource_crop_7",
+  "textures": {
+    "flower": "ae2ts:block/anomalous_flower"
+  },
+  "render_type": "minecraft:cutout"
+}

@@ -1,0 +1,17 @@
+{
+  "type": "ae2ts:time_engraving",
+  "ingredient": {
+    "item": "neoecoae:energized_superconductive_block"
+  },
+  "result": {
+    "id": "neoecoae:superconducting_processor",
+    "count": 9
+  },
+  "ticks": 80,
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "neoecoae"
+    }
+  ]
+}

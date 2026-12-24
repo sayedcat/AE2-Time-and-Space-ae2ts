@@ -1,0 +1,48 @@
+{
+  "type": "ae2ts:spacetime_factory",
+  "inputs": [
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:time_storage_component_long_max",
+      "#": 1
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:time_computation_core",
+      "#": 4
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:entropy",
+      "#": 64
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:alpha_positive_particle",
+      "#": 64
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:beta_negative_particle",
+      "#": 64
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:stellar_pulsation",
+      "#": 1
+    },
+    {
+      "#t": "ae2ts:time",
+      "#": 16384000
+    }
+  ],
+  "outputs": [
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:cosmic_singularity_disc",
+      "#": 1
+    }
+  ],
+  "ticks": 2560,
+  "ae_energy": 20971520
+}

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ae2ts:block/photoelectric_irradiation_controller_side",
+    "down": "ae2ts:block/photoelectric_irradiation_controller_side",
+    "up": "ae2ts:block/photoelectric_irradiation_controller_top",
+    "north": "ae2ts:block/photoelectric_irradiation_controller_front",
+    "south": "ae2ts:block/photoelectric_irradiation_controller_side",
+    "east": "ae2ts:block/photoelectric_irradiation_controller_side",
+    "west": "ae2ts:block/photoelectric_irradiation_controller_side"
+  }
+}

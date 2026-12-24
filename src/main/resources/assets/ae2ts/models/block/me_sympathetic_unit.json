@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ae2ts:block/me_sympathetic_unit/front",
+    "north": "ae2ts:block/me_sympathetic_unit/front",
+    "south": "ae2ts:block/me_sympathetic_unit/back",
+    "west": "ae2ts:block/me_sympathetic_unit/left",
+    "east": "ae2ts:block/me_sympathetic_unit/right",
+    "up": "ae2ts:block/me_sympathetic_unit/top",
+    "down": "ae2ts:block/me_sympathetic_unit/bottom"
+  }
+}

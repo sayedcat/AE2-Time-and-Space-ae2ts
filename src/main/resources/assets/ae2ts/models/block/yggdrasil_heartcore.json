@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "side": "ae2ts:block/yggdrasil_heartcore_side",
+    "end": "ae2ts:block/yggdrasil_heartcore_top"
+  }
+}

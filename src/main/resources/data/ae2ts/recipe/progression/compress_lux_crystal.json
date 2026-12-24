@@ -1,0 +1,36 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "ae2ts:lux_crystal"
+    },
+    {
+      "item": "ae2ts:lux_crystal"
+    },
+    {
+      "item": "ae2ts:lux_crystal"
+    },
+    {
+      "item": "ae2ts:lux_crystal"
+    },
+    {
+      "item": "ae2ts:lux_crystal"
+    },
+    {
+      "item": "ae2ts:lux_crystal"
+    },
+    {
+      "item": "ae2ts:lux_crystal"
+    },
+    {
+      "item": "ae2ts:lux_crystal"
+    },
+    {
+      "item": "ae2ts:lux_crystal"
+    }
+  ],
+  "result": {
+    "id": "ae2ts:lux_crystal_block",
+    "count": 1
+  }
+}

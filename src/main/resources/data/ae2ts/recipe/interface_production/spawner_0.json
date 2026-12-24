@@ -1,0 +1,11 @@
+{
+  "type": "ae2ts:interface_production",
+  "tier": 0,
+  "time_mb": 30000,
+  "amount": 1000,
+  "kind": "spawner",
+  "form": "part",
+  "targets": [
+    "minecraft:spawner"
+  ]
+}

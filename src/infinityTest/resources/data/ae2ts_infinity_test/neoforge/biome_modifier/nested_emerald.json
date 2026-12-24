@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "minecraft:plains",
+  "features": "ae2ts_infinity_test:nested_emerald",
+  "step": "underground_ores"
+}

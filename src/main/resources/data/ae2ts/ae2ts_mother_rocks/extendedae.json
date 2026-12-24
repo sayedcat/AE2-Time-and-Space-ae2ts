@@ -1,0 +1,10 @@
+{
+  "optional": true,
+  "blocks": [
+    "extendedae:entro_budding_fully",
+    "extendedae:entro_budding_mostly",
+    "extendedae:entro_budding_half",
+    "extendedae:entro_budding_hardly"
+  ],
+  "product": "extendedae:entro_crystal"
+}

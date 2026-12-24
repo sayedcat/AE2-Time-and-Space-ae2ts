@@ -1,0 +1,11 @@
+{
+  "loader": "ae2ts:spacetime_crafting",
+  "textures": {
+    "particle": "ae2:block/crafting/ring_corner",
+    "ring_corner": "ae2:block/crafting/ring_corner",
+    "ring_hor": "ae2:block/crafting/ring_side_hor",
+    "ring_ver": "ae2:block/crafting/ring_side_ver",
+    "base": "ae2:block/crafting/light_base",
+    "light": "ae2ts:block/crafting/spacetime_crafting_unit_light"
+  }
+}

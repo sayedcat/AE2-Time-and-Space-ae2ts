@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "ae2ts:block/me_catchup_interface"
+    }
+  }
+}

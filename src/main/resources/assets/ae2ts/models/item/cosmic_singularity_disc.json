@@ -1,0 +1,4 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {"layer0": "ae2ts:item/cosmic_singularity_disc"}
+}

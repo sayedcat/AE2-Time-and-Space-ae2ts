@@ -1,0 +1,21 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "injector",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "ae2ts:time_crystal_block"
+      },
+      "count": 1
+    }
+  ],
+  "result": {
+    "item": {
+      "id": "ae2ts:time_injected_crystal_block"
+    },
+    "count": 1
+  },
+  "ticks": 40,
+  "energy": 5120,
+  "time_mb": 0
+}

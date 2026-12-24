@@ -1,0 +1,24 @@
+{
+  "type": "ae2ts:interface_production",
+  "tier": 2,
+  "time_mb": 1000000,
+  "amount": 5000000,
+  "kind": "mother",
+  "form": "part",
+  "targets": [
+    "data_energistics:budding_data_crystal_1",
+    "data_energistics:budding_data_crystal_2",
+    "data_energistics:budding_data_crystal_3",
+    "data_energistics:budding_data_crystal_4"
+  ],
+  "results": [
+    "data_energistics:data_dust"
+  ],
+  "marker_per_item": 0,
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "data_energistics"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "variants": {
+    "axis=x,mounted=false": {
+      "model": "ae2ts:block/gravitational_lens"
+    },
+    "axis=z,mounted=false": {
+      "model": "ae2ts:block/gravitational_lens",
+      "y": 90
+    },
+    "axis=x,mounted=true": {
+      "model": "ae2ts:block/gravitational_lens_mounted_x"
+    },
+    "axis=z,mounted=true": {
+      "model": "ae2ts:block/gravitational_lens_mounted_z"
+    }
+  }
+}

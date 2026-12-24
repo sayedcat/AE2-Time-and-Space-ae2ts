@@ -1,0 +1,24 @@
+{
+  "type": "ae2ts:interface_production",
+  "tier": 0,
+  "time_mb": 30000,
+  "amount": 1000,
+  "kind": "mother",
+  "form": "part",
+  "targets": [
+    "ae2_gvt:almost_flawless_budding_paradox",
+    "ae2_gvt:flawed_budding_paradox",
+    "ae2_gvt:chipped_budding_paradox",
+    "ae2_gvt:damaged_budding_paradox"
+  ],
+  "results": [
+    "ae2_gvt:paradox_crystal"
+  ],
+  "marker_per_item": 1000,
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ae2_gvt"
+    }
+  ]
+}

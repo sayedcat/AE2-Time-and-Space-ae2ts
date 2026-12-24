@@ -1,0 +1,27 @@
+{
+  "ground": [
+    "minecraft:grass_block",
+    "minecraft:stone"
+  ],
+  "small_trees": {
+    "trunk": "minecraft:oak_log",
+    "branches": "minecraft:oak_log",
+    "leaves": "minecraft:oak_leaves"
+  },
+  "tree_of_life": {
+    "trunk": "minecraft:dark_oak_log",
+    "branches": "minecraft:dark_oak_log",
+    "leaves": "minecraft:azalea_leaves"
+  },
+  "river_and_spring": "minecraft:water",
+  "pergola_roof": "minecraft:green_concrete",
+  "pale_structure_blocks": "ae2ts:time_constraint_cube",
+  "meadow_plants": [
+    "minecraft:dandelion",
+    "minecraft:poppy",
+    "minecraft:oxeye_daisy",
+    "minecraft:cornflower",
+    "minecraft:allium",
+    "minecraft:short_grass"
+  ]
+}

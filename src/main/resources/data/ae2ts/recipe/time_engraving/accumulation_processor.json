@@ -1,0 +1,7 @@
+{
+  "type": "ae2ts:time_engraving",
+  "ingredient": { "item": "megacells:sky_steel_block" },
+  "result": { "id": "megacells:accumulation_processor", "count": 9 },
+  "ticks": 80,
+  "neoforge:conditions": [{ "type": "neoforge:mod_loaded", "modid": "megacells" }]
+}

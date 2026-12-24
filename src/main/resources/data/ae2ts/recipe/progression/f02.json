@@ -1,0 +1,51 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "assembly",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "ae2ts:spacetime_pattern_unit"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:progressive_spatial_core"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:time_storage_component_64m"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:time_memory_unit"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:time_parallel_unit"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:entropy"
+      },
+      "count": 16
+    }
+  ],
+  "result": {
+    "item": {
+      "id": "ae2ts:dome_assembly_unit"
+    },
+    "count": 1
+  },
+  "ticks": 640,
+  "energy": 5242880,
+  "time_mb": 4096000
+}

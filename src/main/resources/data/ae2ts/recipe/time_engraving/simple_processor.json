@@ -1,0 +1,7 @@
+{
+  "type": "ae2ts:time_engraving",
+  "ingredient": { "item": "minecraft:quartz_block" },
+  "result": { "id": "ae2cs:simple_processor", "count": 4 },
+  "ticks": 80,
+  "neoforge:conditions": [{ "type": "neoforge:mod_loaded", "modid": "ae2cs" }]
+}

@@ -1,0 +1,13 @@
+{
+  "type": "ae2ts:time_collapse_field",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "ae2ts:time_collapse_field",
+      "features": false,
+      "lakes": false,
+      "layers": [],
+      "structure_overrides": []
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "state": "online"
+      },
+      "apply": {
+        "model": "ae2ts:block/spacetime_controller"
+      }
+    },
+    {
+      "when": {
+        "OR": [
+          {
+            "state": "offline"
+          },
+          {
+            "state": "conflicted"
+          }
+        ]
+      },
+      "apply": {
+        "model": "ae2ts:block/spacetime_controller_offline"
+      }
+    }
+  ]
+}

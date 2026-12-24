@@ -1,0 +1,48 @@
+{
+  "type": "ae2ts:hollow_dimension",
+  "inputs": [
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:anti_entropy_core",
+      "#": 4
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:black_hole_nucleon",
+      "#": 16
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:time_reversal_core",
+      "#": 4
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:dome_assembly_unit",
+      "#": 8
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:stellar_pulsation",
+      "#": 16
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:entropy",
+      "#": 512
+    },
+    {
+      "#t": "ae2ts:time",
+      "#": 524288000
+    }
+  ],
+  "ticks": 1,
+  "outputs": [
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:unification_square_controller",
+      "#": 1
+    }
+  ],
+  "ae_energy": 268435456
+}

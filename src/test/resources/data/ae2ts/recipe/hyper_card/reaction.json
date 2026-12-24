@@ -1,0 +1,1 @@
+{"type": "advanced_ae:reaction", "input_energy": 2000, "input_items": [{"ingredient": {"item": "minecraft:stick"}}], "output": {"#": 1, "#t": "ae2:i", "id": "minecraft:diamond"}, "input_fluid": {"amount": 1000, "ingredient": {"fluid": "minecraft:water"}}}

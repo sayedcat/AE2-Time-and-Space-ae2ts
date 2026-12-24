@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "side": "ae2ts:block/entropy_reduced_flawed_time_crystal_mother_rock_side",
+    "top": "ae2ts:block/entropy_reduced_flawed_time_crystal_mother_rock_top",
+    "bottom": "ae2ts:block/entropy_reduced_flawed_time_crystal_mother_rock_bottom"
+  }
+}

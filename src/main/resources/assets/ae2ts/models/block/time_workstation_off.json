@@ -1,0 +1,10 @@
+{
+  "parent": "ae2ts:block/time_workstation_on",
+  "textures": {
+    "light_light": "ae2ts:block/time_workstation/light_light",
+    "light_dark": "ae2ts:block/time_workstation/light_dark",
+    "screen_dark": "neoecoae:block/working_station/controller_formed/controller_formed_screen",
+    "screen_middle": "neoecoae:block/working_station/controller_formed/controller_formed_screen",
+    "screen_light": "neoecoae:block/working_station/controller_formed/controller_formed_screen"
+  }
+}

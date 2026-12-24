@@ -1,0 +1,1 @@
+{"type":"data_energistics:data_reassembler","inputs":{"items":[{"item":"minecraft:stick"}]},"outputs":{"items":[{"id":"minecraft:diamond","count":1}]},"duration":40}

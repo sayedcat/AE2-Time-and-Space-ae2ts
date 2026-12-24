@@ -1,0 +1,19 @@
+{
+  "type": "ae2:inscriber",
+  "ingredients": {
+    "top": {
+      "item": "ae2ts:time_infused_circuit"
+    },
+    "middle": {
+      "item": "minecraft:redstone"
+    },
+    "bottom": {
+      "item": "ae2:printed_silicon"
+    }
+  },
+  "mode": "press",
+  "result": {
+    "id": "ae2ts:time_processor",
+    "count": 1
+  }
+}

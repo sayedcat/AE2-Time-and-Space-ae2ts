@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "minecraft:plains",
+  "features": "ae2ts_infinity_test:encoded_ore",
+  "step": "underground_ores"
+}

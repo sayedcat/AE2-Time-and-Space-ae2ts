@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "ae2ts:time_crystal",
+    "ae2ts:lux_crystal",
+    "ae2ts:spatial_crystal"
+  ]
+}

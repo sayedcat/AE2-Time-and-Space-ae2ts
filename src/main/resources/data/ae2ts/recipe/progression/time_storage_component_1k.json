@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "RTR",
+    "TPT",
+    "RTR"
+  ],
+  "key": {
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "T": {
+      "item": "ae2ts:time_crystal"
+    },
+    "P": {
+      "item": "ae2ts:time_processor"
+    }
+  },
+  "result": {
+    "id": "ae2ts:time_storage_component_1k",
+    "count": 1
+  }
+}

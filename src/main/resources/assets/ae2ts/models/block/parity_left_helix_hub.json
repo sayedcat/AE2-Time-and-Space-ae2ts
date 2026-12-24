@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ae2ts:block/parity_left_helix_hub_side",
+    "north": "ae2ts:block/parity_left_helix_hub_front",
+    "south": "ae2ts:block/parity_left_helix_hub_side",
+    "east": "ae2ts:block/parity_left_helix_hub_side",
+    "west": "ae2ts:block/parity_left_helix_hub_side",
+    "up": "ae2ts:block/parity_left_helix_hub_top",
+    "down": "ae2ts:block/parity_left_helix_hub_top"
+  }
+}

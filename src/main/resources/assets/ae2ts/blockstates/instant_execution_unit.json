@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ae2ts:block/instant_execution_unit"
+    },
+    "facing=east": {
+      "model": "ae2ts:block/instant_execution_unit",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ae2ts:block/instant_execution_unit",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ae2ts:block/instant_execution_unit",
+      "y": 270
+    }
+  }
+}

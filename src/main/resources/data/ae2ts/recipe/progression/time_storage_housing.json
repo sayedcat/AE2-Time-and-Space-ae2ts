@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "GTG",
+    "T T",
+    "III"
+  ],
+  "key": {
+    "G": {
+      "item": "ae2:quartz_vibrant_glass"
+    },
+    "T": {
+      "item": "ae2ts:time_crystal_dust"
+    },
+    "I": {
+      "item": "ae2ts:time_ingot"
+    }
+  },
+  "result": {
+    "id": "ae2ts:time_storage_housing",
+    "count": 1
+  }
+}

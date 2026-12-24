@@ -1,0 +1,21 @@
+{
+  "type": "ae2ts:time_engraving",
+  "ingredient": {
+    "item": "ae2cs:charged_overload_crystal_block"
+  },
+  "result": {
+    "id": "ae2lt:overload_processor",
+    "count": 4
+  },
+  "ticks": 80,
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ae2lt"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "ae2cs"
+    }
+  ]
+}

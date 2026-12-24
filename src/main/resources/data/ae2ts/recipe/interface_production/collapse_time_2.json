@@ -1,0 +1,8 @@
+{
+  "type": "ae2ts:interface_production",
+  "tier": 2,
+  "time_mb": 0,
+  "amount": 65536000,
+  "kind": "collapse_time",
+  "interval_ticks": 1
+}

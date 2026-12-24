@@ -1,0 +1,3 @@
+from pathlib import Path
+p=Path('src/main/java/org/ae2ts/ae2ts/mixin/BrainCpuMixin.java');s=p.read_bytes().decode('gbk',errors='replace');lines=s.splitlines();lines=[('        if (ae2ts$host != null) cir.setReturnValue(ae2ts$host.damageBusy()?Component.literal("人体工学 · 伤害转化（"+ae2ts$host.damageBytes()+" B）"):Component.translatable("cpu.ae2ts.ergonomic"));' if 'cir.setReturnValue(ae2ts$host.damageBusy()?' in l else l) for l in lines];p.write_text('\n'.join(lines)+'\n',encoding='utf-8')
+p=Path('src/main/java/org/ae2ts/ae2ts/mixin/BrainDamageAdmissionMixin.java');s=p.read_text();s=s.replace('cpu instanceof org.ae2ts.ae2ts.BrainCpuBridge bridge','(Object)cpu instanceof org.ae2ts.ae2ts.BrainCpuBridge bridge');p.write_text(s)

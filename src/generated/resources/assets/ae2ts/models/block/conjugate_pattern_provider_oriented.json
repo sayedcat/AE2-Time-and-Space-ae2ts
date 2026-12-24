@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ae2ts:block/conjugate_pattern_provider",
+    "up": "ae2ts:block/conjugate_pattern_provider_front",
+    "down": "ae2ts:block/conjugate_pattern_provider_back",
+    "north": "ae2ts:block/conjugate_pattern_provider_side",
+    "south": "ae2ts:block/conjugate_pattern_provider_side",
+    "east": "ae2ts:block/conjugate_pattern_provider_side",
+    "west": "ae2ts:block/conjugate_pattern_provider_side"
+  }
+}

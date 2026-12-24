@@ -1,0 +1,7 @@
+{
+  "type": "ae2ts:time_engraving",
+  "ingredient": { "item": "appflux:charged_redstone_block" },
+  "result": { "id": "appflux:energy_processor", "count": 9 },
+  "ticks": 80,
+  "neoforge:conditions": [{ "type": "neoforge:mod_loaded", "modid": "appflux" }]
+}

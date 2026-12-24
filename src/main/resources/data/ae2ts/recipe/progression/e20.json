@@ -1,0 +1,45 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "engraver",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "ae2:crafting_accelerator"
+      },
+      "count": 16
+    },
+    {
+      "ingredient": {
+        "item": "ae2:singularity"
+      },
+      "count": 64
+    },
+    {
+      "ingredient": {
+        "item": "ae2:condenser"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "item": "ae2:spatial_cell_component_128"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:time_storage_component_256k"
+      },
+      "count": 2
+    }
+  ],
+  "result": {
+    "item": {
+      "id": "ae2ts:time_parallel_unit"
+    },
+    "count": 4
+  },
+  "ticks": 320,
+  "energy": 327680,
+  "time_mb": 0
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ae2ts:block/tom_plush"
+    },
+    "facing=east": {
+      "model": "ae2ts:block/tom_plush",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ae2ts:block/tom_plush",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ae2ts:block/tom_plush",
+      "y": 270
+    }
+  }
+}

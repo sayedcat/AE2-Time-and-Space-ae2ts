@@ -1,0 +1,48 @@
+{
+  "type": "ae2ts:spacetime_factory",
+  "inputs": [
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:spacetime_factory_nucleus",
+      "#": 1
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:dome_assembly_unit",
+      "#": 4
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:time_computation_core",
+      "#": 2
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:progressive_spatial_core",
+      "#": 8
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:me_catchup_interface",
+      "#": 2
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:stellar_pulsation",
+      "#": 8
+    },
+    {
+      "#t": "ae2ts:time",
+      "#": 65536000
+    }
+  ],
+  "outputs": [
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:geometric_deconstruction_dimension_cube",
+      "#": 1
+    }
+  ],
+  "ticks": 2560,
+  "ae_energy": 20971520
+}

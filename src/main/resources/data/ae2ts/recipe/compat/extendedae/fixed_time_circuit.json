@@ -1,0 +1,18 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "extendedae"
+    }
+  ],
+  "type": "extendedae:circuit_cutter",
+  "input": {
+    "ingredient": {
+      "item": "ae2ts:time_crystal_block"
+    }
+  },
+  "output": {
+    "count": 9,
+    "id": "ae2ts:fixed_time_circuit"
+  }
+}

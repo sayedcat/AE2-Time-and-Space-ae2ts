@@ -1,0 +1,45 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "assembly",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "ae2ts:gravity_slingshot"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:spacetime_pattern_unit"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:time_storage_component_16m"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:entropy"
+      },
+      "count": 16
+    },
+    {
+      "ingredient": {
+        "item": "ae2:spatial_cell_component_128"
+      },
+      "count": 4
+    }
+  ],
+  "result": {
+    "item": {
+      "id": "ae2ts:molecular_scissors"
+    },
+    "count": 1
+  },
+  "ticks": 1280,
+  "energy": 10485760,
+  "time_mb": 256000
+}

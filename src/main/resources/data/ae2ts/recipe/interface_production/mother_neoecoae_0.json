@@ -1,0 +1,24 @@
+{
+  "type": "ae2ts:interface_production",
+  "tier": 0,
+  "time_mb": 30000,
+  "amount": 1000,
+  "kind": "mother",
+  "form": "part",
+  "targets": [
+    "neoecoae:flawless_budding_energized_crystal",
+    "neoecoae:flawed_budding_energized_crystal",
+    "neoecoae:chipped_budding_energized_crystal",
+    "neoecoae:damaged_budding_energized_crystal"
+  ],
+  "results": [
+    "neoecoae:energized_crystal"
+  ],
+  "marker_per_item": 0,
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "neoecoae"
+    }
+  ]
+}

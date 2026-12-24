@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["TDT", "DCD", "TBT"],
+  "key": {
+    "T": { "item": "ae2ts:time_processor" },
+    "D": { "item": "ae2:drive" },
+    "C": { "item": "ae2:calculation_processor" },
+    "B": { "item": "ae2ts:time_crystal_block" }
+  },
+  "result": { "id": "ae2ts:spacetime_network_access_point", "count": 1 }
+}

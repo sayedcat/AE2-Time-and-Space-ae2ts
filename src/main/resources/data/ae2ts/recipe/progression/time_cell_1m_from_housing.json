@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "ae2ts:time_storage_housing"
+    },
+    {
+      "item": "ae2ts:time_storage_component_1m"
+    }
+  ],
+  "result": {
+    "id": "ae2ts:time_storage_cell_1m",
+    "count": 1
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ae2ts:block/spacetime_network_access_point/front",
+    "north": "ae2ts:block/spacetime_network_access_point/front",
+    "south": "ae2ts:block/spacetime_network_access_point/back",
+    "east": "ae2ts:block/spacetime_network_access_point/side",
+    "west": "ae2ts:block/spacetime_network_access_point/side",
+    "up": "ae2ts:block/spacetime_network_access_point/top",
+    "down": "ae2ts:block/spacetime_network_access_point/bottom"
+  }
+}

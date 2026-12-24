@@ -1,0 +1,14 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "engraver",
+  "inputs": [
+    { "ingredient": { "item": "ae2ts:time_processor" }, "count": 4 },
+    { "ingredient": { "item": "ae2:logic_processor" }, "count": 2 },
+    { "ingredient": { "item": "ae2:calculation_processor" }, "count": 2 },
+    { "ingredient": { "item": "ae2:engineering_processor" }, "count": 1 }
+  ],
+  "result": { "item": { "id": "ae2ts:brain_interface" }, "count": 1 },
+  "ticks": 160,
+  "energy": 163840,
+  "time_mb": 0
+}

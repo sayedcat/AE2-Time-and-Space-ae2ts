@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "ae2ts:block/yggdrasil_log"
+    },
+    "axis=z": {
+      "model": "ae2ts:block/yggdrasil_log",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "ae2ts:block/yggdrasil_log",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

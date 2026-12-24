@@ -1,0 +1,33 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "engraver",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "ae2ts:time_injected_crystal_block"
+      },
+      "count": 16
+    },
+    {
+      "ingredient": {
+        "item": "ae2:printed_silicon"
+      },
+      "count": 144
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:redstone"
+      },
+      "count": 144
+    }
+  ],
+  "result": {
+    "item": {
+      "id": "ae2ts:time_processor"
+    },
+    "count": 144
+  },
+  "ticks": 160,
+  "energy": 163840,
+  "time_mb": 0
+}

@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "ae2ts:block/progressive_spatial_core" }
+  }
+}

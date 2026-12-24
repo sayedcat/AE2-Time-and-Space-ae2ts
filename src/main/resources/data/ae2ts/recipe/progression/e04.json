@@ -1,0 +1,33 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "engraver",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "ae2ts:time_storage_component_1k"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "ae2:spatial_cell_component_2"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:time_processor"
+      },
+      "count": 8
+    }
+  ],
+  "result": {
+    "item": {
+      "id": "ae2ts:vector"
+    },
+    "count": 1
+  },
+  "ticks": 640,
+  "energy": 655360,
+  "time_mb": 0
+}

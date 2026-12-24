@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ae2ts:block/time_cube_access_port_front",
+    "north": "ae2ts:block/time_cube_access_port_front",
+    "south": "ae2ts:block/time_cube_access_port_side",
+    "east": "ae2ts:block/time_cube_access_port_side",
+    "west": "ae2ts:block/time_cube_access_port_side",
+    "up": "ae2ts:block/spatial_geometry_access_port_front",
+    "down": "ae2ts:block/time_cube_access_port_top"
+  }
+}

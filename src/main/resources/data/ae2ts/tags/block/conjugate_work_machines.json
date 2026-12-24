@@ -1,0 +1,121 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "ae2:inscriber",
+      "required": false
+    },
+    {
+      "id": "ae2:charger",
+      "required": false
+    },
+    {
+      "id": "ae2:molecular_assembler",
+      "required": false
+    },
+    {
+      "id": "ae2ts:time_injector",
+      "required": false
+    },
+    {
+      "id": "ae2ts:time_engraver",
+      "required": false
+    },
+    {
+      "id": "ae2ts:spacetime_assembly_unit",
+      "required": false
+    },
+    {
+      "id": "extendedae:ex_inscriber",
+      "required": false
+    },
+    {
+      "id": "extendedae:ex_charger",
+      "required": false
+    },
+    {
+      "id": "extendedae:ex_molecular_assembler",
+      "required": false
+    },
+    {
+      "id": "extendedae:crystal_assembler",
+      "required": false
+    },
+    {
+      "id": "extendedae:circuit_cutter",
+      "required": false
+    },
+    {
+      "id": "extendedae:crystal_fixer",
+      "required": false
+    },
+    {
+      "id": "extendedae:caner",
+      "required": false
+    },
+    {
+      "id": "advanced_ae:reaction_chamber",
+      "required": false
+    },
+    {
+      "id": "advanced_ae:quantum_crafter",
+      "required": false
+    },
+    {
+      "id": "ae2cs:crystal_aggregator",
+      "required": false
+    },
+    {
+      "id": "ae2cs:circuit_etcher",
+      "required": false
+    },
+    {
+      "id": "ae2cs:crystal_pulverizer",
+      "required": false
+    },
+    {
+      "id": "ae2cs:crystal_growth_chamber",
+      "required": false
+    },
+    {
+      "id": "ae2cs:quartz_grindstone",
+      "required": false
+    },
+    {
+      "id": "ae2cs:entropy_variation_reaction_chamber",
+      "required": false
+    },
+    {
+      "id": "ae2lt:overload_processing_factory",
+      "required": false
+    },
+    {
+      "id": "ae2lt:pigmee_molecular_assembler",
+      "required": false
+    },
+    {
+      "id": "ae2lt:lightning_simulation_room",
+      "required": false
+    },
+    {
+      "id": "ae2lt:lightning_assembly_chamber",
+      "required": false
+    },
+    {
+      "id": "ae2lt:crystal_catalyzer",
+      "required": false
+    },
+    {
+      "id": "neoecoae:integrated_working_station",
+      "required": false
+    },
+    {
+      "id": "extendedae_plus:crystal_assembler_plus",
+      "required": false
+    },
+    {
+      "id": "extendedae_plus:circuit_cutter_plus",
+      "required": false
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "type": "ae2ts:hollow_dimension",
+  "inputs": [
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:me_catchup_interface",
+      "#": 16
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:time_storage_component_long_max",
+      "#": 16
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:time_reversal_core",
+      "#": 16
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:spacetime_pattern_unit",
+      "#": 32
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:alpha_positive_particle",
+      "#": 64
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:beta_negative_particle",
+      "#": 64
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:stellar_pulsation",
+      "#": 16
+    },
+    {
+      "#t": "ae2ts:time",
+      "#": 262144000
+    }
+  ],
+  "outputs": [
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:me_surpass_interface",
+      "#": 1
+    }
+  ],
+  "ticks": 1280,
+  "ae_energy": 83886080
+}

@@ -1,0 +1,39 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "assembly",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "ae2ts:time_storage_component_256m"
+      },
+      "count": 16
+    },
+    {
+      "ingredient": {
+        "item": "ae2:cell_component_256k"
+      },
+      "count": 16
+    },
+    {
+      "ingredient": {
+        "item": "ae2:spatial_cell_component_128"
+      },
+      "count": 256
+    },
+    {
+      "ingredient": {
+        "item": "ae2ts:entropy"
+      },
+      "count": 64
+    }
+  ],
+  "result": {
+    "item": {
+      "id": "ae2ts:time_storage_component_long_max"
+    },
+    "count": 1
+  },
+  "ticks": 1200,
+  "energy": 167772160,
+  "time_mb": 65536000
+}

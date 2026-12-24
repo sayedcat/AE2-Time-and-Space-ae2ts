@@ -1,0 +1,10 @@
+{
+  "includes": ["common/common.json"],
+  "generatedBackground": {"width": 320, "height": 272},
+  "slots": {
+    "AE2TS_LOGIC_CONDITION": {"left": 10, "top": 42},
+    "AE2TS_LOGIC_CRAFT": {"left": 164, "top": 42},
+    "PLAYER_INVENTORY": {"left": 79, "top": 190, "grid": "BREAK_AFTER_9COLS"},
+    "PLAYER_HOTBAR": {"left": 79, "top": 248, "grid": "HORIZONTAL"}
+  }
+}

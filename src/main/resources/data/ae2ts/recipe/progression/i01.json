@@ -1,0 +1,21 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "injector",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "ae2:flawless_budding_quartz"
+      },
+      "count": 1
+    }
+  ],
+  "result": {
+    "item": {
+      "id": "ae2ts:entropy_increased_flawless_time_crystal_mother_rock"
+    },
+    "count": 1
+  },
+  "ticks": 640,
+  "energy": 81920,
+  "time_mb": 0
+}

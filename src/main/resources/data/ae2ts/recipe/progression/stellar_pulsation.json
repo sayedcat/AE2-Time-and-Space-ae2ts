@@ -1,0 +1,48 @@
+{
+  "type": "ae2ts:spacetime_factory",
+  "inputs": [
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:time_storage_component_256m",
+      "#": 4
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:time_computation_core",
+      "#": 4
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:progressive_spatial_core",
+      "#": 8
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:entropy",
+      "#": 128
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:hyperspacetime_acceleration_card",
+      "#": 16
+    },
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:lux_crystal_block",
+      "#": 64
+    },
+    {
+      "#t": "ae2ts:time",
+      "#": 4096000
+    }
+  ],
+  "outputs": [
+    {
+      "#t": "ae2:i",
+      "id": "ae2ts:stellar_pulsation",
+      "#": 1
+    }
+  ],
+  "ticks": 1280,
+  "ae_energy": 10485760
+}

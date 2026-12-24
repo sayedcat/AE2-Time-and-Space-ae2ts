@@ -1,0 +1,15 @@
+{
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 676721160,
+    "spacing": 1,
+    "separation": 0,
+    "frequency": 1.0
+  },
+  "structures": [
+    {
+      "structure": "ae2ts:eden",
+      "weight": 1
+    }
+  ]
+}

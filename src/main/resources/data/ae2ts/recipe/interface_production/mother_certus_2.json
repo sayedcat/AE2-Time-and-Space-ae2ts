@@ -1,0 +1,18 @@
+{
+  "type": "ae2ts:interface_production",
+  "tier": 2,
+  "time_mb": 1000000,
+  "amount": 5000000,
+  "kind": "mother",
+  "form": "part",
+  "targets": [
+    "ae2:flawless_budding_quartz",
+    "ae2:flawed_budding_quartz",
+    "ae2:chipped_budding_quartz",
+    "ae2:damaged_budding_quartz"
+  ],
+  "results": [
+    "ae2:certus_quartz_crystal"
+  ],
+  "marker_per_item": 0
+}

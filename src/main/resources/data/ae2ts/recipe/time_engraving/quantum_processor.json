@@ -1,0 +1,17 @@
+{
+  "type": "ae2ts:time_engraving",
+  "ingredient": {
+    "item": "advanced_ae:quantum_alloy_block"
+  },
+  "result": {
+    "id": "advanced_ae:quantum_processor",
+    "count": 9
+  },
+  "ticks": 80,
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "advanced_ae"
+    }
+  ]
+}

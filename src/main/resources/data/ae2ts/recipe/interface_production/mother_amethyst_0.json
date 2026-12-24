@@ -1,0 +1,15 @@
+{
+  "type": "ae2ts:interface_production",
+  "tier": 0,
+  "time_mb": 30000,
+  "amount": 1000,
+  "kind": "mother",
+  "form": "part",
+  "targets": [
+    "minecraft:budding_amethyst"
+  ],
+  "results": [
+    "minecraft:amethyst_shard"
+  ],
+  "marker_per_item": 0
+}

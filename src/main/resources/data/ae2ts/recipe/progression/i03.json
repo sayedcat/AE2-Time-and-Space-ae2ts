@@ -1,0 +1,21 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "injector",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "ae2ts:fixed_time_circuit"
+      },
+      "count": 1
+    }
+  ],
+  "result": {
+    "item": {
+      "id": "ae2ts:time_infused_circuit"
+    },
+    "count": 1
+  },
+  "ticks": 40,
+  "energy": 5120,
+  "time_mb": 0
+}

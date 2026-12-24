@@ -1,0 +1,39 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "engraver",
+  "inputs": [
+    {
+      "ingredient": {
+        "item": "ae2ts:spatial_crystal_block"
+      },
+      "count": 64
+    },
+    {
+      "ingredient": {
+        "item": "ae2:quartz_glass"
+      },
+      "count": 64
+    },
+    {
+      "ingredient": {
+        "item": "ae2:calculation_processor"
+      },
+      "count": 16
+    },
+    {
+      "count": 16,
+      "ingredient": {
+        "item": "ae2ts:spatial_ingot"
+      }
+    }
+  ],
+  "result": {
+    "item": {
+      "id": "ae2ts:space_constraint_cube"
+    },
+    "count": 64
+  },
+  "ticks": 160,
+  "energy": 163840,
+  "time_mb": 0
+}

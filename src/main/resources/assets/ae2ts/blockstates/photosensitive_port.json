@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ae2ts:block/photosensitive_port"
+    },
+    "facing=east": {
+      "model": "ae2ts:block/photosensitive_port",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ae2ts:block/photosensitive_port",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ae2ts:block/photosensitive_port",
+      "y": 270
+    }
+  }
+}

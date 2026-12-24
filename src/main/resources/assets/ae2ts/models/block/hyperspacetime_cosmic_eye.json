@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "ae2ts:block/hyperspacetime_cosmic_eye/side",
+    "north": "ae2ts:block/hyperspacetime_cosmic_eye/front",
+    "south": "ae2ts:block/hyperspacetime_cosmic_eye/back",
+    "east": "ae2ts:block/hyperspacetime_cosmic_eye/side",
+    "west": "ae2ts:block/hyperspacetime_cosmic_eye/side",
+    "up": "ae2ts:block/hyperspacetime_cosmic_eye/top",
+    "down": "ae2ts:block/hyperspacetime_cosmic_eye/bottom"
+  }
+}

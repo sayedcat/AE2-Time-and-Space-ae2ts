@@ -1,0 +1,16 @@
+{
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 682194273,
+    "spacing": 50,
+    "separation": 0,
+    "frequency": 1.0,
+    "frequency_reduction_method": "default"
+  },
+  "structures": [
+    {
+      "structure": "ae2ts:fallen_star",
+      "weight": 1
+    }
+  ]
+}
