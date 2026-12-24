@@ -1,4 +1,0 @@
-from pathlib import Path
-p=Path('src/main/java/org/ae2ts/ae2ts/controller/ControllerDevicesMenu.java');s=p.read_text();s=s.replace('Object owner=node.getOwner();var part=', 'Object owner=group.getKey() instanceof net.minecraft.world.level.block.entity.BlockEntity?group.getKey():node.getOwner();var part=');p.write_text(s)
-p=Path('src/main/java/org/ae2ts/ae2ts/controller/DeviceStructureGroups.java');s=p.read_text();s=s.replace('  Object cluster=method(owner,"eap$getSuperMatrixCluster");','''  if(owner instanceof appeng.me.cluster.IAECluster)for(String name:List.of("getController","getCore")){Object c=method(owner,name);if(c instanceof BlockEntity)return c;}
-  Object cluster=method(owner,"eap$getSuperMatrixCluster");''');s=s.replace('Object resolved=core(owner);if(resolved!=owner)id=resolved;','Object resolved=core(owner);if(resolved!=owner)id=resolved;else {Object clusterCore=core(id);if(clusterCore!=id)id=clusterCore;}');p.write_text(s)

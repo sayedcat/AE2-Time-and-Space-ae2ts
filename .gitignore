@@ -27,3 +27,4 @@ __pycache__/
 *.rar
 hs_err_pid*
 replay_pid*
+/design-previews/

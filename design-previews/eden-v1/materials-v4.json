@@ -1,5 +1,0 @@
-{
-  "ground": ["minecraft:grass_block", "minecraft:stone"],
-  "small_trees": {"trunk": "minecraft:oak_log", "branches": "minecraft:oak_log", "leaves": "minecraft:oak_leaves"},
-  "tree_of_life": {"trunk": "minecraft:dark_oak_log", "branches": "minecraft:dark_oak_log", "leaves": "minecraft:azalea_leaves"}
-}
