@@ -23,18 +23,18 @@ public final class MegastructureStatusGameTests {
     @GameTest(template="hollow_empty",batch="mega_status_hollow",timeoutTicks=200)
     public static void hollowRealStructureAndDurableRecipePages(GameTestHelper h){verify(h,true);}
     static void verify(GameTestHelper h,boolean hollow){
-        var l=h.getLevel();var pos=h.absolutePos(new BlockPos(hollow?56:7,3,hollow?56:7));var facing=Direction.NORTH;
+        var l=h.getLevel();var pos=h.absolutePos(new BlockPos(hollow?56:7,3,hollow?29:7));var facing=Direction.NORTH;
         if(hollow)for(var c:HollowStructure.cells())l.setBlock(c.at(pos,facing),c.block().defaultBlockState(),3);
         else for(var c:FactoryStructure.cells())l.setBlock(c.at(pos,facing),c.block().defaultBlockState(),3);
         var host=l.getBlockEntity(pos);var view=MegastructureStatusNetwork.snapshot(host,0);
         h.assertTrue(view.formed()&&view.loaded()&&view.matched()==view.required(),"Real full blueprint reports 100 percent and formed");
-        h.assertTrue(view.parallel()==(hollow?Long.MAX_VALUE:Integer.MAX_VALUE)&&view.totalTasks()==0,"Exact long parallel value and idle list");
+        h.assertTrue(view.parallel()==(hollow?262144L:65536L)&&view.totalTasks()==0,"Exact concurrent task limit and idle list");
         var changed=hollow?HollowStructure.cells().getLast().at(pos,facing):pos.above(6);var old=l.getBlockState(changed);
         l.setBlock(changed,Blocks.AIR.defaultBlockState(),3);view=MegastructureStatusNetwork.snapshot(host,0);
         h.assertTrue(view.matched()==view.required()-1&&!view.formed(),"Removing a real required block lowers progress and formation");
         l.setBlock(changed,old,3);
         // Filled required air must invalidate actual formation even with all physical blocks present.
-        var air=hollow?new HollowStructure.Cell(2,5,2,Blocks.AIR).at(pos,facing):FactoryStructure.cells().stream().filter(c->c.block()==Blocks.AIR).findFirst().orElseThrow().at(pos,facing);
+        var air=hollow?new HollowStructure.Cell(2,18,2,Blocks.AIR).at(pos,facing):FactoryStructure.cells().stream().filter(c->c.block()==Blocks.AIR).findFirst().orElseThrow().at(pos,facing);
         l.setBlock(air,Blocks.STONE.defaultBlockState(),3);view=MegastructureStatusNetwork.snapshot(host,0);
         h.assertTrue(view.matched()==view.required()&&!view.formed(),"Physical completion does not falsely claim formation when interior obstructed");l.setBlock(air,Blocks.AIR.defaultBlockState(),3);
         var work=(TierNetworkWork)MachineReflection.get(host,"work");var originalRecipes=new ArrayList<>(l.getRecipeManager().getRecipes());var recipes=new ArrayList<>(originalRecipes);

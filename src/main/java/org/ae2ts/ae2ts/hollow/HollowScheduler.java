@@ -11,18 +11,25 @@ public final class HollowScheduler {
     public static boolean build(ServerPlayer player,HollowBlockEntity hollow){
         if(!SpatialAccess.mayEdit(player,hollow.getBlockPos()))return false;
         BuildObstructionNetwork.clear(player);var level=player.serverLevel();
-        if(!HollowStructure.loaded(level,hollow.getBlockPos(),hollow.facing())){
-            player.displayClientMessage(Component.translatable("message.ae2ts.hollow.unloaded",hollow.getBlockPos().toShortString()),true);return false;
+        var origin=hollow.getBlockPos();
+        var facing=hollow.facing();
+        var plan=hollow.buildPlan();
+        // An axis-aligned border contains the whole volume iff it contains both opposite corners.
+        var a=plan.minCorner(origin,facing);
+        var b=plan.maxCorner(origin,facing);
+        for(var corner:List.of(a,b)){
+            if(level.isOutsideBuildHeight(corner)||!level.getWorldBorder().isWithinBounds(corner)){
+                player.displayClientMessage(Component.translatable("message.ae2ts.hollow.bounds",corner.toShortString()),true);
+                return false;
+            }
         }
-        for(int y=0;y<49;y++)for(int d=0;d<49;d++)for(int x=-24;x<=24;x++){
-            var checkedPos=new HollowStructure.Cell(x,y,d,Blocks.AIR).at(hollow.getBlockPos(),hollow.facing());
-            if(!level.getWorldBorder().isWithinBounds(checkedPos)){player.displayClientMessage(Component.translatable("message.ae2ts.hollow.bounds",checkedPos.toShortString()),true);return false;}
-            var expected=HollowStructure.expected(x,y,d);if(expected!=Blocks.AIR)continue;
-            var pos=new HollowStructure.Cell(x,y,d,Blocks.AIR).at(hollow.getBlockPos(),hollow.facing());
-            if(!level.getBlockState(pos).isAir()){BuildObstructionNetwork.blocked(player,pos,Blocks.AIR);return false;}
+        if(!plan.loaded(level,origin,facing)){
+            player.displayClientMessage(Component.translatable("message.ae2ts.hollow.unloaded",origin.toShortString()),true);return false;
         }
+        var obstacle=plan.obstruction(level,origin,facing);
+        if(obstacle!=null){BuildObstructionNetwork.blocked(player,obstacle,Blocks.AIR);return false;}
         var missing=new ArrayList<HollowStructure.Cell>();var needs=new LinkedHashMap<Item,Integer>();
-        for(var cell:HollowStructure.buildCells(level,hollow.getBlockPos(),hollow.facing())){
+        for(var cell:HollowStructure.buildCells(plan,level,origin,facing)){
             var pos=cell.at(hollow.getBlockPos(),hollow.facing());
             String error=level.isOutsideBuildHeight(pos)||!level.getWorldBorder().isWithinBounds(pos)?"bounds":!level.hasChunkAt(pos)?"unloaded":null;
             if(error!=null){player.displayClientMessage(Component.translatable("message.ae2ts.hollow."+error,pos.toShortString()),true);return false;}

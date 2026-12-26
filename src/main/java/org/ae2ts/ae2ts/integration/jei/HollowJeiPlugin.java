@@ -31,14 +31,13 @@ public final class HollowJeiPlugin implements IModPlugin {
         @Override public RecipeType<StructureRecipe> getRecipeType(){return TYPE;}
         @Override public Component getTitle(){return Component.translatable("jei.ae2ts.hollow.title");}
         @Override public IDrawable getIcon(){return icon;}
-        @Override public int getWidth(){return HollowStructureWidget.WIDTH;}
-        @Override public int getHeight(){return HollowStructureWidget.HEIGHT;}
+        @Override public int getWidth(){return (int)Math.ceil(HollowStructureWidget.WIDTH*HollowStructureWidget.fitScale());}
+        @Override public int getHeight(){return (int)Math.ceil(HollowStructureWidget.HEIGHT*HollowStructureWidget.fitScale());}
         @Override public void setRecipe(IRecipeLayoutBuilder b,StructureRecipe recipe,IFocusGroup focus){
             b.addInvisibleIngredients(RecipeIngredientRole.OUTPUT).addItemStack(GeometricDeconstructionCubeRegistration.ITEM.toStack());
             var inputs=b.addInvisibleIngredients(RecipeIngredientRole.INPUT);HollowStructure.materials().keySet().forEach(block->inputs.addItemStack(new ItemStack(block)));
-            inputs.addItemStack(org.ae2ts.ae2ts.block.DomeAssemblyUnitRegistration.ITEM.toStack());
             inputs.addItemStack(org.ae2ts.ae2ts.provider.ConjugatePatternProviderRegistration.EXTENDED_ITEM.toStack());
         }
-        @Override public void createRecipeExtras(IRecipeExtrasBuilder b,StructureRecipe recipe,IRecipeSlotsView slots,IFocusGroup focus){var widget=new HollowStructureWidget();b.addWidget(widget);b.addGuiEventListener(widget);}
+        @Override public void createRecipeExtras(IRecipeExtrasBuilder b,StructureRecipe recipe,IRecipeSlotsView slots,IFocusGroup focus){var widget=HollowStructureWidget.forJei();b.addWidget(widget);b.addGuiEventListener(widget);}
     }
 }

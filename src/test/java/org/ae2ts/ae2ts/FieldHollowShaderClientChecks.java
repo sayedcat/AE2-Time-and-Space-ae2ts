@@ -46,8 +46,8 @@ public final class FieldHollowShaderClientChecks {
    if(System.nanoTime()<next)return;mc.setScreen(null);mc.options.hideGui=true;mc.options.fov().set(65);mc.getToasts().clear();
    if(stage==0){shader("ComplementaryUnbound_r5.9.3 + EuphoriaPatches_1.10.5",true);server(p->{var l=p.serverLevel();p.setGameMode(net.minecraft.world.level.GameType.CREATIVE);p.setNoGravity(true);p.setInvulnerable(true);p.getAbilities().flying=true;p.getAbilities().mayfly=true;p.onUpdateAbilities();l.setDayTime(6000);l.setWeatherParameters(6000,0,false,false);
     for(int x=-3;x<=7;x++)for(int z=-2;z<=5;z++)l.getChunk(x,z);
-    for(var c:HollowStructure.additions())l.removeBlock(c.at(H,Direction.NORTH),false);
-    for(var c:HollowStructure.cells())l.setBlock(c.at(H,Direction.NORTH),c.block().defaultBlockState(),2);
+    for(var c:HollowBlueprint.legacy().cells().subList(3198,4080))l.removeBlock(c.at(H,Direction.NORTH),false);
+    for(var c:HollowBlueprint.legacy().cells())l.setBlock(c.at(H,Direction.NORTH),c.block().defaultBlockState(),2);
     hollow(l).invalidate();
     check(hollow(l)!=null&&hollow(l).formed(),"Real tier one dimension cube forms");
     for(int x=-7;x<=7;x++)for(int z=-7;z<=7;z++)l.setBlock(P.offset(x,-4,z),Blocks.STONE.defaultBlockState(),2);
@@ -56,7 +56,7 @@ public final class FieldHollowShaderClientChecks {
     camera(p,50,211,-30,H.offset(0,24,24));
    });stage=1;return;}
    if(stage==1){check(hollow(mc.level).visualFormed(),"Tier one visual synchronization");capture("tier-one-euphoria");
-    server(p->{var l=p.serverLevel();for(var c:HollowStructure.additions())l.setBlock(c.at(H,Direction.NORTH),c.block().defaultBlockState(),2);hollow(l).invalidate();check(hollow(l).formed(),"Real tier two with moving cage and rods forms");});stage=2;return;}
+    server(p->{var l=p.serverLevel();for(var c:HollowBlueprint.legacy().cells().subList(3198,4080))l.setBlock(c.at(H,Direction.NORTH),c.block().defaultBlockState(),2);hollow(l).invalidate();check(hollow(l).formed(),"Real tier two with moving cage and rods forms");});stage=2;return;}
    if(stage==2){check(hollow(mc.level).visualFormed(),"Tier two visual synchronization");capture("tier-two-euphoria");server(p->camera(p,92,197,42,P));stage=3;return;}
    if(stage==3){var portal=(TimeCollapsePortalBlockEntity)mc.level.getBlockEntity(P);check(portal!=null&&portal.isFormed()&&Math.abs(portal.radius(0)-3.5)<.001,"Field forms from real 43-block consumption and syncs radius");capture("field-euphoria");
     shader("BSL_v10.1.1.zip",true);stage=4;next=System.nanoTime()+7_000_000_000L;return;}
@@ -65,9 +65,9 @@ public final class FieldHollowShaderClientChecks {
    if(stage==6){capture("tier-two-reimagined");server(p->camera(p,92,197,42,P));stage=7;return;}
    if(stage==7){capture("field-reimagined");shader("ComplementaryReimagined_r5.9.3.zip",false);stage=8;next=System.nanoTime()+5_000_000_000L;return;}
    if(stage==8){capture("field-no-shaders");server(p->camera(p,50,211,-30,H.offset(0,24,24)));stage=9;return;}
-   if(stage==9){capture("tier-two-no-shaders");server(p->{var l=p.serverLevel();var c=HollowStructure.ring().getFirst();l.removeBlock(c.at(H,Direction.NORTH),false);hollow(l).invalidate();check(!hollow(l).formed(),"Damaging real animated ring stops dimension cube");});stage=10;return;}
-   if(stage==10){check(!hollow(mc.level).visualFormed(),"Damage stops client animation");check(HollowStructure.ring().stream().allMatch(c->{var pos=c.at(H,Direction.NORTH);return !HollowRenderer.hides(pos,mc.level.getBlockState(pos));}),"Every static ring block restores");capture("tier-two-damaged");
-    server(p->{var l=p.serverLevel();var c=HollowStructure.ring().getFirst();l.setBlock(c.at(H,Direction.NORTH),c.block().defaultBlockState(),3);hollow(l).invalidate();check(hollow(l).formed(),"Repair restores tier two");});stage=11;return;}
+   if(stage==9){capture("tier-two-no-shaders");server(p->{var l=p.serverLevel();var c=HollowBlueprint.legacy().pieces().getFirst().getFirst();l.removeBlock(c.at(H,Direction.NORTH),false);hollow(l).invalidate();check(!hollow(l).formed(),"Damaging real animated ring stops dimension cube");});stage=10;return;}
+   if(stage==10){check(!hollow(mc.level).visualFormed(),"Damage stops client animation");check(HollowBlueprint.legacy().pieces().getFirst().stream().allMatch(c->{var pos=c.at(H,Direction.NORTH);return !HollowRenderer.hides(pos,mc.level.getBlockState(pos));}),"Every static ring block restores");capture("tier-two-damaged");
+    server(p->{var l=p.serverLevel();var c=HollowBlueprint.legacy().pieces().getFirst().getFirst();l.setBlock(c.at(H,Direction.NORTH),c.block().defaultBlockState(),3);hollow(l).invalidate();check(hollow(l).formed(),"Repair restores tier two");});stage=11;return;}
    if(stage==11){check(hollow(mc.level).visualFormed(),"Repair visual synchronization");capture("tier-two-repaired");done=true;finish();}
   }catch(Throwable e){e.printStackTrace();report.append("FAILED ").append(e).append('\n');done=true;finish();}
  }

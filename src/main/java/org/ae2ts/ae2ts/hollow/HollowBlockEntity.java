@@ -41,30 +41,46 @@ public final class HollowBlockEntity extends BlockEntity {
     public HollowBlockEntity(BlockPos pos,BlockState state){super(HollowRegistration.ENTITY.get(),pos,state);}
     public Direction facing(){return getBlockState().getValue(HollowBlock.FACING);}
     public void invalidate(){dirty=true;}
+    private boolean legacy;
+    public boolean legacy(){return legacy;}
+    public HollowBlueprint blueprint(){return legacy ? HollowBlueprint.legacy() : HollowBlueprint.open();}
+    public HollowBlueprint buildPlan(){
+        if (level == null || level.isClientSide || !dirty) return blueprint();
+        return HollowStructure.legacyBase(level,worldPosition,facing(),legacy)
+                ? HollowBlueprint.legacy() : HollowBlueprint.open();
+    }
+
     public boolean formed(){
         if(level==null||level.isClientSide||isRemoved())return false;
         HollowInvalidation.register(this);
-        if(!HollowStructure.loaded(level,worldPosition,facing())){
-            if(complete){complete=false;visualStart=-1;level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),2);}dirty=true;return false;
-        }
-        // A bounded independent check prevents a missed change notification from leaving
-        // an already formed shell cached forever. Multiple callers share one tick budget.
         long now=level.getGameTime();
-        if(complete&&!dirty&&lastAuditTick!=now){
-            lastAuditTick=now;
-            var cells=HollowStructure.cells();
+        if(!dirty&&lastAuditTick==now)return complete;
+        lastAuditTick=now;
+        boolean previous=legacy;
+        if(dirty)legacy=HollowStructure.legacyBase(level,worldPosition,facing(),legacy);
+        var plan=blueprint();
+        if(legacy!=previous)auditCursor=0;
+        boolean loaded=plan.loaded(level,worldPosition,facing());
+        if(loaded&&complete&&!dirty){
+            // Multiple consumers share one bounded audit per tick. Air is checked on invalidation.
+            var cells=plan.cells();
             for(int i=0;i<64;i++){
                 var cell=cells.get(auditCursor++);
                 if(auditCursor==cells.size())auditCursor=0;
                 if(!HollowStructure.matchesCell(level,worldPosition,facing(),cell)){dirty=true;break;}
             }
         }
-        if(dirty){
-            dirty=false;
-            boolean next=(HollowStructure.provider(level,worldPosition,facing(),-1)!=null
-                    ||HollowStructure.provider(level,worldPosition,facing(),1)!=null)
-                    &&HollowStructure.matches(level,worldPosition,facing());
-            if(next!=complete){if(next&&visualStart<0)visualStart=level.getGameTime();complete=next;auditCursor=0;if(!next)visualStart=-1;setChanged();level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),2);}
+        if(dirty||!loaded){
+            dirty=!loaded;
+            boolean next=loaded&&HollowStructure.matchesLoaded(plan,level,worldPosition,facing());
+            if(next!=complete||legacy!=previous){
+                if(next&&(visualStart<0||complete&&legacy!=previous))visualStart=now;
+                if(!next&&loaded)visualStart=-1;
+                complete=next;
+                auditCursor=0;
+                setChanged();
+                level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),2);
+            }
         }
         return complete;
     }
@@ -78,9 +94,9 @@ public final class HollowBlockEntity extends BlockEntity {
     public void refreshProviders(){for(int side:new int[]{-1,1}){var be=provider(side);if(be!=null)((ConjugatePatternProviderLogic)be.getLogic()).refreshFactoryMode();}}
     public boolean visualFormed(){return level!=null&&level.isClientSide?clientFormed:formed();}
     public long visualStart(){return visualStart;}
-    @Override public net.minecraft.nbt.CompoundTag getUpdateTag(HolderLookup.Provider registries){var tag=new CompoundTag();tag.putBoolean("Formed",complete);tag.putLong("VisualStart",visualStart);return tag;}
+    @Override public net.minecraft.nbt.CompoundTag getUpdateTag(HolderLookup.Provider registries){var tag=new CompoundTag();tag.putBoolean("Formed",complete);tag.putBoolean("LegacyCube",legacy);tag.putLong("VisualStart",visualStart);return tag;}
     @Override public net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket getUpdatePacket(){return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);}
-    @Override public void handleUpdateTag(CompoundTag tag,HolderLookup.Provider registries){clientFormed=tag.getBoolean("Formed");visualStart=tag.getLong("VisualStart");}
+    @Override public void handleUpdateTag(CompoundTag tag,HolderLookup.Provider registries){clientFormed=tag.getBoolean("Formed");legacy=!tag.contains("LegacyCube")||tag.getBoolean("LegacyCube");visualStart=tag.getLong("VisualStart");}
     @Override public void onDataPacket(net.minecraft.network.Connection connection,net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket packet,HolderLookup.Provider registries){
         // NeoForge's default packet handler calls loadAdditional, not handleUpdateTag.
         // Visual packets intentionally contain no inventories or persistent work data.
@@ -105,11 +121,11 @@ public final class HollowBlockEntity extends BlockEntity {
     @Override public void onChunkUnloaded(){HollowInvalidation.remove(this);super.onChunkUnloaded();}
     private CompoundTag deferredWork;
     @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider registries){
-        super.saveAdditional(tag,registries);tag.putInt("WorkSide",workSide);tag.putLong("VisualStart",visualStart);
+        super.saveAdditional(tag,registries);tag.putInt("WorkSide",workSide);tag.putBoolean("LegacyCube",legacy);tag.putLong("VisualStart",visualStart);
         if(deferredWork!=null)tag.merge(deferredWork.copy());else work.save(tag,registries);
     }
     @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider registries){
-        super.loadAdditional(tag,registries);workSide=tag.getInt("WorkSide");visualStart=tag.contains("VisualStart")?tag.getLong("VisualStart"):-1;dirty=true;
+        super.loadAdditional(tag,registries);workSide=tag.getInt("WorkSide");legacy=tag.getBoolean("LegacyCube");auditCursor=0;visualStart=tag.contains("VisualStart")?tag.getLong("VisualStart"):-1;dirty=true;
         if(level==null){deferredWork=tag.copy();work.load(tag,registries);}
         else {work.migrate(tag,"Hollow",registries,level);deferredWork=null;}
     }

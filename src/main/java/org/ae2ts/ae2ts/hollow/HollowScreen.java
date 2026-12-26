@@ -27,7 +27,7 @@ public final class HollowScreen extends AbstractContainerScreen<HollowMenu> {
     @Override protected void renderLabels(GuiGraphics g,int mx,int my){
         super.renderLabels(g,mx,my);
         g.drawString(font,Component.translatable("gui.ae2ts.hollow.structure_"+menu.value(0)),8,27,menu.value(0)==1?0x247e79:0x845e41,false);
-        g.drawString(font,Component.translatable("gui.ae2ts.hollow.size"),8,42,0x45455b,false);
+        g.drawString(font,Component.translatable(menu.legacy()?"gui.ae2ts.hollow.legacy_size":"gui.ae2ts.hollow.size"),8,42,0x45455b,false);
         g.drawString(font,Component.translatable("gui.ae2ts.hollow.left_"+menu.value(1)),8,57,0x45455b,false);
         g.drawString(font,Component.translatable("gui.ae2ts.hollow.right_"+menu.value(2)),8,72,0x45455b,false);
         g.drawString(font,Component.translatable(menu.value(3)==1?"gui.ae2ts.hollow.processing":"gui.ae2ts.hollow.waiting"),8,87,0x45455b,false);

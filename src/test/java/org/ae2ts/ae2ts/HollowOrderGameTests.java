@@ -29,8 +29,16 @@ public final class HollowOrderGameTests {
     }
     @GameTest(template="hollow_empty",batch="hollow_order_limit",timeoutTicks=180)
     public static void oneDimensionOrderDoesNotRepeatAndRemovalDestroysContents(GameTestHelper h){
-        var l=h.getLevel();var pos=h.absolutePos(new BlockPos(56,3,56));
-        for(var c:HollowStructure.cells())l.setBlock(c.at(pos,Direction.NORTH),c.block().defaultBlockState(),3);
+        verifyOrder(h,false);
+    }
+    @GameTest(template="hollow_empty",batch="hollow_order_legacy",timeoutTicks=200)
+    public static void legacyDimensionOrderSurvivesAnUntaggedReload(GameTestHelper h){
+        verifyOrder(h,true);
+    }
+    private static void verifyOrder(GameTestHelper h, boolean legacy){
+        var l=h.getLevel();var pos=h.absolutePos(new BlockPos(56,3,legacy?56:29));
+        var plan=legacy?HollowBlueprint.legacy():HollowBlueprint.open();
+        for(var c:plan.cells())l.setBlock(c.at(pos,Direction.NORTH),c.block().defaultBlockState(),3);
         var f=(HollowBlockEntity)l.getBlockEntity(pos);var inlet=f.provider();
         l.setBlock(inlet.getBlockPos().north(),AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState(),3);
         h.runAtTickTime(60,()->{
@@ -48,14 +56,23 @@ public final class HollowOrderGameTests {
             }));
             for(int i=0;i<100;i++)f.tick();h.assertFalse(f.hasContents(),"Abundant network materials cannot start unordered work");
             h.assertTrue(submit(f,r,1),"One exact stellar order accepted");f.tick();
-            var saved=f.saveWithoutMetadata(l.registryAccess());f.loadWithComponents(saved,l.registryAccess());
+            var saved=f.saveWithoutMetadata(l.registryAccess());
+            if(legacy)saved.remove("LegacyCube");
+            f.loadWithComponents(saved,l.registryAccess());
+            h.assertTrue(f.formed()&&f.legacy()==legacy,"Preserve layout and inlet after reload");
             for(int i=0;i<r.ticks()*4;i++)f.tick();
             h.assertTrue(stock.get(result.what())==1&&!f.hasContents(),"Exactly one stellar output then idle despite abundant stock");
             for(var in:r.inputs())if(in.what()!=org.ae2ts.ae2ts.substance.TimeKey.INSTANCE)h.assertTrue(stock.get(in.what())==in.amount()*1000,"Only handed-over order materials are used, never network stock");
             reject[0]=true;h.assertTrue(submit(f,r,2),"Two operations accepted as bounded order");
             for(int i=0;i<r.ticks()*2;i++)f.tick();
-            h.assertTrue(f.pendingReturns().get(result.what())==1,"Blocked first output prevents processing queued second order");
-            var blocked=f.saveWithoutMetadata(l.registryAccess());f.loadWithComponents(blocked,l.registryAccess());reject[0]=false;
+            // Tier 5 accepts both copies in one batch. A full network must retain both, with no early delivery.
+            h.assertTrue(f.pendingReturns().get(result.what())==2&&stock.get(result.what())==1,
+                    "Both outputs stay in the machine while storage rejects them");
+            var blocked=f.saveWithoutMetadata(l.registryAccess());
+            if(legacy)blocked.remove("LegacyCube");
+            f.loadWithComponents(blocked,l.registryAccess());
+            h.assertTrue(f.pendingReturns().get(result.what())==2,"Reload preserves blocked products");
+            reject[0]=false;
             for(int i=0;i<r.ticks()*4;i++)f.tick();
             h.assertTrue(stock.get(result.what())==3&&!f.hasContents(),"Restored blocked two-operation order returns exactly twice");
             h.assertTrue(submit(f,r,1),"Dismantle during a paid task");f.tick();f.tick();
@@ -68,7 +85,7 @@ public final class HollowOrderGameTests {
             l.setBlock(pos,org.ae2ts.ae2ts.block.GeometricDeconstructionCubeRegistration.BLOCK.get().defaultBlockState(),3);
             var fresh=(HollowBlockEntity)l.getBlockEntity(pos);for(int i=0;i<r.ticks()*2;i++)fresh.tick();
             h.assertTrue(!fresh.hasContents()&&stock.get(result.what())==before,"Fresh core never resumes destroyed task");
-            var legacy=saved.copy();legacy.remove("TierNetworkWork");legacy.remove("HollowOrderVersion");fresh.loadWithComponents(legacy,l.registryAccess());
+            var uncontrolled=saved.copy();uncontrolled.remove("TierNetworkWork");uncontrolled.remove("HollowOrderVersion");fresh.loadWithComponents(uncontrolled,l.registryAccess());
             h.assertFalse(fresh.hasContents(),"Legacy uncontrolled task cannot resume on upgrade");
             h.assertTrue(submit(fresh,r,1),"Order before structure dismantle");fresh.tick();
             var player=GameTestPlayers.create(h);
@@ -76,12 +93,33 @@ public final class HollowOrderGameTests {
                 player.setPos(pos.getX()+.5,pos.getY()+.5,pos.getZ()+.5);player.getAbilities().instabuild=true;
                 h.assertTrue(HollowDismantler.dismantle(player,fresh),"Structure dismantle accepted");
                 h.assertTrue(!fresh.hasContents()&&l.getBlockEntity(pos)==fresh,"Dismantle keeps empty core and destroys its task");
+                if (!legacy) {
+                    var bounds = new net.minecraft.world.phys.AABB(plan.minCorner(pos, Direction.NORTH).getCenter(),
+                            plan.maxCorner(pos, Direction.NORTH).getCenter()).inflate(1);
+                    var drops = l.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, bounds);
+                    var counts = new HashMap<net.minecraft.world.item.Item, Integer>();
+                    for (var drop : drops) {
+                        var stack = drop.getItem();
+                        h.assertTrue(stack.getCount() <= stack.getMaxStackSize(), "Legal dismantling stack size");
+                        counts.merge(stack.getItem(), stack.getCount(), Integer::sum);
+                    }
+                    for (var entry : plan.materials().entrySet()) {
+                        int expected = entry.getKey() == fresh.getBlockState().getBlock() ? 0 : entry.getValue();
+                        h.assertTrue(counts.getOrDefault(entry.getKey().asItem(), 0) == expected,
+                                "Exact dismantling drops for " + entry.getKey());
+                    }
+                    h.assertTrue(drops.size() < 1800, "Coalesced member drops, got " + drops.size());
+                    h.assertFalse(HollowDismantler.dismantle(player, fresh), "Repeated dismantle has no loot");
+                    System.out.println("Open dimension cube dismantled into " + drops.size() + " item stacks");
+                }
             }finally{l.getServer().getPlayerList().remove(player);}
             h.succeed();
         });
-    }    @GameTest(template="hollow_empty",batch="hollow_order_cpu",timeoutTicks=200)
+    }
+
+    @GameTest(template="hollow_empty",batch="hollow_order_cpu",timeoutTicks=200)
     public static void realCpuOrderCompletesThroughDimensionProvider(GameTestHelper h){
-        var level=h.getLevel();var pos=h.absolutePos(new BlockPos(56,3,56));
+        var level=h.getLevel();var pos=h.absolutePos(new BlockPos(56,3,29));
         for(var c:HollowStructure.cells())level.setBlock(c.at(pos,Direction.NORTH),c.block().defaultBlockState(),3);
         var hollow=(HollowBlockEntity)level.getBlockEntity(pos);var provider=hollow.provider();
         level.setBlock(provider.getBlockPos().north(),AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState(),3);

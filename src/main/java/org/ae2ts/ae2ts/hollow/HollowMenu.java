@@ -20,6 +20,7 @@ public final class HollowMenu extends AbstractContainerMenu {
         for(int row=0;row<3;row++)for(int col=0;col<9;col++)addSlot(new Slot(inv,9+row*9+col,8+col*18,126+row*18));
         for(int col=0;col<9;col++)addSlot(new Slot(inv,col,8+col*18,184));
     }
+    public boolean legacy(){return host!=null&&host.legacy();}
     public int value(int i){return data.get(i);}
     @Override public boolean clickMenuButton(Player player,int id){
         if(!(player instanceof net.minecraft.server.level.ServerPlayer server)||!stillValid(player))return false;
