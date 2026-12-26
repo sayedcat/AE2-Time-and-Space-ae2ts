@@ -43,7 +43,7 @@ public final class SpatialCraftingEngine implements ICraftingProvider {
     public AccessPortBlockEntity host(){return host;}
     public SpatialCapacity capacity(){return capacity;}
     public boolean formed(){return shell&&capacity.complete()&&!dirty;}
-    public boolean online(){return formed()&&host.mainNode().isActive();}
+    public boolean online(){return formed()&&host.mainNode().isActive()&&AccessPortBlockEntity.hasExternalNetwork(host.mainNode().getGrid());}
     public boolean shell(){return shell&&!dirty;}
     public long activeCrafts(){return activeCrafts;}
     public long animationStart(){return animationStart;}
