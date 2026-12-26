@@ -66,10 +66,11 @@ public final class MegastructureStatusNetwork {
         if(host==null||host.isRemoved()||host.getLevel()==null||host.getLevel().isClientSide)return null;
         boolean hollow=host instanceof HollowBlockEntity;if(!hollow&&!(host instanceof FactoryBlockEntity))return null;
         var level=host.getLevel();var pos=host.getBlockPos();var facing=hollow?((HollowBlockEntity)host).facing():((FactoryBlockEntity)host).facing();
-        boolean loaded=hollow?HollowStructure.loaded(level,pos,facing):FactoryStructure.loaded(level,pos,facing);
+        var plan=hollow?((HollowBlockEntity)host).buildPlan():null;
+        boolean loaded=hollow?plan.loaded(level,pos,facing):FactoryStructure.loaded(level,pos,facing);
         int matched=0,required=0;
         // Count physical blueprint blocks; required empty interior is reflected by the actual formed flag.
-        if(hollow){for(var cell:HollowStructure.cells()){required++;var at=cell.at(pos,facing);if(!level.isOutsideBuildHeight(at)&&level.hasChunkAt(at)&&HollowStructure.matchesCell(level,pos,facing,cell))matched++;}}
+        if(hollow){for(var cell:plan.cells()){required++;var at=cell.at(pos,facing);if(!level.isOutsideBuildHeight(at)&&level.hasChunkAt(at)&&HollowStructure.matchesCell(level,pos,facing,cell))matched++;}}
         else {for(var cell:FactoryStructure.cells())if(!cell.block().defaultBlockState().isAir()){required++;var at=cell.at(pos,facing);if(!level.isOutsideBuildHeight(at)&&level.hasChunkAt(at)&&FactoryStructure.matchesCell(level,pos,facing,cell))matched++;}}
         int total=hollow?((HollowBlockEntity)host).activeRecipes():((FactoryBlockEntity)host).activeRecipes();
         int offset=Math.min(Math.max(0,requestedOffset),Math.max(0,total-1));

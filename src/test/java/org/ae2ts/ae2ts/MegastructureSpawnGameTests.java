@@ -19,11 +19,12 @@ public final class MegastructureSpawnGameTests {
    var be=(org.ae2ts.ae2ts.cosmiceye.CosmicEyeBlockEntity)l.getBlockEntity(origin);org.ae2ts.ae2ts.cosmiceye.CosmicEyeInvalidation.register(be);h.assertTrue(be.formed(),"Real eye formed without power requirement");
    min=origin.offset(-31,-13,-31);max=origin.offset(31,33,31);broken=org.ae2ts.ae2ts.cosmiceye.CosmicEyeStructure.cells().stream().filter(c->!c.core()).findFirst().orElseThrow().at(origin);
   }else{
-   for(int y=0;y<49;y++)for(int d=0;d<49;d++)for(int x=-24;x<=24;x++)l.setBlock(new org.ae2ts.ae2ts.hollow.HollowStructure.Cell(x,y,d,Blocks.AIR).at(origin,facing),Blocks.AIR.defaultBlockState(),2);
+   var plan=org.ae2ts.ae2ts.hollow.HollowBlueprint.open();
+   for(int y=0;y<plan.height();y++)for(int d=plan.minDepth();d<=plan.maxDepth();d++)for(int x=-plan.radius();x<=plan.radius();x++)l.setBlock(new org.ae2ts.ae2ts.hollow.HollowStructure.Cell(x,y,d,Blocks.AIR).at(origin,facing),Blocks.AIR.defaultBlockState(),2);
    for(var c:org.ae2ts.ae2ts.hollow.HollowStructure.cells())l.setBlock(c.at(origin,facing),c.block().defaultBlockState(),2);
    l.setBlock(origin,org.ae2ts.ae2ts.block.GeometricDeconstructionCubeRegistration.BLOCK.get().defaultBlockState().setValue(org.ae2ts.ae2ts.hollow.HollowBlock.FACING,facing),2);
    var be=(org.ae2ts.ae2ts.hollow.HollowBlockEntity)l.getBlockEntity(origin);h.assertTrue(be.formed(),"Actual hollow formed "+facing);
-   var a=new org.ae2ts.ae2ts.hollow.HollowStructure.Cell(-24,0,0,Blocks.AIR).at(origin,facing);var b=new org.ae2ts.ae2ts.hollow.HollowStructure.Cell(24,48,48,Blocks.AIR).at(origin,facing);
+   var a=plan.minCorner(origin,facing);var b=plan.maxCorner(origin,facing);
    min=new BlockPos(Math.min(a.getX(),b.getX()),a.getY(),Math.min(a.getZ(),b.getZ()));max=new BlockPos(Math.max(a.getX(),b.getX()),b.getY(),Math.max(a.getZ(),b.getZ()));broken=org.ae2ts.ae2ts.hollow.HollowStructure.cells().stream().filter(c->c.y()>1).findFirst().orElseThrow().at(origin,facing);
   }
   var center=new BlockPos((min.getX()+max.getX())/2,(min.getY()+max.getY())/2,(min.getZ()+max.getZ())/2);

@@ -38,7 +38,7 @@ public class TimeStallDiagnosticGameTests {
         for(int x=(pos.getX()-30)>>4;x<=(pos.getX()+30)>>4;x++)for(int z=(pos.getZ()-55)>>4;z<=(pos.getZ()+55)>>4;z++){level.setChunkForced(x,z,true);level.getChunk(x,z);}
         if(hollow){
             for(int y=0;y<49;y++)for(int d=0;d<49;d++)for(int x=-24;x<=24;x++)level.setBlock(new org.ae2ts.ae2ts.hollow.HollowStructure.Cell(x,y,d,Blocks.AIR).at(pos,Direction.NORTH),Blocks.AIR.defaultBlockState(),2);
-            for(var c:org.ae2ts.ae2ts.hollow.HollowStructure.cells())level.setBlock(c.at(pos,Direction.NORTH),c.block().defaultBlockState(),2);
+            for(var c:org.ae2ts.ae2ts.hollow.HollowBlueprint.legacy().cells())level.setBlock(c.at(pos,Direction.NORTH),c.block().defaultBlockState(),2);
         }else for(var c:org.ae2ts.ae2ts.factory.FactoryStructure.cells())level.setBlock(c.at(pos,Direction.NORTH),c.block().defaultBlockState(),2);
         var machine=level.getBlockEntity(pos);
         var provider=hollow?((org.ae2ts.ae2ts.hollow.HollowBlockEntity)machine).provider():((org.ae2ts.ae2ts.factory.FactoryBlockEntity)machine).provider();

@@ -7,12 +7,19 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 public final class AccessPortBlockEntity extends BlockEntity implements net.minecraft.world.MenuProvider, appeng.api.networking.IInWorldGridNodeHost, appeng.api.networking.security.IActionHost {
+    private boolean stopping;
     private appeng.api.networking.IManagedGridNode node = createManagedNode();
     private appeng.api.networking.IManagedGridNode createManagedNode(){return appeng.api.networking.GridHelper.createManagedNode(this,
             new appeng.api.networking.IGridNodeListener<AccessPortBlockEntity>() {
                 @Override public void onSaveChanges(AccessPortBlockEntity owner, appeng.api.networking.IGridNode gridNode) { owner.setChanged(); }
+                @Override public void onGridChanged(AccessPortBlockEntity owner, appeng.api.networking.IGridNode gridNode) { owner.onGridStateChanged(); }
+                @Override public void onStateChanged(AccessPortBlockEntity owner, appeng.api.networking.IGridNode gridNode, State state) { owner.onGridStateChanged(); }
             }).setInWorldNode(true).setFlags(appeng.api.networking.GridFlags.REQUIRE_CHANNEL)
-            .setIdlePowerUsage(0).setExposedOnSides(java.util.EnumSet.noneOf(net.minecraft.core.Direction.class));}
+            .setIdlePowerUsage(1.0).setExposedOnSides(java.util.EnumSet.noneOf(net.minecraft.core.Direction.class));}
+    private void onGridStateChanged() {
+        if (stopping || level == null || level.isClientSide || isRemoved()) return;
+        if (isTimePort() && craftingCpu != null) craftingCpu.refresh();
+    }
     private boolean switchedOn;
     public boolean switchedOn(){return switchedOn;}
     public void setSwitchedOn(boolean on){
@@ -30,6 +37,7 @@ public final class AccessPortBlockEntity extends BlockEntity implements net.mine
         spatial.stop();
     }
     @Override public void clearRemoved(){
+        stopping = false;
         super.clearRemoved();
         if(spatial!=null&&spatialNodeSnapshot!=null){
             node=createManagedNode().setFlags(appeng.api.networking.GridFlags.REQUIRE_CHANNEL,appeng.api.networking.GridFlags.DENSE_CAPACITY);
@@ -62,21 +70,38 @@ public final class AccessPortBlockEntity extends BlockEntity implements net.mine
     @Override public appeng.api.util.AECableType getCableConnectionType(net.minecraft.core.Direction side) {
         return isSpatialPort()?appeng.api.util.AECableType.DENSE_COVERED:appeng.api.util.AECableType.COVERED;
     }
+    public static boolean hasExternalNetwork(appeng.api.networking.IGrid grid) {
+        if (grid == null) return false;
+        for (var owner : grid.getMachineClasses()) {
+            if (owner == AccessPortBlockEntity.class
+                    || owner == TimeRearCoreEntity.class
+                    || owner == org.ae2ts.ae2ts.spatial.SpatialModuleBlockEntity.class
+                    || appeng.api.implementations.parts.ICablePart.class.isAssignableFrom(owner)
+                    || appeng.blockentity.networking.CableBusBlockEntity.class.isAssignableFrom(owner)) {
+                continue;
+            }
+            return true;
+        }
+        return false;
+    }
     public boolean networkOnline() {
         var actual = node.getNode();
         return isTimePort() && switchedOn && actual != null
-                && !actual.getConnections().isEmpty() && actual.isOnline();
+                && !actual.getConnections().isEmpty()
+                && hasExternalNetwork(actual.getGrid())
+                && actual.isOnline();
     }
     public boolean networkReadyForCpu() {
         var actual = node.getNode();
         return isTimePort() && switchedOn && actual != null && actual.getGrid() != null
                 && !actual.getConnections().isEmpty()
+                && hasExternalNetwork(actual.getGrid())
                 && actual.isPowered() && actual.meetsChannelRequirements();
     }
     /** Display-only aggregate used by Jade; it never participates in CPU routing. */
     public boolean deviceOnline() { return cubeAnimationFormed() && networkOnline(); }
-    @Override public void setRemoved() { TimeArrayImmediateInvalidation.remove(this); detachCraftingCpu(); stopSpatialNode(); node.destroy(); super.setRemoved(); }
-    @Override public void onChunkUnloaded() { TimeArrayImmediateInvalidation.remove(this); detachCraftingCpu(); stopSpatialNode(); node.destroy(); super.onChunkUnloaded(); }
+    @Override public void setRemoved() { stopping = true; TimeArrayImmediateInvalidation.remove(this); detachCraftingCpu(); stopSpatialNode(); node.destroy(); super.setRemoved(); }
+    @Override public void onChunkUnloaded() { stopping = true; TimeArrayImmediateInvalidation.remove(this); detachCraftingCpu(); stopSpatialNode(); node.destroy(); super.onChunkUnloaded(); }
     public final TimeArrayModules modules=new TimeArrayModules(this);
     public void modulesChanged(){
         // Inventory callbacks must not scan 19,584 world cells or send nested BE updates.
