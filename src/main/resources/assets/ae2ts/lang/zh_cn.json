@@ -1,4 +1,17 @@
 {
+
+  "message.ae2ts.photosensitive_port.mode": "端口模式：%s",
+  "mode.ae2ts.photosensitive_port.photosensitive": "感光",
+  "mode.ae2ts.photosensitive_port.input": "接入",
+  "mode.ae2ts.photosensitive_port.output": "输出"
+,
+  "item.ae2ts.ultrapure_monocrystalline_silicon": "无比纯洁的单晶硅",
+  "item.ae2ts.half_doped_monocrystalline_silicon": "半掺杂的单晶硅",
+  "block.ae2ts.me_standard_wave_function_generator": "ME标准波函数发生单元",
+  "block.ae2ts.me_standard_oscilloscope": "ME标准示波器",
+  "block.ae2ts.conveyor_belt": "传送履带",
+  "block.ae2ts.shimmering_block": "浮光方块",
+  "block.ae2ts.laser_emitter": "激光发射器",
   "block.ae2ts.transmission_lens": "传递透镜",
   "block.ae2ts.photosensitive_port": "感光端口",
   "item.ae2ts.time_integration_work_card": "时间科技大集成工作卡",

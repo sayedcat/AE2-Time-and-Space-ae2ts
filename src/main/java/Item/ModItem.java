@@ -12,6 +12,8 @@ public class ModItem {
             DeferredRegister.createItems(Ae2ts.MOD_ID);
     public static final DeferredItem<Item> Time_Crystal = ITEMS.register("time_crystal", () -> new Item(new Item.Properties()));
     public static final DeferredItem<Item> LUX_CRYSTAL = ITEMS.registerSimpleItem("lux_crystal");
+    public static final DeferredItem<Item> HALF_DOPED_MONOCRYSTALLINE_SILICON = ITEMS.registerSimpleItem("half_doped_monocrystalline_silicon");
+    public static final DeferredItem<Item> ULTRAPURE_MONOCRYSTALLINE_SILICON = ITEMS.registerSimpleItem("ultrapure_monocrystalline_silicon");
     public static final DeferredItem<Item> CATION = ITEMS.registerSimpleItem("cation");
     public static final DeferredItem<Item> ANION = ITEMS.registerSimpleItem("anion");
     public static final DeferredItem<Item> HYDROGEN_ION = ITEMS.registerSimpleItem("hydrogen_ion");

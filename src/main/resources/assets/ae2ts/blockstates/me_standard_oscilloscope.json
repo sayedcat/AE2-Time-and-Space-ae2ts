@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ae2ts:block/me_standard_oscilloscope"
+    },
+    "facing=east": {
+      "model": "ae2ts:block/me_standard_oscilloscope",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "ae2ts:block/me_standard_oscilloscope",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "ae2ts:block/me_standard_oscilloscope",
+      "y": 270
+    }
+  }
+}

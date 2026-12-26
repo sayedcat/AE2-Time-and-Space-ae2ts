@@ -80,6 +80,7 @@ public abstract class LargeDropMixin implements LargeDrop {
     @Inject(method="tryToMerge",at=@At("HEAD"),cancellable=true)
     private void merge(ItemEntity other,CallbackInfo ci){
         ci.cancel();var self=ae2ts$self();
+        if(org.ae2ts.ae2ts.block.ConveyorTransport.protectedFromMerge(self)||org.ae2ts.ae2ts.block.ConveyorTransport.protectedFromMerge(other))return;
         if(self==other||!self.isAlive()||!other.isAlive()||!Objects.equals(target,other.getTarget())
                 ||!ItemStack.isSameItemSameComponents(self.getItem(),other.getItem()))return;
         var source=(LargeDrop)other;long moved=Math.min(Long.MAX_VALUE-ae2ts$count(),source.ae2ts$count());

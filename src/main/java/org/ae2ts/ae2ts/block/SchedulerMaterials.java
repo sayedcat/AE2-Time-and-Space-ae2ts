@@ -19,6 +19,7 @@ public final class SchedulerMaterials implements AutoCloseable {
     private final boolean creative;
     private final Map<Item,List<ItemStack>> held=new LinkedHashMap<>();
     private final Map<Item,Integer> consumed=new HashMap<>();
+    private final Set<ItemStack> inventoryStacks=Collections.newSetFromMap(new IdentityHashMap<>());
     private SchedulerMaterials(ServerPlayer player,IGrid grid,WirelessAccessPointBlockEntity access){
         this.player=player;creative=player.getAbilities().instabuild;storage=grid==null?null:grid.getStorageService().getInventory();source=IActionSource.ofPlayer(player,access);
     }
@@ -37,28 +38,29 @@ public final class SchedulerMaterials implements AutoCloseable {
         var link=inventoryOnly?null:StructureSchedulerItem.connection(heldScheduler(p));
         if(!p.getAbilities().instabuild&&!needs.isEmpty()&&link!=null){
             var level=p.server.getLevel(link.dimension());
-            if(level==null||!level.hasChunkAt(link.pos())||!(level.getBlockEntity(link.pos()) instanceof WirelessAccessPointBlockEntity bound)||bound.isRemoved()||!bound.isActive()||(grid=bound.getGrid())==null){message(p,"offline");return null;}
+            if(level==null||!level.hasChunkAt(link.pos())||!(level.getBlockEntity(link.pos()) instanceof WirelessAccessPointBlockEntity bound)||bound.isRemoved()||!bound.isActive()||(grid=bound.getGrid())==null){grid=null;}
             // Binding grants remote material access through this live anchor;
             // the builder's position and dimension do not affect connectivity.
-            access=bound;
+            if(grid!=null)access=(WirelessAccessPointBlockEntity)level.getBlockEntity(link.pos());
         }
         var reservation=new SchedulerMaterials(p,grid,access);
         if(reservation.creative||needs.isEmpty())return reservation;
         var wanted=new LinkedHashMap<Item,Integer>();
         for(var need:needs.entrySet()){
-            int n;
-            if(grid!=null)n=(int)Math.min(need.getValue(),reservation.storage.extract(AEItemKey.of(need.getKey()),need.getValue(),Actionable.SIMULATE,reservation.source));
-            else n=Math.min(need.getValue(),p.getInventory().items.stream().filter(s->s.is(need.getKey())).mapToInt(ItemStack::getCount).sum());
+            int inBag=(int)Math.min(need.getValue(),p.getInventory().items.stream().filter(s->s.is(need.getKey())).mapToLong(ItemStack::getCount).sum());
+            int n=inBag;
+            if(grid!=null&&n<need.getValue())n+=(int)Math.min(need.getValue()-n,reservation.storage.extract(AEItemKey.of(need.getKey()),need.getValue()-n,Actionable.SIMULATE,reservation.source));
             if(!partial&&n<need.getValue()){message(p,"materials");return null;}wanted.put(need.getKey(),n);
         }
         if(partial&&wanted.values().stream().noneMatch(n->n>0)){message(p,"materials");return null;}
         try{
             for(var need:wanted.entrySet()){
                 int left=need.getValue();var stacks=new ArrayList<ItemStack>();reservation.held.put(need.getKey(),stacks);
-                if(grid!=null){
+                for(var stack:p.getInventory().items)if(stack.is(need.getKey())&&left>0){int n=Math.min(left,stack.getCount());var extracted=stack.split(n);stacks.add(extracted);reservation.inventoryStacks.add(extracted);left-=n;}
+                if(grid!=null&&left>0){
                     long got=reservation.storage.extract(AEItemKey.of(need.getKey()),left,Actionable.MODULATE,reservation.source);
                     while(got>0){int n=(int)Math.min(64,got);stacks.add(new ItemStack(need.getKey(),n));got-=n;left-=n;}
-                }else for(var stack:p.getInventory().items)if(stack.is(need.getKey())&&left>0){int n=Math.min(left,stack.getCount());stacks.add(stack.split(n));left-=n;}
+                }
                 if(left>0){reservation.close();message(p,"materials");return null;}
             }
             p.getInventory().setChanged();return reservation;
@@ -72,11 +74,13 @@ public final class SchedulerMaterials implements AutoCloseable {
             for(var stack:entry.getValue()){
                 int used=Math.min(spent,stack.getCount());stack.shrink(used);spent-=used;
                 if(stack.isEmpty())continue;
-                if(storage!=null){long inserted=storage.insert(AEItemKey.of(stack),stack.getCount(),Actionable.MODULATE,source);stack.shrink((int)inserted);}
+                if(storage!=null&&!inventoryStacks.contains(stack)){long inserted=storage.insert(AEItemKey.of(stack),stack.getCount(),Actionable.MODULATE,source);stack.shrink((int)inserted);}
                 if(!stack.isEmpty()&&!player.getInventory().add(stack))player.drop(stack,false);
             }
         }
-        held.clear();consumed.clear();player.getInventory().setChanged();
+        held.clear();consumed.clear();inventoryStacks.clear();player.getInventory().setChanged();
     }
     private static void message(ServerPlayer p,String key){p.displayClientMessage(Component.translatable(key.equals("materials")?"message.ae2ts.array.materials":"message.ae2ts.scheduler."+key),true);}
 }
+
+

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "ae2ts:item/half_doped_monocrystalline_silicon"
+  }
+}

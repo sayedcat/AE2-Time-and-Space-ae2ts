@@ -7,6 +7,18 @@ navigation:
 
 # AE2TS
 
+[单晶硅](monocrystalline_silicon.md)
+
+[ME标准波函数发生单元](me_standard_wave_function_generator.md)
+
+[ME标准示波器](me_standard_oscilloscope.md)
+
+[传送履带](conveyor_belt.md)
+
+[浮光方块](shimmering_block.md)
+
+[激光发射器](laser_emitter.md)
+
 [时间水晶、熵语方块与熵语之种](time_crystal.md)
 
 [卢克斯水晶](lux_crystal.md)

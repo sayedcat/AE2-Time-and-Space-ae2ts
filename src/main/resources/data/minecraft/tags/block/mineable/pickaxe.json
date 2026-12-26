@@ -1,6 +1,11 @@
 {
   "replace": false,
   "values": [
+    "ae2ts:me_standard_wave_function_generator",
+    "ae2ts:me_standard_oscilloscope",
+    "ae2ts:conveyor_belt",
+    "ae2ts:shimmering_block",
+    "ae2ts:laser_emitter",
     "ae2ts:photoelectric_irradiation_controller",
     "ae2ts:silver_keyhole",
     "ae2ts:parity_left_helix_hub",

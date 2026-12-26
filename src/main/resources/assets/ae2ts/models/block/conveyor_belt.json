@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "ae2ts:models/block/conveyor_belt.obj",
+  "automatic_culling": false,
+  "shade_quads": true,
+  "textures": {
+    "particle": "ae2ts:block/conveyor_belt_white"
+  }
+}

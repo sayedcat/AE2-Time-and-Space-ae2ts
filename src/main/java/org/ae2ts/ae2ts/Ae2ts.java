@@ -71,6 +71,35 @@ public class Ae2ts {
     public static final DeferredItem<BlockItem> PHOTOELECTRIC_IRRADIATION_CONTROLLER_ITEM = ITEMS.registerSimpleBlockItem(
             "photoelectric_irradiation_controller", PHOTOELECTRIC_IRRADIATION_CONTROLLER);
 
+    public static final DeferredBlock<Block> ME_STANDARD_WAVE_FUNCTION_GENERATOR = BLOCKS.registerSimpleBlock("me_standard_wave_function_generator",
+            BlockBehaviour.Properties.of().mapColor(MapColor.QUARTZ).strength(3.0F, 6.0F)
+                    .sound(net.minecraft.world.level.block.SoundType.METAL).noOcclusion().requiresCorrectToolForDrops());
+    public static final DeferredItem<BlockItem> ME_STANDARD_WAVE_FUNCTION_GENERATOR_ITEM = ITEMS.registerSimpleBlockItem(
+            "me_standard_wave_function_generator", ME_STANDARD_WAVE_FUNCTION_GENERATOR);
+
+    public static final DeferredBlock<org.ae2ts.ae2ts.block.MeStandardOscilloscopeBlock> ME_STANDARD_OSCILLOSCOPE = BLOCKS.register("me_standard_oscilloscope",
+            () -> new org.ae2ts.ae2ts.block.MeStandardOscilloscopeBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL).strength(3.0F, 6.0F)
+                    .sound(net.minecraft.world.level.block.SoundType.METAL).noOcclusion().requiresCorrectToolForDrops()));
+    public static final DeferredItem<BlockItem> ME_STANDARD_OSCILLOSCOPE_ITEM = ITEMS.registerSimpleBlockItem("me_standard_oscilloscope", ME_STANDARD_OSCILLOSCOPE);
+
+    public static final DeferredBlock<org.ae2ts.ae2ts.block.ConveyorBeltBlock> CONVEYOR_BELT = BLOCKS.register("conveyor_belt",
+            () -> new org.ae2ts.ae2ts.block.ConveyorBeltBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL).strength(3.0F, 6.0F)
+                    .sound(net.minecraft.world.level.block.SoundType.METAL).noOcclusion().requiresCorrectToolForDrops()));
+    public static final DeferredItem<BlockItem> CONVEYOR_BELT_ITEM = ITEMS.registerSimpleBlockItem("conveyor_belt", CONVEYOR_BELT);
+
+    public static final DeferredBlock<Block> SHIMMERING_BLOCK = BLOCKS.registerSimpleBlock("shimmering_block",
+            BlockBehaviour.Properties.of().mapColor(MapColor.SAND).strength(3.0F, 6.0F)
+                    .sound(net.minecraft.world.level.block.SoundType.AMETHYST).requiresCorrectToolForDrops());
+    public static final DeferredItem<BlockItem> SHIMMERING_BLOCK_ITEM = ITEMS.registerSimpleBlockItem("shimmering_block", SHIMMERING_BLOCK);
+
+    public static final DeferredBlock<org.ae2ts.ae2ts.block.LaserEmitterBlock> LASER_EMITTER = BLOCKS.register("laser_emitter",
+            () -> new org.ae2ts.ae2ts.block.LaserEmitterBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.QUARTZ).strength(3.0F, 6.0F)
+                    .sound(net.minecraft.world.level.block.SoundType.METAL).noOcclusion().requiresCorrectToolForDrops()));
+    public static final DeferredItem<BlockItem> LASER_EMITTER_ITEM = ITEMS.registerSimpleBlockItem("laser_emitter", LASER_EMITTER);
+
     public static final DeferredBlock<org.ae2ts.ae2ts.block.SpacetimeControllerBlock> SPACETIME_CONTROLLER = BLOCKS.register("spacetime_controller",org.ae2ts.ae2ts.block.SpacetimeControllerBlock::new);
     public static final DeferredItem<BlockItem> SPACETIME_CONTROLLER_ITEM = ITEMS.registerSimpleBlockItem("spacetime_controller", SPACETIME_CONTROLLER);
 
@@ -95,6 +124,11 @@ public class Ae2ts {
         output.accept(ModItem.MOLECULAR_SCISSORS.get());
         output.accept(MOLECULAR_DISASSEMBLY_WORKBENCH_ITEM.get());
         output.accept(PHOTOELECTRIC_IRRADIATION_CONTROLLER_ITEM.get());
+        output.accept(LASER_EMITTER_ITEM.get());
+        output.accept(SHIMMERING_BLOCK_ITEM.get());
+        output.accept(CONVEYOR_BELT_ITEM.get());
+        output.accept(ME_STANDARD_OSCILLOSCOPE_ITEM.get());
+        output.accept(ME_STANDARD_WAVE_FUNCTION_GENERATOR_ITEM.get());
         output.accept(PHOTOSENSITIVE_PORT_ITEM.get());
         output.accept(TRANSMISSION_LENS_ITEM.get());
         output.accept(SPACETIME_CONTROLLER_ITEM.get());
@@ -116,6 +150,8 @@ public class Ae2ts {
         output.accept(org.ae2ts.ae2ts.crafting.spacetime.SpacetimeCraftingRegistration.ITEM.get());
         output.accept(ModItem.Time_Crystal.get());
         output.accept(ModItem.LUX_CRYSTAL.get());
+        output.accept(ModItem.HALF_DOPED_MONOCRYSTALLINE_SILICON.get());
+        output.accept(ModItem.ULTRAPURE_MONOCRYSTALLINE_SILICON.get());
         output.accept(ModItem.ENTROPY.get());
         output.accept(ModItem.TRUTH_FRUIT.get());
         output.accept(ModItem.DUAL_VECTOR_FOIL.get());
@@ -220,6 +256,7 @@ public class Ae2ts {
         modEventBus.addListener(org.ae2ts.ae2ts.machine.MegastructureStatusNetwork::register);
         modEventBus.addListener(org.ae2ts.ae2ts.dimension.CollapseLightNetwork::register);
         modEventBus.addListener(org.ae2ts.ae2ts.block.BuildObstructionNetwork::register);
+        modEventBus.addListener(org.ae2ts.ae2ts.block.SchedulerSelection::register);
         modEventBus.addListener(org.ae2ts.ae2ts.spatial.SpatialPatternNetwork::register);
         modEventBus.addListener(org.ae2ts.ae2ts.crafting.ImmediateExecutionNetwork::register);
         modEventBus.addListener(org.ae2ts.ae2ts.crafting.amount.OrderAmountNetwork::register);

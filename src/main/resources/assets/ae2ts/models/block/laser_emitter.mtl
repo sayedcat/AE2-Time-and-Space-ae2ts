@@ -1,0 +1,20 @@
+newmtl body
+Kd 0.8980392156862745 0.9058823529411765 0.9215686274509803
+map_Kd ae2ts:block/laser_emitter_white
+
+newmtl collar
+Kd 0.8274509803921568 0.8431372549019608 0.8745098039215686
+map_Kd ae2ts:block/laser_emitter_white
+
+newmtl head
+Kd 0.9607843137254902 0.9647058823529412 0.9803921568627451
+map_Kd ae2ts:block/laser_emitter_white
+
+newmtl rim
+Kd 0.8470588235294118 0.8666666666666667 0.8980392156862745
+map_Kd ae2ts:block/laser_emitter_white
+
+newmtl red
+Kd 0.807843137254902 0.3843137254901961 0.403921568627451
+map_Kd ae2ts:block/laser_emitter_white
+

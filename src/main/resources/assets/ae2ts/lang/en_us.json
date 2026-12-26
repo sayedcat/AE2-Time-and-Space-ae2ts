@@ -1,4 +1,17 @@
 {
+
+  "message.ae2ts.photosensitive_port.mode": "Port mode: %s",
+  "mode.ae2ts.photosensitive_port.photosensitive": "Photosensitive",
+  "mode.ae2ts.photosensitive_port.input": "Input",
+  "mode.ae2ts.photosensitive_port.output": "Output"
+,
+  "item.ae2ts.ultrapure_monocrystalline_silicon": "Ultrapure Monocrystalline Silicon",
+  "item.ae2ts.half_doped_monocrystalline_silicon": "Half-Doped Monocrystalline Silicon",
+  "block.ae2ts.me_standard_wave_function_generator": "ME Standard Wave Function Generator",
+  "block.ae2ts.me_standard_oscilloscope": "ME Standard Oscilloscope",
+  "block.ae2ts.conveyor_belt": "Conveyor Belt",
+  "block.ae2ts.shimmering_block": "Shimmering Block",
+  "block.ae2ts.laser_emitter": "Laser Emitter",
   "block.ae2ts.transmission_lens": "Transmission Lens",
   "block.ae2ts.photosensitive_port": "Photosensitive Port",
   "item.ae2ts.time_integration_work_card": "Time Tech Large Integration Work Card",
