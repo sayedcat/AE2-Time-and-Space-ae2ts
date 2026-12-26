@@ -46,7 +46,7 @@ public final class WirelessSchedulerGameTests {
         h.runAtTickTime(80,()->{var ap=(WirelessAccessPointBlockEntity)h.getBlockEntity(new BlockPos(2,1,1));h.assertTrue(ap.isActive(),"Real wireless network active");var stock=new Stock();ap.getGrid().getStorageService().addGlobalStorageProvider(m->m.mount(stock));run.accept(ap,stock);});
     }
     static net.minecraft.server.level.ServerPlayer player(GameTestHelper h,WirelessAccessPointBlockEntity ap){
-        var p=GameTestPlayers.create(h);p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);p.setPos(ap.getBlockPos().getCenter());var stack=ModItem.STRUCTURE_SCHEDULER.toStack();
+        var p=GameTestPlayers.create(h);p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);p.getInventory().clearContent();p.setPos(ap.getBlockPos().getCenter());var stack=ModItem.STRUCTURE_SCHEDULER.toStack();
         var handler=GridLinkables.get(stack.getItem());h.assertTrue(handler!=null&&handler.canLink(stack),"AE native binding slot accepts scheduler");
         var menu=new appeng.menu.implementations.WirelessAccessPointMenu(1,p.getInventory(),ap);
         h.assertTrue(menu.slots.get(1).mayPlace(stack),"Actual native binding input accepts scheduler");
@@ -92,7 +92,8 @@ public final class WirelessSchedulerGameTests {
     });}
     @GameTest(template="hollow_empty",batch="wireless_builds",timeoutTicks=300)
     public static void allFiveRealBlueprintsBuildFromNetworkWithEmptyBackpack(GameTestHelper h){network(h,(ap,stock)->{
-        var p=player(h,ap);var l=h.getLevel();var pos=h.absolutePos(new BlockPos(56,43,56));var facing=Direction.NORTH;
+        // The north-facing time array extends 60 blocks below its port.
+        var p=player(h,ap);var l=h.getLevel();var pos=h.absolutePos(new BlockPos(70,66,70));var facing=Direction.NORTH;
         try{
             // Keep the wireless connection nearby, independent of the large blueprint's chunk footprint.
             ap.getInternalInventory().setItemDirect(0,appeng.core.definitions.AEItems.WIRELESS_BOOSTER.stack(64));ap.saveChanges();
@@ -101,11 +102,18 @@ public final class WirelessSchedulerGameTests {
                 var cells=new LinkedHashMap<BlockPos,net.minecraft.world.level.block.state.BlockState>();
                 if(kind==0)for(var c:FactoryStructure.cells())cells.put(c.at(pos,facing),c.block().defaultBlockState());
                 if(kind==1)for(var c:HollowStructure.cells())cells.put(c.at(pos,facing),c.block().defaultBlockState());
-                if(kind==2)for(var c:SpatialStructure.cells())cells.put(pos.offset(c.offset()),c.block().defaultBlockState());
-                if(kind==3)for(var c:RecursiveTimeEntropyBlueprint.cells())cells.put(pos.offset(c.offset()),c.block().defaultBlockState());
+                if(kind==2)for(var c:SpatialStructure.constructionCells())cells.put(pos.offset(c.offset()),c.block().defaultBlockState());
+                if(kind==3){
+                    var port=AccessPortRegistration.TIME_CUBE.block().get().defaultBlockState();
+                    for(var c:RecursiveTimeEntropyBlueprint.cells(port)){
+                        if(!RecursiveTimeEntropyBlueprint.rearOffset(c.offset(),port))
+                            cells.put(pos.offset(c.offset()),c.block().defaultBlockState());
+                    }
+                }
                 if(kind==4)for(var c:CosmicEyeStructure.cells())cells.put(c.at(pos),c.state());
-                for(int x=(pos.getX()-64)>>4;x<=(pos.getX()+64)>>4;x++)for(int z=(pos.getZ()-64)>>4;z<=(pos.getZ()+64)>>4;z++)l.getChunk(x,z);
-                if(kind==1)for(int y=0;y<49;y++)for(int z=0;z<49;z++)for(int x=-24;x<=24;x++)l.setBlock(new HollowStructure.Cell(x,y,z,Blocks.AIR).at(pos,facing),Blocks.AIR.defaultBlockState(),2);
+                for(int x=(pos.getX()-64)>>4;x<=(pos.getX()+64)>>4;x++)for(int z=(pos.getZ()-64)>>4;z<=(pos.getZ()+66)>>4;z++)l.getChunk(x,z);
+                var cube=HollowBlueprint.open();
+                if(kind==1)for(int y=0;y<cube.height();y++)for(int z=cube.minDepth();z<=cube.maxDepth();z++)for(int x=-cube.radius();x<=cube.radius();x++)l.setBlock(new HollowStructure.Cell(x,y,z,Blocks.AIR).at(pos,facing),Blocks.AIR.defaultBlockState(),2);
                 for(var at:cells.keySet())l.setBlock(at,Blocks.AIR.defaultBlockState(),2);
                 var controller=kind==0?SpacetimeFactoryNucleusRegistration.BLOCK.get().defaultBlockState():kind==1?GeometricDeconstructionCubeRegistration.BLOCK.get().defaultBlockState():kind==2?AccessPortRegistration.SPATIAL_GEOMETRY.block().get().defaultBlockState():kind==3?AccessPortRegistration.TIME_CUBE.block().get().defaultBlockState():CosmicEyeRegistration.BLOCK.get().defaultBlockState().setValue(CosmicEyeBlock.FACING,Direction.UP);
                 l.setBlock(pos,controller,3);stock.values.clear();var needs=new HashMap<Item,Integer>();

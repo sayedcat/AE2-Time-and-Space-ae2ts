@@ -19,17 +19,13 @@ public final class HollowInvalidation {
         var set=ACTIVE.get(level);if(set==null)return false;
         for(var be:set){
             if(be.isRemoved())continue;
-            var a=new HollowStructure.Cell(-24,0,0,net.minecraft.world.level.block.Blocks.AIR).at(be.getBlockPos(),be.facing());
-            var b=new HollowStructure.Cell(24,48,48,net.minecraft.world.level.block.Blocks.AIR).at(be.getBlockPos(),be.facing());
-            if(pos.getX()>=Math.min(a.getX(),b.getX())-10&&pos.getX()<=Math.max(a.getX(),b.getX())+10
-                    &&pos.getY()>=a.getY()-10&&pos.getY()<=b.getY()+10
-                    &&pos.getZ()>=Math.min(a.getZ(),b.getZ())-10&&pos.getZ()<=Math.max(a.getZ(),b.getZ())+10&&be.formed())return true;
+            if(be.blueprint().contains(be.getBlockPos(),be.facing(),pos,10)&&be.formed())return true;
         }
         return false;
     }
     public static void changed(Level level,BlockPos pos){
         if(level.isClientSide)return;var set=ACTIVE.get(level);if(set==null)return;
-        for(var be:List.copyOf(set))if(!be.isRemoved()&&HollowStructure.contains(be.getBlockPos(),be.facing(),pos)){be.invalidate();}
+        for(var be:List.copyOf(set))if(!be.isRemoved()&&be.blueprint().contains(be.getBlockPos(),be.facing(),pos,0)){be.invalidate();}
     }
     @SubscribeEvent public static void load(ChunkEvent.Load event){
         if(event.getLevel() instanceof ServerLevel&&event.getChunk() instanceof LevelChunk chunk)recover(chunk);
@@ -38,7 +34,14 @@ public final class HollowInvalidation {
     @SubscribeEvent public static void unload(ChunkEvent.Unload event){invalidate(event);}
     private static void invalidate(ChunkEvent event){
         if(!(event.getLevel() instanceof Level level)||level.isClientSide)return;var set=ACTIVE.get(level);if(set==null)return;
-        var chunk=event.getChunk().getPos();for(var be:List.copyOf(set))if(Math.abs((be.getBlockPos().getX()>>4)-chunk.x)<=4&&Math.abs((be.getBlockPos().getZ()>>4)-chunk.z)<=4)be.invalidate();
+        var chunk=event.getChunk().getPos();
+        for(var be:List.copyOf(set)){
+            var plan=be.blueprint();
+            var a=plan.minCorner(be.getBlockPos(),be.facing());
+            var b=plan.maxCorner(be.getBlockPos(),be.facing());
+            if(chunk.x>=(Math.min(a.getX(),b.getX())>>4)&&chunk.x<=(Math.max(a.getX(),b.getX())>>4)
+                    &&chunk.z>=(Math.min(a.getZ(),b.getZ())>>4)&&chunk.z<=(Math.max(a.getZ(),b.getZ())>>4))be.invalidate();
+        }
     }
     public static int recover(LevelChunk chunk){
         int count=0;var sections=chunk.getSections();var pos=new BlockPos.MutableBlockPos();

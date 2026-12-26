@@ -44,7 +44,7 @@ public final class MegastructureImmediateGameTests {
             var at=new org.ae2ts.ae2ts.hollow.HollowStructure.Cell(x,y,d,net.minecraft.world.level.block.Blocks.AIR).at(origin,Direction.NORTH);
             level.setBlock(at,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),2);
         }
-        if(hollow)for(var cell:org.ae2ts.ae2ts.hollow.HollowStructure.cells()){var at=cell.at(origin,Direction.NORTH);level.setChunkForced(at.getX()>>4,at.getZ()>>4,true);level.setBlock(at,cell.block().defaultBlockState(),2);}
+        if(hollow)for(var cell:org.ae2ts.ae2ts.hollow.HollowBlueprint.legacy().cells()){var at=cell.at(origin,Direction.NORTH);level.setChunkForced(at.getX()>>4,at.getZ()>>4,true);level.setBlock(at,cell.block().defaultBlockState(),2);}
         else for(var cell:org.ae2ts.ae2ts.factory.FactoryStructure.cells())level.setBlock(cell.at(origin,Direction.NORTH),cell.block().defaultBlockState(),2);
         var controller=level.getBlockEntity(origin);
         var provider=hollow?((org.ae2ts.ae2ts.hollow.HollowBlockEntity)controller).provider():((org.ae2ts.ae2ts.factory.FactoryBlockEntity)controller).provider();

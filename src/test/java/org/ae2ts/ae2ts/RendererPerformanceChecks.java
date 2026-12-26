@@ -38,14 +38,13 @@ public final class RendererPerformanceChecks {
         SpatialMovingStructure.track(port,false);
         check(!SpatialMovingStructure.hides(origin.offset(org.ae2ts.ae2ts.spatial.SpatialStructure.cells().getFirst().offset()),org.ae2ts.ae2ts.spatial.SpatialStructure.cells().getFirst().block().defaultBlockState()),"Spatial unready snapshot restores shell",report);
     }
-    static List<List<HollowStructure.Cell>> pieces(){var pieces=new ArrayList<List<HollowStructure.Cell>>();pieces.add(HollowStructure.ring());pieces.add(HollowStructure.cage());for(var l:HollowStructure.links())pieces.add(l.cells());return pieces;}
-    static int oldIndices(List<HollowStructure.Cell> cells){
-        var states=new HashMap<BlockPos,net.minecraft.world.level.block.state.BlockState>();for(var c:cells)states.put(new BlockPos(c.x(),c.y()-24,c.depth()-24),c.block().defaultBlockState());
+    static int oldIndices(HollowBlueprint plan,List<HollowStructure.Cell> cells){
+        var states=new HashMap<BlockPos,net.minecraft.world.level.block.state.BlockState>();for(var c:cells)states.put(new BlockPos(plan==HollowBlueprint.legacy()?c.x():-c.x(),c.y()-plan.centerY(),c.depth()-plan.centerDepth()),c.block().defaultBlockState());
         var view=new net.minecraft.world.level.BlockGetter(){
             public net.minecraft.world.level.block.state.BlockState getBlockState(BlockPos p){return states.getOrDefault(p,Blocks.AIR.defaultBlockState());}
             public net.minecraft.world.level.material.FluidState getFluidState(BlockPos p){return getBlockState(p).getFluidState();}
             public net.minecraft.world.level.block.entity.BlockEntity getBlockEntity(BlockPos p){return null;}
-            public int getMinBuildHeight(){return -24;}public int getHeight(){return 49;}
+            public int getMinBuildHeight(){return -plan.centerY();}public int getHeight(){return plan.height();}
         };
         int quads=0;var random=net.minecraft.util.RandomSource.create(42);
         for(var e:states.entrySet()){
@@ -56,24 +55,29 @@ public final class RendererPerformanceChecks {
         return quads*6;
     }
     static void verifyHollow(StringBuilder report)throws Exception{
-        var prepare=HollowRenderer.class.getDeclaredMethod("prepare");prepare.setAccessible(true);
-        var meshes=(List<?>)field(HollowRenderer.class,"MESHES",null);int frames=0;long max=0,total=0;
+        verifyHollow(HollowBlueprint.legacy(),report);
+        verifyHollow(HollowBlueprint.open(),report);
+    }
+    static void verifyHollow(HollowBlueprint plan,StringBuilder report)throws Exception{
+        var prepare=HollowRenderer.class.getDeclaredMethod("prepare",HollowBlueprint.class);prepare.setAccessible(true);
+        var cache=prepare.invoke(null,plan);
+        var meshes=(List<?>)field(cache.getClass(),"meshes",cache);int frames=0;long max=0,total=0;
         do{
-            HollowRenderer.frame(null);int before=meshes.size();long start=System.nanoTime();prepare.invoke(null);long elapsed=System.nanoTime()-start;max=Math.max(max,elapsed);total+=elapsed;
+            HollowRenderer.frame(null);int before=meshes.size();long start=System.nanoTime();prepare.invoke(null,plan);long elapsed=System.nanoTime()-start;max=Math.max(max,elapsed);total+=elapsed;
             check(meshes.size()-before<=1,"At most one hollow GPU upload per frame "+frames,report);
-            int count=meshes.size();Object pending=field(HollowRenderer.class,"pending",null);
-            for(int i=0;i<10;i++)prepare.invoke(null);
-            if(meshes.size()!=count||pending!=field(HollowRenderer.class,"pending",null))throw new AssertionError("Hollow same-frame budget multiplied");
+            int count=meshes.size();Object pending=field(cache.getClass(),"pending",cache);
+            for(int i=0;i<10;i++)prepare.invoke(null,plan);
+            if(meshes.size()!=count||pending!=field(cache.getClass(),"pending",cache))throw new AssertionError("Hollow same-frame budget multiplied");
             if(++frames>3000)throw new AssertionError("Hollow preparation stalled");
-        }while(meshes.size()<26);
-        var pieces=pieces();int indices=0;
-        for(int i=0;i<26;i++){int actual=(int)field(VertexBuffer.class,"indexCount",meshes.get(i));int expected=oldIndices(pieces.get(i));if(actual!=expected)throw new AssertionError("GPU geometry mismatch "+i+": "+actual+" != "+expected);indices+=actual;}
-        check(indices>0,"All 26 incremental GPU meshes match original face counts ("+indices+" indices)",report);
+        }while(meshes.size()<plan.pieces().size());
+        var pieces=plan.pieces();int indices=0;
+        for(int i=0;i<pieces.size();i++){int actual=(int)field(VertexBuffer.class,"indexCount",meshes.get(i));int expected=oldIndices(plan,pieces.get(i));if(actual!=expected)throw new AssertionError("GPU geometry mismatch "+i+": "+actual+" != "+expected);indices+=actual;}
+        check(indices>0,"All "+pieces.size()+" incremental GPU meshes match original face counts ("+indices+" indices)",report);
         report.append(String.format(Locale.ROOT,"MEASURE hollow preparation: %d frames, total %.3f ms, largest chunk %.3f ms (includes GL upload/JIT)\n",frames,total/1e6,max/1e6));
         var mc=Minecraft.getInstance();var renderer=new HollowRenderer(null);var origin=new BlockPos(1700,150,1700);
         for(var facing:Direction.Plane.HORIZONTAL){
             var state=GeometricDeconstructionCubeRegistration.BLOCK.get().defaultBlockState().setValue(HollowBlock.FACING,facing);var be=new HollowBlockEntity(origin,state);be.setLevel(mc.level);
-            var tag=new net.minecraft.nbt.CompoundTag();tag.putBoolean("Formed",true);tag.putLong("VisualStart",0);be.handleUpdateTag(tag,mc.level.registryAccess());
+            var tag=new net.minecraft.nbt.CompoundTag();tag.putBoolean("Formed",true);tag.putBoolean("LegacyCube",plan==HollowBlueprint.legacy());tag.putLong("VisualStart",0);be.handleUpdateTag(tag,mc.level.registryAccess());
             renderer.render(be,0,new PoseStack(),mc.renderBuffers().bufferSource(),15728880,0);
             for(var cells:pieces)for(var c:cells)if(!HollowRenderer.hides(c.at(origin,facing),c.block().defaultBlockState()))throw new AssertionError("Hollow visibility changed "+facing);
         }
@@ -95,7 +99,7 @@ public final class RendererPerformanceChecks {
     }
     public static void afterReload(StringBuilder report)throws Exception{verifyHollow(report);}
     static void benchmarkLinkPoses(StringBuilder report){
-        var links=HollowStructure.links();var cached=links.stream().map(HollowMotion.LinkPose::new).toList();
+        var links=HollowBlueprint.legacy().links();var cached=links.stream().map(HollowMotion.LinkPose::new).toList();
         var inner=new org.joml.Matrix4f();var old=new org.joml.Matrix4f();var next=new org.joml.Matrix4f();
         for(int t=0;t<=600;t++){
             HollowMotion.inner(t*.1,inner);

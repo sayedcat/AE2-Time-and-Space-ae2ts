@@ -52,7 +52,7 @@ public final class MegastructureInletGameTests {
     }
     @GameTest(template="hollow_empty",batch="inletCombinations",timeoutTicks=240)
     public static void allOrientationsVariantsAndIndependentMenus(GameTestHelper h){
-        var level=h.getLevel();var origin=h.absolutePos(new BlockPos(56,3,56));var player=GameTestPlayers.create(h);
+        var level=h.getLevel();var origin=h.absolutePos(new BlockPos(72,3,72));var player=GameTestPlayers.create(h);
         Block[] variants={null,ConjugatePatternProviderRegistration.BLOCK.get(),ConjugatePatternProviderRegistration.EXTENDED_BLOCK.get()};
         try{for(boolean large:new boolean[]{false,true})for(var facing:Direction.Plane.HORIZONTAL){
             if(large){for(var c:HollowStructure.cells())level.setBlock(c.at(origin,facing),c.block().defaultBlockState(),3);level.setBlock(origin,GeometricDeconstructionCubeRegistration.BLOCK.get().defaultBlockState().setValue(HollowBlock.FACING,facing),3);}
@@ -63,7 +63,7 @@ public final class MegastructureInletGameTests {
                 level.setBlock(origin.relative(facing.getCounterClockWise(),1),(right==null?filler:right).defaultBlockState(),3);
                 boolean expected=left!=null||right!=null;
                 boolean formed=large?((HollowBlockEntity)level.getBlockEntity(origin)).formed():((FactoryBlockEntity)level.getBlockEntity(origin)).formed();
-                h.assertTrue(formed==expected,"Exact formation in all 72 variant/direction combinations");
+                h.assertTrue(formed==expected,"Formation with "+left+" / "+right+" facing "+facing+" cube="+large);
                 for(int side:new int[]{-1,1}){
                     var pos=origin.relative(facing.getCounterClockWise(),side);
                     if(!(level.getBlockEntity(pos) instanceof PatternProviderBlockEntity provider))continue;
@@ -79,7 +79,7 @@ public final class MegastructureInletGameTests {
                 }
                 if(expected){
                     // The scheduler must retain both variant and exact entity/inventory identity.
-                    if(large){var be=(HollowBlockEntity)level.getBlockEntity(origin);for(var c:HollowStructure.buildCells(level,origin,facing))if(HollowStructure.inlet(c))h.assertTrue(level.getBlockState(c.at(origin,facing)).is(c.block()),"Hollow scheduler retains inlet variant");}
+                    if(large){var be=(HollowBlockEntity)level.getBlockEntity(origin);for(var c:HollowStructure.buildCells(be.blueprint(),level,origin,facing))if(HollowStructure.inlet(c))h.assertTrue(level.getBlockState(c.at(origin,facing)).is(c.block()),"Hollow scheduler retains inlet variant");}
                     else{for(var c:FactoryStructure.buildCells(level,origin,facing))if(FactoryStructure.inlet(c))h.assertTrue(level.getBlockState(c.at(origin,facing)).is(c.block()),"Nucleus scheduler retains inlet variant");}
                 }
             }
