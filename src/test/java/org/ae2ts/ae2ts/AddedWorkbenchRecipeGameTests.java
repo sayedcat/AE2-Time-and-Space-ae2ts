@@ -26,6 +26,14 @@ public final class AddedWorkbenchRecipeGameTests {
         h.assertFalse(recipe.value().matches(CraftingInput.of(width,height,missing),level),"Missing material rejected "+id);
     }
     @GameTest(template="empty",timeoutTicks=60)
+    public static void photosensitivePortFromOpticalComponents(GameTestHelper h){
+        check(h,"photosensitive_port",3,3,List.of(
+                stack("ae2ts:shimmering_glass"),stack("ae2ts:triangular_prism"),stack("ae2ts:shimmering_glass"),
+                stack("ae2ts:lux_crystal"),stack("minecraft:daylight_detector"),stack("ae2ts:lux_crystal"),
+                stack("ae2ts:time_ingot"),stack("ae2:logic_processor"),stack("ae2ts:time_ingot")),4);
+        h.succeed();
+    }
+    @GameTest(template="empty",timeoutTicks=60)
     public static void actualWorkbenchDiscoveryAndCounts(GameTestHelper h){
         for(boolean reverse:new boolean[]{false,true})check(h,"spacetime_inventory_management_terminal",2,1,
                 List.of(stack(reverse?"ae2ts:time_processor":"ae2:crafting_terminal"),stack(reverse?"ae2:crafting_terminal":"ae2ts:time_processor")),1);

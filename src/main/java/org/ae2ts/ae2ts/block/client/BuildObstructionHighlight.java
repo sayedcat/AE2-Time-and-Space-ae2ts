@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -21,7 +22,7 @@ import org.ae2ts.ae2ts.block.BuildObstructionNetwork;
 @EventBusSubscriber(modid = Ae2ts.MOD_ID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.GAME)
 public final class BuildObstructionHighlight {
     private static final long DURATION_NANOS = 30_000_000_000L;
-    private record Marker(ClientLevel level, BlockPos pos, Block expected, AABB box, long started) {}
+    private record Marker(ClientLevel level, BlockPos pos, Block expected, BlockState initial, AABB box, long started) {}
     private static Marker marker;
 
     public static void receive(BuildObstructionNetwork.Update payload) {
@@ -29,7 +30,8 @@ public final class BuildObstructionHighlight {
         var level = Minecraft.getInstance().level;
         if (payload.expectedState() < 0 || level == null
                 || !level.dimension().location().equals(payload.dimension())) return;
-        marker = new Marker(level, payload.pos(), Block.stateById(payload.expectedState()).getBlock(),
+        var initial = level.hasChunkAt(payload.pos()) ? level.getBlockState(payload.pos()) : null;
+        marker = new Marker(level, payload.pos(), Block.stateById(payload.expectedState()).getBlock(), initial,
                 new AABB(payload.pos()).inflate(.002), System.nanoTime());
     }
 
@@ -41,7 +43,8 @@ public final class BuildObstructionHighlight {
             marker = null;
         } else if (level.hasChunkAt(current.pos())) {
             var state = level.getBlockState(current.pos());
-            if (state.isAir() || state.is(current.expected())) marker = null;
+            // A correctly typed block may itself be the obstruction when turned the wrong way.
+            if (state.isAir() || state.is(current.expected()) && state != current.initial()) marker = null;
         }
     }
 
@@ -62,8 +65,8 @@ public final class BuildObstructionHighlight {
         buffers.endBatch(Outline.TYPE);
     }
 
-    private static final class Outline extends RenderType {
-        private static final RenderType TYPE = create("ae2ts_build_obstruction",
+    static final class Outline extends RenderType {
+        static final RenderType TYPE = create("ae2ts_build_obstruction",
                 DefaultVertexFormat.POSITION_COLOR_NORMAL, VertexFormat.Mode.LINES, 1536, false, false,
                 CompositeState.builder().setShaderState(RENDERTYPE_LINES_SHADER)
                         .setLineState(new LineStateShard(OptionalDouble.of(3)))

@@ -42,7 +42,7 @@ public final class SchedulerSelection {
         var stack = v.offhand ? player.getOffhandItem() : player.getMainHandItem();
         if (!(stack.getItem() instanceof StructureSchedulerItem) || !valid(v.entry, v.direction)) return;
         save(stack, v.entry, Direction.from3DDataValue(v.direction));
-        player.displayClientMessage(Component.literal("蓝框显示范围，黄框标记起点，Shift + 右键搭建"), true);
+        player.displayClientMessage(Component.literal("黄框标记起点，蓝框标记范围。潜行右键搭建"), true);
     }
 
     private static boolean valid(int id, int direction) {
@@ -50,12 +50,23 @@ public final class SchedulerSelection {
                 && SchedulerCatalog.supports(id, Direction.from3DDataValue(direction));
     }
 
-    public static SchedulerPlacement.Preview preview(ItemStack stack, Player player, BlockPos clicked, Direction face) {
+    public record Choice(int id, Direction facing) {}
+
+    public static Choice read(ItemStack stack) {
         var tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
         int id = tag.getInt("SchedulerEntry");
         int direction = tag.getInt("SchedulerFacing");
-        if (!tag.contains("SchedulerEntry") || !tag.contains("SchedulerFacing") || !valid(id, direction)) return null;
-        return SchedulerPlacement.follow(id, Direction.from3DDataValue(direction), player, clicked, face);
+        if (!tag.contains("SchedulerEntry") || !tag.contains("SchedulerFacing")) return null;
+        // Legacy vertical factories also ran along +X. Keep belt travel, but stand the frame upright.
+        if (SchedulerCatalog.laser(id) && (direction == Direction.UP.ordinal() || direction == Direction.DOWN.ordinal()))
+            direction = Direction.NORTH.ordinal();
+        if (!valid(id, direction)) return null;
+        return new Choice(id, SchedulerCatalog.placementFacing(id, Direction.from3DDataValue(direction)));
+    }
+
+    public static SchedulerPlacement.Preview preview(ItemStack stack, Player player, BlockPos clicked, Direction face) {
+        var choice = read(stack);
+        return choice == null ? null : SchedulerPlacement.follow(choice.id, choice.facing, player, clicked, face);
     }
 
     public static int entry(ItemStack s) {
@@ -63,8 +74,8 @@ public final class SchedulerSelection {
     }
 
     public static Direction facing(ItemStack s) {
-        var tag = s.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        return SchedulerCatalog.placementFacing(tag.getInt("SchedulerEntry"), Direction.from3DDataValue(tag.getInt("SchedulerFacing")));
+        var choice = read(s);
+        return choice == null ? Direction.NORTH : choice.facing;
     }
 
     public static boolean selected(ItemStack s) {
@@ -94,17 +105,16 @@ public final class SchedulerSelection {
     }
 
     public static void buildAt(ServerPlayer player, ItemStack stack, BlockPos clicked, Direction face) {
-        var preview = preview(stack, player, clicked, face);
-        if (preview == null) {
-            player.displayClientMessage(Component.literal("请先右键选择结构和朝向"), true);
+        var choice = read(stack);
+        if (choice == null) {
+            player.displayClientMessage(Component.literal("请先右键选择结构并显示范围"), true);
             return;
         }
-        int id = entry(stack);
-        var target = preview.target();
-        if (preview.controller()) {
-            SchedulerCatalog.build(player, id, target.facing(), target.origin());
-        } else {
-            SchedulerCatalog.buildSelection(player, id, preview);
+        var preview = SchedulerPlacement.follow(choice.id, choice.facing, player, clicked, face);
+        if (preview == null) {
+            player.displayClientMessage(Component.literal("起始格未加载，请靠近后再搭建"), true);
+            return;
         }
+        SchedulerCatalog.buildSelection(player, choice.id, preview);
     }
 }

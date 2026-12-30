@@ -76,8 +76,12 @@ public final class WirelessSchedulerGameTests {
             try(var material=SchedulerMaterials.reserve(p,Map.of(Items.STONE,2),false)){h.assertTrue(material!=null,"Unlinked scheduler still uses backpack");material.placed(Items.STONE);}
             h.assertTrue(p.getInventory().countItem(Items.STONE)==1&&stock.get(Items.STONE)==7,"Unlinked exact inventory spending keeps network unchanged");
             p.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);p.setItemInHand(InteractionHand.OFF_HAND,saved);
-            try(var material=SchedulerMaterials.reserve(p,Map.of(Items.STONE,1),false)){h.assertTrue(material!=null,"Offhand wireless scheduler resolves its network");material.placed(Items.STONE);}
-            h.assertTrue(stock.get(Items.STONE)==6,"Offhand uses actual network materials");
+            try(var material=SchedulerMaterials.reserve(p,Map.of(Items.STONE,2),false)){
+                h.assertTrue(material!=null&&material.available(Items.STONE)==2,"Offhand wireless scheduler resolves its network");
+                material.placed(Items.STONE);
+                material.placed(Items.STONE);
+            }
+            h.assertTrue(stock.get(Items.STONE)==6&&p.getInventory().countItem(Items.STONE)==0,"Offhand consumes the last backpack stone and one network stone");
             var second=(WirelessAccessPointBlockEntity)h.getBlockEntity(new BlockPos(3,1,1));h.assertTrue(second.isActive(),"Second real wireless point on same grid active");p.setPos(second.getBlockPos().getCenter().add(second.getRange()-1,0,0));
             try(var material=SchedulerMaterials.reserve(p,Map.of(Items.STONE,1),false)){h.assertTrue(material!=null,"Same-grid nearby access point relays bound network outside anchor range");material.placed(Items.STONE);}
             h.assertTrue(stock.get(Items.STONE)==5,"Relayed wireless build spends original network stock");
@@ -97,7 +101,8 @@ public final class WirelessSchedulerGameTests {
         try{
             // Keep the wireless connection nearby, independent of the large blueprint's chunk footprint.
             ap.getInternalInventory().setItemDirect(0,appeng.core.definitions.AEItems.WIRELESS_BOOSTER.stack(64));ap.saveChanges();
-            p.setPos(ap.getBlockPos().getCenter());
+            p.setPos(pos.north(2).getCenter());
+            int[] selections={6,5,1,0,7};
             for(int kind=0;kind<5;kind++){
                 var cells=new LinkedHashMap<BlockPos,net.minecraft.world.level.block.state.BlockState>();
                 if(kind==0)for(var c:FactoryStructure.cells())cells.put(c.at(pos,facing),c.block().defaultBlockState());
@@ -131,13 +136,17 @@ public final class WirelessSchedulerGameTests {
                     for(var e:missing)l.removeBlock(e.getKey(),false);stock.values.clear();needs.forEach(stock::add);
                 }
                 h.assertTrue(p.getInventory().items.stream().allMatch(s->s.isEmpty()||s.getItem() instanceof StructureSchedulerItem),"Backpack has no build materials kind "+kind);
-                p.setShiftKeyDown(kind!=2&&kind!=3);
-                var context=new net.minecraft.world.item.context.UseOnContext(p,InteractionHand.MAIN_HAND,new net.minecraft.world.phys.BlockHitResult(pos.getCenter(),Direction.UP,pos,false));
+                SchedulerSelection.select(p,new SchedulerSelection.Select(selections[kind],facing.ordinal(),false));
+                var anchor=SchedulerSelection.preview(p.getMainHandItem(),p,pos,Direction.UP);
+                h.assertTrue(anchor!=null&&anchor.controller()&&anchor.target().origin().equals(pos),"Correct existing anchor kind "+kind);
+                p.setShiftKeyDown(true);
                 var hit=new net.minecraft.world.phys.BlockHitResult(pos.getCenter(),Direction.UP,pos,false);
                 if(kind==2||kind==3){
                     var first=needs.entrySet().iterator().next();stock.values.remove(AEItemKey.of(first.getKey()),1);
-                    h.assertTrue(!p.gameMode.useItemOn(p,l,p.getMainHandItem(),InteractionHand.MAIN_HAND,hit).consumesAction(),"Ordinary right-click rejects missing materials without free construction kind "+kind);
-                    h.assertTrue(cells.entrySet().stream().filter(e->!e.getKey().equals(pos)&&!e.getValue().isAir()).allMatch(e->l.isEmptyBlock(e.getKey())),"Failed ordinary build leaves blueprint empty kind "+kind);
+                    int before=stock.extracts;
+                    p.gameMode.useItemOn(p,l,p.getMainHandItem(),InteractionHand.MAIN_HAND,hit);
+                    h.assertTrue(stock.extracts==before,"Shortage blocks all network withdrawals kind "+kind);
+                    h.assertTrue(cells.entrySet().stream().filter(e->!e.getKey().equals(pos)&&!e.getValue().isAir()).allMatch(e->l.isEmptyBlock(e.getKey())),"Failed build leaves blueprint empty kind "+kind);
                     stock.add(first.getKey(),1);
                 }
                 var result=p.gameMode.useItemOn(p,l,p.getMainHandItem(),InteractionHand.MAIN_HAND,hit);p.setShiftKeyDown(false);

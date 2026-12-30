@@ -38,7 +38,9 @@ public final class SchedulerUnlimitedGameTests {
             try(var held=SchedulerMaterials.reserve(p,Map.of(Items.STONE,3),false)){h.assertTrue(held!=null,"Remote refund fallback reservation");held.placed(Items.STONE);}
             h.assertTrue(stock.get(Items.STONE)==6&&p.getInventory().countItem(Items.STONE)==2,"Rejected cross-dimension refund enters builder backpack once");stock.rejectInsert=false;
             anchor.removeBlock(ap.getBlockPos(),false);
-            h.assertTrue(SchedulerMaterials.reserve(p,Map.of(Items.STONE,1),false)==null&&stock.get(Items.STONE)==6,"Removed anchor rejects even with another live point on old grid");
+            // The preceding refund left two stones in the backpack. The third requires the missing anchor.
+            h.assertTrue(SchedulerMaterials.reserve(p,Map.of(Items.STONE,3),false)==null&&stock.get(Items.STONE)==6
+                    &&p.getInventory().countItem(Items.STONE)==2,"Removed anchor rejects without consuming backpack or network stock");
             h.succeed();
         }finally{for(var offset:TimeCollapsePortalStructure.OFFSETS)other.setBlock(center.offset(offset),Blocks.AIR.defaultBlockState(),2);anchor.getServer().getPlayerList().remove(p);}
     });}
