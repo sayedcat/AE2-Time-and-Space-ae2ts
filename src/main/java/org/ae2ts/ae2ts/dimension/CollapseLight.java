@@ -54,10 +54,10 @@ public final class CollapseLight {
             if(fieldChunks.isEmpty())continue;
             for(var p:loaded.lenses){
                 List<TimeCollapsePortalBlockEntity> fields=new ArrayList<>();
-                // A ten-block beam can reach only nearby sphere centres. Avoid lenses x all fields.
-                for(int x=(p.getX()-15)>>4;x<=(p.getX()+15)>>4;x++)for(int z=(p.getZ()-15)>>4;z<=(p.getZ()+15)>>4;z++){
+                // A finite beam can reach only nearby sphere centres. Avoid lenses x all fields.
+                for(int x=(p.getX()-LensBeam.RANGE-5)>>4;x<=(p.getX()+LensBeam.RANGE+5)>>4;x++)for(int z=(p.getZ()-LensBeam.RANGE-5)>>4;z<=(p.getZ()+LensBeam.RANGE+5)>>4;z++){
                     var candidates=fieldChunks.get(ChunkPos.asLong(x,z));
-                    if(candidates!=null)for(var f:candidates)if(f.getBlockPos().distSqr(p)<210)fields.add(f);
+                    if(candidates!=null)for(var f:candidates)if(f.getBlockPos().distSqr(p)<(LensBeam.RANGE+5)*(LensBeam.RANGE+5))fields.add(f);
                 }
                 if(fields.isEmpty())continue;
                 if(!level.hasChunkAt(p))continue;var shape=level.getBlockState(p);if(!LensBeam.lens(shape))continue;

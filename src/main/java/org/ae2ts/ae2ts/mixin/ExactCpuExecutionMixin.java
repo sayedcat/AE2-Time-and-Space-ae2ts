@@ -27,6 +27,7 @@ public abstract class ExactCpuExecutionMixin implements ExactCpuState {
             appeng.api.networking.security.IActionSource source,appeng.api.networking.crafting.ICraftingRequester requester,
             CallbackInfoReturnable<appeng.api.networking.crafting.ICraftingSubmitResult> cir){
         ExactCpuAdmission.attached(this,plan,cir.getReturnValue());
+        if(cir.getReturnValue().successful())PlannerDebug.attached(this,source);
     }
     @Inject(method="tickCraftingLogic(Lappeng/api/networking/energy/IEnergyService;Lappeng/me/service/CraftingService;)V",
             at=@At("HEAD"),cancellable=true,require=0)
@@ -103,8 +104,14 @@ public abstract class ExactCpuExecutionMixin implements ExactCpuState {
     @com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod(method="finishJob")
     private void ae2ts$notificationScope(boolean success,com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> original){
         var previous=ae2ts$finishingNotification;ae2ts$finishingNotification=ae2ts$ledger;
-        try{original.call(success);}finally{ae2ts$finishingNotification=previous;}
+        var traceJob=PlannerDebug.finishing(this);
+        try{
+            original.call(success);
+            PlannerDebug.finished(traceJob,success);
+        }finally{ae2ts$finishingNotification=previous;}
     }
+    @Inject(method="setJobSuspended(Z)V",at=@At("RETURN"),require=0)
+    private void ae2ts$observeSuspension(boolean suspended,CallbackInfo ci){PlannerDebug.suspended(this,suspended);}
     @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method="notifyJobOwner",at=@At(value="NEW",target="appeng/core/network/clientbound/CraftingJobStatusPacket"),require=0)
     private appeng.core.network.clientbound.CraftingJobStatusPacket ae2ts$realNotification(java.util.UUID id,AEKey key,long requested,long remaining,
             appeng.core.network.clientbound.CraftingJobStatusPacket.Status status,

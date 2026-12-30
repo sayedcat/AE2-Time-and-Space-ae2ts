@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["LLL", "IPI", "RTR"],
+  "key": {
+    "L": { "item": "minecraft:leather" },
+    "I": { "item": "minecraft:iron_ingot" },
+    "P": { "item": "minecraft:piston" },
+    "R": { "item": "minecraft:redstone" },
+    "T": { "item": "ae2ts:time_ingot" }
+  },
+  "result": { "id": "ae2ts:conveyor_belt", "count": 8 }
+}

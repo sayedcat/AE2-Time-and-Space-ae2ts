@@ -111,7 +111,7 @@ public final class EquivalentMatter {
                 &&plan.tasks().keySet().stream().allMatch(p->route(grid,p)!=null);
     }
     public static boolean order(IGrid grid,IActionSource source,Level level,AEKey output,ExactCount amount){
-        if(amount.signum()<=0||!available(grid))return false;
+        if(amount.signum()<=0||!TimePlanning.available(grid)||!available(grid))return false;
         try {
             var snapshot=ExactCraftingPlanner.snapshot(grid,source,level,output);
             while(!snapshot.step()) { }
@@ -124,8 +124,19 @@ public final class EquivalentMatter {
                 public AEKey remaining(IPatternDetails.IInput in,AEKey key){return snapshot.remaining(in,key);}
                 public AEKey fuzzyInput(IPatternDetails.IInput in){return snapshot.fuzzyInput(in);}
             }).plan(output,amount);
-            if(plan.simulation()||plan.tasks().isEmpty()||!plan.emitted().isEmpty())return false;
+            return settle(grid,source,level,plan);
+        }catch(IllegalArgumentException unsupported){return false;}
+    }
+
+    /** Execute only the displayed steps. A spatial array is a provider, not a planning CPU. */
+    public static boolean settle(IGrid grid,IActionSource source,Level level,ExactCraftingPlan plan){
+        if(!canComplete(grid,plan))return false;
+        var output=plan.output();
+        var amount=plan.amount();
+        try {
             var engine=route(grid,plan.tasks().keySet().iterator().next());if(engine==null)return false;
+            var providers=new LinkedHashMap<IPatternDetails,SpatialCraftingEngine>();
+            var journal=PlannerDebug.settlement(source);
             var stock=new LinkedHashMap<>(plan.used());for(var key:plan.infiniteKeys())stock.remove(key);
             var tasks=new LinkedHashMap<>(plan.tasks());var infinite=liveInfinite(grid,source,plan.infiniteKeys());
             if(!infinite.containsAll(plan.infiniteKeys()))return false;
@@ -137,11 +148,13 @@ public final class EquivalentMatter {
                 if(witness!=null&&next==null)return false;
                 for(var pattern:witness==null?new ArrayList<>(tasks.keySet()):List.of(next)){
                     if(steps++>=MAX_STEPS)break;
-                    if(route(grid,pattern)==null)return false;
+                    var provider=route(grid,pattern);if(provider==null)return false;
+                    providers.put(pattern,provider);
                     var step=prepare(pattern,stock,infinite,level);if(step==null)continue;
                     var requested=tasks.getOrDefault(pattern,ExactCount.ZERO);if(witness!=null)requested=requested.min(witness.count());
                     var count=copies(step,stock,infinite,requested);if(count.isZero())continue;
                     stock=new LinkedHashMap<>(apply(step,stock,infinite,count));ExactCpuJob.add(tasks,pattern,count.multiply(-1));progressed=true;
+                    if(journal!=null)journal.step(provider,pattern,count,step.inputs());
                     if(witness!=null)witness.dispatched(count);
                 }
                 if(!progressed)return false;
@@ -162,6 +175,7 @@ public final class EquivalentMatter {
                 }
             }
             engine.retainEquivalent(stock);engine.flushEquivalent();
+            PlannerDebug.settled(source,plan,providers,journal);
             // Direct conversion has no CPU job to emit AE's usual owner notifications.
             // Keep the terminal's native pin and completion lifecycle for successful player orders.
             source.player().filter(p->p instanceof net.minecraft.server.level.ServerPlayer).ifPresent(p->{
@@ -183,21 +197,18 @@ public final class EquivalentMatter {
         var host=menu.getTarget() instanceof appeng.api.networking.security.IActionHost actionHost?actionHost:null;
         var node=host==null?null:host.getActionableNode();if(node==null||!node.isActive())return false;
         var key=menu.getWhatToCraft().what();var grid=node.getGrid();
+        if(!assemblyAvailable(grid)||!TimePlanning.available(grid))return false;
         var source=new appeng.me.helpers.PlayerSource(menu.getPlayer(),host);
         if(missing)amount=amount.subtract(Math.max(0,grid.getStorageService().getInventory().extract(key,Long.MAX_VALUE,Actionable.SIMULATE,source))).max(ExactCount.ZERO);
         if(amount.isZero())return false;
-        if(assemblyAvailable(grid)){
-            var locator=menu.getLocator();if(locator==null)return true;
-            appeng.menu.MenuOpener.open(appeng.menu.me.crafting.CraftConfirmMenu.TYPE,(net.minecraft.server.level.ServerPlayer)menu.getPlayer(),locator);
-            if(menu.getPlayer().containerMenu instanceof appeng.menu.me.crafting.CraftConfirmMenu confirmation){
-                confirmation.setAutoStart(false);
-                ((ExactOrderConfirmation)confirmation).ae2ts$planExact(key,amount,expression);
-                confirmation.broadcastChanges();
-            }
-            return true;
+        var locator=menu.getLocator();if(locator==null)return false;
+        appeng.menu.MenuOpener.open(appeng.menu.me.crafting.CraftConfirmMenu.TYPE,(net.minecraft.server.level.ServerPlayer)menu.getPlayer(),locator);
+        if(menu.getPlayer().containerMenu instanceof appeng.menu.me.crafting.CraftConfirmMenu confirmation){
+            confirmation.setAutoStart(false);
+            ((ExactOrderConfirmation)confirmation).ae2ts$planExact(key,amount,expression);
+            confirmation.broadcastChanges();
         }
-        if(!order(grid,source,menu.getLevel(),key,amount))return false;
-        menu.getHost().returnToMainMenu(menu.getPlayer(),menu);return true;
+        return true;
     }
     public static void nativeTick(CraftingCpuLogic logic,CraftingService service){
         var access=(CraftingCpuLogicAccessor)logic;var cpu=access.ae2ts$getCluster();var grid=cpu.getGrid();
@@ -209,7 +220,7 @@ public final class EquivalentMatter {
             var data=(ExecutingCraftingJobAccessor)job;
             for(var entry:new ArrayList<>(data.ae2ts$getTasks().entrySet())){
                 if(steps++>=MAX_STEPS||access.ae2ts$getJob()!=job)return;
-                var pattern=entry.getKey();if(route(grid,pattern)==null)continue;
+                var pattern=entry.getKey();var provider=route(grid,pattern);if(provider==null)continue;
                 var progress=(CraftingTaskProgressAccessor)entry.getValue();long pending=progress.ae2ts$getValue();if(pending<=0)continue;
                 var stock=new LinkedHashMap<AEKey,ExactCount>();for(var in:logic.getInventory().list)stock.put(in.getKey(),ExactCount.of(in.getLongValue()));
                 var step=prepare(pattern,stock,Set.of(),cpu.getLevel());if(step==null)continue;
@@ -240,6 +251,7 @@ public final class EquivalentMatter {
                     }
                 }
                 data.ae2ts$getWaitingFor().insert(primary,produced,Actionable.MODULATE);
+                PlannerDebug.spatial(logic.getLastLink().getCraftingID(),provider,pattern,ExactCount.of(count),step.inputs());
                 long accepted=logic.insert(primary,produced,Actionable.MODULATE);long rest=produced-accepted;
                 if(rest>0){long stored=grid.getStorageService().getInventory().insert(primary,rest,Actionable.MODULATE,cpu.getSrc());
                     if(stored<rest)logic.getInventory().insert(primary,rest-stored,Actionable.MODULATE);}
@@ -260,7 +272,8 @@ public final class EquivalentMatter {
         do {
             progressed=false;
             for(var pattern:new ArrayList<>(job.tasks.keySet())){
-                if(steps++>=MAX_STEPS)return;if(route(grid,pattern)==null)continue;
+                if(steps++>=MAX_STEPS)return;
+                var engine=route(grid,pattern);if(engine==null)continue;
                 var step=prepare(pattern,job.inventory,infinite,ExactCpuJob.level(logic));if(step==null)continue;
                 // A lost infinite source may never use its old display projection as real materials.
                 if(step.inputs().keySet().stream().anyMatch(k->job.infinite.contains(k)&&!infinite.contains(k)))continue;
@@ -268,6 +281,7 @@ public final class EquivalentMatter {
                 var after=apply(step,job.inventory,infinite,count);
                 var remaining=job.remaining.subtract(count.multiply(step.products().get(job.output)).min(job.remaining));
                 var left=job.tasks.get(pattern).subtract(count);
+                PlannerDebug.spatial(link.getCraftingID(),engine,pattern,count,step.inputs());
                 job.inventory.clear();job.inventory.putAll(after);if(left.isZero())job.tasks.remove(pattern);else job.tasks.put(pattern,left);
                 job.remaining=remaining;job.revision++;progressed=true;ExactCpuJob.dirty(logic);
                 for(var key:step.inputs().keySet())ExactCpuJob.changed(logic,key);

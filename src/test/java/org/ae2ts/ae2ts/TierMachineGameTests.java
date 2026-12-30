@@ -28,7 +28,7 @@ public final class TierMachineGameTests {
     }
     @GameTest(template="empty",timeoutTicks=60)
     public static void exactLevelsLimitsAndExample(GameTestHelper h){
-        fixtures(h);long[] caps={1024,16384,1024,524288,Long.MAX_VALUE};
+        fixtures(h);long[] caps={1024,16384,8192,524288,Long.MAX_VALUE};
         for(int i=1;i<=5;i++)h.assertTrue(MachineTier.capacity(i)==caps[i-1],"Exact capacity tier "+i);
         h.assertTrue(MachineTier.tasks(4)==65_536L&&MachineTier.tasks(5)==262_144L,"Nucleus and dimension cube logical parallel limits");
         h.assertTrue(new TierNetworkWork(4).taskLimit()==65_536L&&new TierNetworkWork(5).taskLimit()==262_144L,
@@ -44,7 +44,7 @@ public final class TierMachineGameTests {
         h.assertTrue(MachineTier.duration(1,1,5)==1,"Minimum one tick");
         h.setBlock(1,1,1,org.ae2ts.ae2ts.injector.TimeInjectorRegistration.BLOCK.get());h.setBlock(2,1,1,org.ae2ts.ae2ts.engraver.TimeEngraverRegistration.BLOCK.get());h.setBlock(3,1,1,SpacetimeAssemblyRegistration.BLOCK.get());
         var a=(org.ae2ts.ae2ts.injector.TimeInjectorBlockEntity)h.getBlockEntity(new BlockPos(1,1,1));var b=(org.ae2ts.ae2ts.engraver.TimeEngraverBlockEntity)h.getBlockEntity(new BlockPos(2,1,1));var c=(SpacetimeAssemblyBlockEntity)h.getBlockEntity(new BlockPos(3,1,1));
-        h.assertTrue(a.inventory().getSlotLimit(0)==1024&&a.inventory().getSlotLimit(1)==1024&&b.inventory().getSlotLimit(0)==16384&&b.inventory().getSlotLimit(1)==16384&&c.inventory().getSlotLimit(0)==1024&&c.inventory().getSlotLimit(9)==1024,"Real input/output slots use new capacities");h.succeed();
+        h.assertTrue(a.inventory().getSlotLimit(0)==1024&&a.inventory().getSlotLimit(1)==1024&&b.inventory().getSlotLimit(0)==16384&&b.inventory().getSlotLimit(1)==16384&&c.inventory().getSlotLimit(0)==8192&&c.inventory().getSlotLimit(9)==8192,"Real input/output slots use new capacities");h.succeed();
     }
     @GameTest(template="empty",timeoutTicks=60)
     public static void localInheritanceSingleParallelMigrationAndStaging(GameTestHelper h){
@@ -56,10 +56,10 @@ public final class TierMachineGameTests {
         h.assertTrue(inv.getStackInSlot(9).isEmpty(),"Inherited recipe not early");
         SpacetimeAssemblyBlockEntity.tick(h.getLevel(),be.getBlockPos(),be.getBlockState(),be);
         h.assertTrue(inv.getStackInSlot(9).is(Items.APPLE)&&inv.getStackInSlot(9).getCount()==256&&inv.getStackInSlot(1).getCount()==16,"40t for 256, second recipe not concurrent");
-        var saved=be.saveWithoutMetadata(h.getLevel().registryAccess());var rows=saved.getCompound("inventory").getList("StoredItems",10);for(var raw:rows){var row=(net.minecraft.nbt.CompoundTag)raw;if(row.getInt("Slot")==9)row.putInt("StoredCount",5000);}
-        be.loadWithComponents(saved,h.getLevel().registryAccess());h.assertTrue(inv.getStackInSlot(9).getCount()==1024,"Legacy oversize visible output clamps to slot capacity");
-        long total=1024;inv.setStackInSlot(9,ItemStack.EMPTY);for(int i=0;i<5;i++){SpacetimeAssemblyBlockEntity.tick(h.getLevel(),be.getBlockPos(),be.getBlockState(),be);if(inv.getStackInSlot(9).is(Items.APPLE)){total+=inv.getStackInSlot(9).getCount();inv.setStackInSlot(9,ItemStack.EMPTY);}}
-        h.assertTrue(total==5000,"Legacy overflow preserved exactly, never truncated");h.succeed();
+        var saved=be.saveWithoutMetadata(h.getLevel().registryAccess());var rows=saved.getCompound("inventory").getList("StoredItems",10);for(var raw:rows){var row=(net.minecraft.nbt.CompoundTag)raw;if(row.getInt("Slot")==9)row.putInt("StoredCount",20000);}
+        be.loadWithComponents(saved,h.getLevel().registryAccess());h.assertTrue(inv.getStackInSlot(9).getCount()==8192,"Legacy oversize visible output clamps to slot capacity");
+        long total=inv.getStackInSlot(9).getCount();inv.setStackInSlot(9,ItemStack.EMPTY);for(int i=0;i<5;i++){SpacetimeAssemblyBlockEntity.tick(h.getLevel(),be.getBlockPos(),be.getBlockState(),be);if(inv.getStackInSlot(9).is(Items.APPLE)){total+=inv.getStackInSlot(9).getCount();inv.setStackInSlot(9,ItemStack.EMPTY);}}
+        h.assertTrue(total==20000,"Legacy overflow preserved exactly, never truncated");h.succeed();
     }
     @GameTest(template="empty",timeoutTicks=160)
     public static void networkDifferentRecipesAdvanceTogetherAndPersist(GameTestHelper h){
@@ -78,15 +78,19 @@ public final class TierMachineGameTests {
     public static void splitMaterialStagingAndBoundedOutputRemainExact(GameTestHelper h){
         fixtures(h);var id=ResourceLocation.parse("ae2ts:tier_large_fixture");
         var recipes=new ArrayList<RecipeHolder<?>>(h.getLevel().getRecipeManager().getRecipes());recipes.removeIf(r->r.id().equals(id));
-        recipes.add(new RecipeHolder<>(id,new BatchRecipe("assembly",List.of(new BatchRecipe.Input(Ingredient.of(Items.NETHERRACK),2048)),new ItemStack(Items.QUARTZ,2304),4,0,0)));h.getLevel().getRecipeManager().replaceRecipes(recipes);
+        recipes.add(new RecipeHolder<>(id,new BatchRecipe("assembly",List.of(new BatchRecipe.Input(Ingredient.of(Items.NETHERRACK),16384)),new ItemStack(Items.QUARTZ,16640),4,0,0)));h.getLevel().getRecipeManager().replaceRecipes(recipes);
         h.setBlock(2,1,1,SpacetimeAssemblyRegistration.BLOCK.get());var be=(SpacetimeAssemblyBlockEntity)h.getBlockEntity(new BlockPos(2,1,1));var inv=be.inventory();
-        inv.setStackInSlot(0,new ItemStack(Items.NETHERRACK,1024));SpacetimeAssemblyBlockEntity.tick(h.getLevel(),be.getBlockPos(),be.getBlockState(),be);
+        inv.setStackInSlot(0,new ItemStack(Items.NETHERRACK,8192));SpacetimeAssemblyBlockEntity.tick(h.getLevel(),be.getBlockPos(),be.getBlockState(),be);
         h.assertTrue(inv.getStackInSlot(0).isEmpty()&&inv.getStackInSlot(9).isEmpty(),"First half staged, no unpaid product");
         var saved=be.saveWithoutMetadata(h.getLevel().registryAccess());be.loadWithComponents(saved,h.getLevel().registryAccess());
-        inv.setStackInSlot(0,new ItemStack(Items.NETHERRACK,1024));for(int i=0;i<4;i++)SpacetimeAssemblyBlockEntity.tick(h.getLevel(),be.getBlockPos(),be.getBlockState(),be);
-        h.assertTrue(inv.getStackInSlot(0).isEmpty()&&inv.getStackInSlot(9).getCount()==1024,"Large internal output releases only visible capacity");
-        long count=0;for(int i=0;i<3;i++){count+=inv.getStackInSlot(9).getCount();inv.setStackInSlot(9,ItemStack.EMPTY);SpacetimeAssemblyBlockEntity.tick(h.getLevel(),be.getBlockPos(),be.getBlockState(),be);}
-        h.assertTrue(count==2304&&inv.getStackInSlot(9).isEmpty(),"Exactly 2304 output in three bounded deliveries");h.succeed();
+        inv.setStackInSlot(0,new ItemStack(Items.NETHERRACK,8192));for(int i=0;i<4;i++)SpacetimeAssemblyBlockEntity.tick(h.getLevel(),be.getBlockPos(),be.getBlockState(),be);
+        h.assertTrue(inv.getStackInSlot(0).isEmpty(),"Both input batches consumed");
+        for(int expected:new int[]{8192,8192,256}){
+            h.assertTrue(ItemStack.matches(inv.getStackInSlot(9),new ItemStack(Items.QUARTZ,expected)),"Exact bounded delivery of "+expected);
+            inv.setStackInSlot(9,ItemStack.EMPTY);
+            SpacetimeAssemblyBlockEntity.tick(h.getLevel(),be.getBlockPos(),be.getBlockState(),be);
+        }
+        h.assertTrue(inv.getStackInSlot(9).isEmpty(),"No duplicate output");h.succeed();
     }
     @GameTest(template="empty",timeoutTicks=160)
     public static void paidInheritedBatchAndLongMaxStorage(GameTestHelper h){

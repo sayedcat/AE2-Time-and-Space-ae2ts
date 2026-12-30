@@ -15,6 +15,7 @@ public final class TimeNetworkAccess {
                 &&heart.networkConnected()&&heart.getMainNode().isActive()).orElse(false);
     }
     public static boolean interfaceSource(IActionSource source) {
+        if(TimeCraftingAccess.permits(source))return true;
         if(org.ae2ts.ae2ts.crafting.InternalCpuSettlement.paying(source))return true;
         if (source==null || source.player().isPresent()) return false;
         return source.machine().map(host -> {

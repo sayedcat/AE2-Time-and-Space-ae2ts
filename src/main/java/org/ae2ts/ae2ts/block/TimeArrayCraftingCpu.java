@@ -147,8 +147,15 @@ public final class TimeArrayCraftingCpu {
         } finally {child.submitting=false;}
     }
     /** Shared rolling AE operation window plus per-task fair share; splitting never duplicates throughput. */
+    public boolean hasDispatchWork(){
+        if(!cluster.isBusy()||cluster.craftingLogic.isJobSuspended())return false;
+        var exact=org.ae2ts.ae2ts.crafting.amount.ExactCpuJob.get(cluster.craftingLogic);
+        if(exact!=null)return !exact.tasks.isEmpty();
+        var job=((org.ae2ts.ae2ts.mixin.CraftingCpuLogicAccessor)cluster.craftingLogic).ae2ts$getJob();
+        return job!=null&&!((org.ae2ts.ae2ts.mixin.ExecutingCraftingJobAccessor)job).ae2ts$getTasks().isEmpty();
+    }
     public long dispatchTimeAllowance(){
-        int count=0;for(var child:root().children)if(child.cluster.isBusy()&&!child.cluster.craftingLogic.isJobSuspended())count++;
+        int count=0;for(var child:root().children)if(child.hasDispatchWork())count++;
         return Math.max(1,org.ae2ts.ae2ts.crafting.ArrayDispatchWork.NANOS_PER_TICK/Math.max(1,count));
     }
     public int operationBudget(){
@@ -158,7 +165,7 @@ public final class TimeArrayCraftingCpu {
         int window=euler()?1:3;
         long used=0;for(int i=0;i<3;i++)if(pool.operationTicks[i]>now-window)used+=pool.operations[i];
         int count=0,index=-1;
-        for(var child:pool.children)if(child.cluster.isBusy()&&!child.cluster.craftingLogic.isJobSuspended()){
+        for(var child:pool.children)if(child.hasDispatchWork()){
             if(child==this)index=count;
             count++;
         }
@@ -188,6 +195,11 @@ public final class TimeArrayCraftingCpu {
         ((TimeArrayCpuBridge)(Object)cluster).ae2ts$arrayHost(this);
     }
     public AccessPortBlockEntity port() { return port; }
+    /** Stable across task save/load; pool serial zero is distinct from every child. */
+    public String stableIdentity() {
+        return "ae2ts:time_array:" + port.getLevel().dimension().location() + ":"
+                + port.getBlockPos().asLong() + ":" + serial;
+    }
     public IGridNode node() { return port.isRemoved() ? null : port.mainNode().getNode(); }
     public IActionSource source() { return source; }
     public long memory() { return euler()?Long.MAX_VALUE:isPool()?freeMemory():reservedBytes; }

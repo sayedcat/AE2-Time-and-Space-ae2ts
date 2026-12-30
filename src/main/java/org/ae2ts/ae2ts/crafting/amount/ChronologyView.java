@@ -29,6 +29,7 @@ public final class ChronologyView {
     public static List<Component> lines(CraftingPlanSummaryEntry e,boolean compact){
         var lines=new ArrayList<Component>();
         if(e instanceof ExactPlanSummary.Entry x){
+            if(x.memoryCrafting)lines.add(Component.translatable("gui.ae2ts.chronology.memory_crafting"));
             if(x.missing.signum()>0)lines.add(GuiText.Missing.text(compact?PlanningDisplay.quantity(x.missing):x.missing.display()).append(x.infiniteCompletion?Component.translatable("gui.ae2ts.order.infinite_completion"):Component.empty()));
             if(x.stored.signum()>0)lines.add(GuiText.FromStorage.text(compact?PlanningDisplay.quantity(x.stored):x.stored.display()));
             if(x.crafting.signum()>0)lines.add(GuiText.ToCraft.text(compact?PlanningDisplay.quantity(x.crafting):x.crafting.display()));
@@ -77,8 +78,11 @@ public final class ChronologyView {
             TimePlanningSkin.cell(g,x,y,l.cellWidth(),l.cellHeight(),e!=null&&missing(e),false);
             if(e==null)continue;
             int size=Math.min(23,l.cellHeight()-4),itemX=x+l.cellWidth()-size-10;TimePlanningSkin.item(g,e.getWhat(),itemX,y+(l.cellHeight()-size)/2,size);
-            var lines=lines(e,true);float scale=.95f;int ty=y+(l.cellHeight()-lines.size()*10)/2;
-            for(var line:lines){int textWidth=itemX-x-8;TimePlanningSkin.center(g,line,x+3,ty,textWidth,TimePlanningSkin.INK,scale);ty+=10;}
+            var lines=lines(e,true);
+            int step=Math.min(10,(l.cellHeight()-2)/Math.max(1,lines.size()));
+            float scale=Math.min(.95f,step/10f);
+            int ty=y+(l.cellHeight()-lines.size()*step)/2;
+            for(var line:lines){int textWidth=itemX-x-8;TimePlanningSkin.center(g,line,x+3,ty,textWidth,TimePlanningSkin.INK,scale);ty+=step;}
         }
         Component state=plan==null?pending:
                 Component.translatable(plan.isSimulation()?"gui.ae2ts.chronology.missing":"gui.ae2ts.chronology.available");
@@ -87,7 +91,17 @@ public final class ChronologyView {
             else if(s.getMenu().getCpuAvailableBytes()>0&&!InfiniteOrderSupport.fits(s.getMenu().getCpuAvailableBytes(),exact.exactBytes()))state=Component.translatable("gui.ae2ts.order.capacity_short");
         }
         var selectedRow=rows.stream().filter(e->e.getWhat().equals(selected)).findFirst().orElse(null);
-        if(selectedRow!=null&&l.height()>=300){TimePlanningSkin.label(g,selectedRow.getWhat().getDisplayName(),12,l.gridBottom()+18,TimePlanningSkin.INK,.9f,110);int dx=12+Math.min(110,(int)Math.ceil(font.width(selectedRow.getWhat().getDisplayName())*.9f))+12;for(var line:lines(selectedRow)){TimePlanningSkin.label(g,line,dx,l.gridBottom()+18,TimePlanningSkin.MUTED,.9f,100);dx+=Math.min(100,(int)Math.ceil(font.width(line)*.9f))+12;}}
+        if(selectedRow!=null&&l.height()>=300){
+            int detailY=l.gridBottom()+8;
+            TimePlanningSkin.label(g,selectedRow.getWhat().getDisplayName(),12,detailY,TimePlanningSkin.INK,.9f,110);
+            int dx=12+Math.min(110,(int)Math.ceil(font.width(selectedRow.getWhat().getDisplayName())*.9f))+12;
+            for(var line:lines(selectedRow)){
+                int available=Math.min(100,l.width()-dx-12);
+                if(available<12)break;
+                TimePlanningSkin.label(g,line,dx,detailY,TimePlanningSkin.MUTED,.9f,available);
+                dx+=Math.min(available,(int)Math.ceil(font.width(line)*.9f))+12;
+            }
+        }
         TimePlanningSkin.label(g,Component.translatable("gui.ae2ts.chronology.cpu"),12,l.height()-59,TimePlanningSkin.MUTED,.9f,46);
         if(exact!=null&&l.width()>=350)TimePlanningSkin.label(g,Component.translatable("gui.ae2ts.chronology.required",exact.exactBytes().display()),Math.min(142,l.width()-100)+70,l.height()-59,TimePlanningSkin.MUTED,.85f,l.width()-Math.min(142,l.width()-100)-82);
         if(l.width()>=350)TimePlanningSkin.label(g,state,61,l.height()-22,plan!=null&&plan.isSimulation()?TimePlanningSkin.WARNING:TimePlanningSkin.MUTED,.8f,l.width()-(exact!=null&&exact.cycles().cyclic()?225:165));

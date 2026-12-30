@@ -1,18 +1,18 @@
 {
   "type": "ae2ts:batch",
-  "machine": "engraver",
+  "machine": "assembly",
   "inputs": [
     {
       "ingredient": {
         "item": "ae2:quartz_block"
       },
-      "count": 64
+      "count": 128
     },
     {
       "ingredient": {
         "item": "ae2:fluix_block"
       },
-      "count": 64
+      "count": 128
     },
     {
       "ingredient": {
@@ -24,7 +24,7 @@
       "ingredient": {
         "item": "ae2ts:time_injected_crystal_block"
       },
-      "count": 16
+      "count": 64
     },
     {
       "ingredient": {
@@ -36,7 +36,7 @@
       "ingredient": {
         "item": "ae2ts:time_processor"
       },
-      "count": 64
+      "count": 128
     }
   ],
   "result": {
@@ -45,7 +45,7 @@
     },
     "count": 1
   },
-  "ticks": 640,
-  "energy": 655360,
+  "ticks": 1280,
+  "energy": 10485760,
   "time_mb": 0
 }

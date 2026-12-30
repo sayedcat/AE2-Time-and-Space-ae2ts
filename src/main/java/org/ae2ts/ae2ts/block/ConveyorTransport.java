@@ -15,7 +15,7 @@ public final class ConveyorTransport {
     }
     private static void waitAt(ItemEntity item,BlockPos target,Direction facing){
         item.getPersistentData().putLong(QUEUE,target.asLong());
-        item.setPos(target.getX()+.5-facing.getStepX()*.72,target.getY()+1.8/14.,target.getZ()+.5-facing.getStepZ()*.72);
+        // Queue where the item arrived; moving it back to the entrance caused visible jumps.
         item.setDeltaMovement(0,0,0);item.hasImpulse=true;
     }
     public static Direction contact(ItemEntity item) {
@@ -30,6 +30,8 @@ public final class ConveyorTransport {
         return state.getValue(ConveyorBeltBlock.FACING);
     }
     public static void move(ItemEntity item) {
+        // Server velocity packets drive client interpolation, including station pauses.
+        if(item.level().isClientSide)return;
         if(!item.level().isClientSide&&item.getPersistentData().contains(QUEUE)){
             var target=BlockPos.of(item.getPersistentData().getLong(QUEUE));
             if(!item.level().hasChunkAt(target))return;
@@ -38,7 +40,7 @@ public final class ConveyorTransport {
             var dir=state.getValue(ConveyorBeltBlock.FACING);
             waitAt(item,target,dir);
             if(!occupied(item,target)){
-                if(count(item)==1){item.getPersistentData().remove(QUEUE);item.setPos(target.getX()+.5,target.getY()+1.8/14.,target.getZ()+.5);}
+                if(count(item)==1){item.getPersistentData().remove(QUEUE);}
                 else if(count(item)>1){
                     var single=new ItemEntity(item.level(),target.getX()+.5,target.getY()+1.8/14.,target.getZ()+.5,item.getItem().copyWithCount(1));
                     single.setDeltaMovement(0,0,0);single.setTarget(item.getTarget());single.setPickUpDelay(((org.ae2ts.ae2ts.entity.LargeDrop)item).ae2ts$pickupDelay());
@@ -54,6 +56,7 @@ public final class ConveyorTransport {
             waitAt(item,current,facing);return;
         }
         // Keep vanilla gravity/collisions, pickup, merging, age and stack ownership.
+        if(!item.level().isClientSide&&LaserConveyorProcessing.hold(item,current))return;
         double cross = facing.getAxis() == Direction.Axis.Z
                 ? (Math.floor(item.getX()) + .5 - item.getX())
                 : (Math.floor(item.getZ()) + .5 - item.getZ());
@@ -68,6 +71,7 @@ public final class ConveyorTransport {
         item.hasImpulse = true;
     }
     public static void holdQueue(ItemEntity item){
+        if(!item.level().isClientSide)LaserConveyorProcessing.pin(item);
         if(item.level().isClientSide||!item.getPersistentData().contains(QUEUE))return;
         var p=BlockPos.of(item.getPersistentData().getLong(QUEUE));
         if(item.level().hasChunkAt(p)&&item.level().getBlockState(p).is(Ae2ts.CONVEYOR_BELT.get()))waitAt(item,p,item.level().getBlockState(p).getValue(ConveyorBeltBlock.FACING));

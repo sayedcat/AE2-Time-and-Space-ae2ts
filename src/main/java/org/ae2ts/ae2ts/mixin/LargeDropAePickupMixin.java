@@ -11,8 +11,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class LargeDropAePickupMixin {
     @Inject(method="handleOverflow",at=@At("HEAD"),cancellable=true)
     private void withdraw(ItemEntity entity,int inserted,CallbackInfoReturnable<Boolean> cir){
+        var drop=(LargeDrop)entity;
+        if(!drop.ae2ts$hasReserve())return;
         if(inserted<=0){cir.setReturnValue(false);return;}
-        var drop=(LargeDrop)entity;drop.ae2ts$count(Math.max(0,drop.ae2ts$count()-inserted));
+        drop.ae2ts$count(Math.max(0,drop.ae2ts$count()-inserted));
         if(drop.ae2ts$count()==0)entity.discard();
         cir.setReturnValue(true);
     }

@@ -1,13 +1,53 @@
 package org.ae2ts.ae2ts.block.client;
+
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.*;
-import net.minecraft.world.phys.*;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import org.ae2ts.ae2ts.block.*;
-@EventBusSubscriber(modid="ae2ts",value=Dist.CLIENT)
+import org.ae2ts.ae2ts.block.SchedulerSelection;
+import org.ae2ts.ae2ts.block.StructureSchedulerItem;
+
+@EventBusSubscriber(modid = "ae2ts", value = Dist.CLIENT)
 public final class SchedulerOutline {
- @SubscribeEvent public static void render(RenderLevelStageEvent e){if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES)return;var mc=Minecraft.getInstance();if(mc.player==null||!(mc.hitResult instanceof BlockHitResult hit))return;var s=mc.player.getMainHandItem();if(!(s.getItem() instanceof StructureSchedulerItem))s=mc.player.getOffhandItem();if(!(s.getItem() instanceof StructureSchedulerItem)||!SchedulerSelection.selected(s))return;int id=SchedulerSelection.entry(s);if(id<0||id>=SchedulerCatalog.entries().size())return;var f=SchedulerSelection.facing(s);var base=mc.level.getBlockState(hit.getBlockPos()).canBeReplaced()?hit.getBlockPos():hit.getBlockPos().relative(hit.getDirection());var bounds=SchedulerCatalog.entries().get(id).bounds();var a=SchedulerCatalog.orient(new BlockPos((int)bounds.minX,(int)bounds.minY,(int)bounds.minZ),f);var b=SchedulerCatalog.orient(new BlockPos((int)bounds.maxX-1,(int)bounds.maxY-1,(int)bounds.maxZ-1),f);var box=new AABB(Math.min(a.getX(),b.getX())+base.getX(),Math.min(a.getY(),b.getY())+base.getY(),Math.min(a.getZ(),b.getZ())+base.getZ(),Math.max(a.getX(),b.getX())+base.getX()+1,Math.max(a.getY(),b.getY())+base.getY()+1,Math.max(a.getZ(),b.getZ())+base.getZ()+1);var cam=e.getCamera().getPosition();var buffers=mc.renderBuffers().bufferSource();net.minecraft.client.renderer.LevelRenderer.renderLineBox(e.getPoseStack(),buffers.getBuffer(net.minecraft.client.renderer.RenderType.lines()),box.move(-cam.x,-cam.y,-cam.z),.5f,.9f,1f,1f);buffers.endBatch(net.minecraft.client.renderer.RenderType.lines());}
+    @SubscribeEvent
+    public static void render(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        var mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) return;
+        var stack = mc.player.getMainHandItem();
+        if (!(stack.getItem() instanceof StructureSchedulerItem)) stack = mc.player.getOffhandItem();
+        if (!(stack.getItem() instanceof StructureSchedulerItem)) return;
+        var hit = mc.hitResult instanceof BlockHitResult block && block.getType() == HitResult.Type.BLOCK ? block : null;
+        var preview = SchedulerSelection.preview(stack, mc.player, hit == null ? null : hit.getBlockPos(),
+                hit == null ? null : hit.getDirection());
+        if (preview == null) return;
+
+        var offset = event.getCamera().getPosition().scale(-1);
+        var box = preview.box().move(offset).inflate(.002);
+        var marker = new AABB(preview.marker()).move(offset).inflate(.004);
+        var buffers = mc.renderBuffers().bufferSource();
+        var lines = RenderType.lines();
+        buffers.endBatch(lines);
+        float start = RenderSystem.getShaderFogStart(), end = RenderSystem.getShaderFogEnd();
+        try {
+            RenderSystem.setShaderFogStart(1000000);
+            RenderSystem.setShaderFogEnd(1000001);
+            var vertices = buffers.getBuffer(lines);
+            LevelRenderer.renderLineBox(event.getPoseStack(), vertices, box, .3f, .8f, 1f, 1f);
+            LevelRenderer.renderLineBox(event.getPoseStack(), vertices, marker, 1f, .95f, .3f, 1f);
+            buffers.endBatch(lines);
+        } finally {
+            RenderSystem.setShaderFogStart(start);
+            RenderSystem.setShaderFogEnd(end);
+        }
+    }
+
+    private SchedulerOutline() {}
 }

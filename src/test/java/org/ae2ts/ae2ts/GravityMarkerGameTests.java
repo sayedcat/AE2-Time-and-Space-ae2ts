@@ -40,7 +40,7 @@ public class GravityMarkerGameTests {
    long old=level.getGameTime();long[] now={old-old%10+10};long need=yield*1000;
    Runnable tick=()->{level.getServer().getWorldData().overworldData().setGameTime(now[0]);now[0]+=10;part.attachedProduction().tick();};
    try{
-    level.setBlock(target,BuiltInRegistries.BLOCK.get(ResourceLocation.parse("ae2_gvt:damaged_budding_paradox")).defaultBlockState(),3);
+    level.setBlock(target,BuiltInRegistries.BLOCK.get(ResourceLocation.parse("ae2_gvt:black_hole")).defaultBlockState(),3);
     var product=TimePartAttachedProduction.motherProduct(level,level.getBlockState(target));
     TimeAttachedProductionGameTests.fund(part,fee);stock.set(marker,need);stock.set(plain,need);tick.run();
     h.assertTrue(part.getReturnInventory().isEmpty()&&stock.get(marker)==need,"Missing item configuration cannot produce or consume");

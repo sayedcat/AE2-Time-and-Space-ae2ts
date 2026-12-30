@@ -26,11 +26,18 @@ public final class ConveyorTransportGameTests {
   var drops=new java.util.ArrayList<ItemEntity>();var starts=new java.util.ArrayList<net.minecraft.world.phys.Vec3>();
   int lane=0;for(var d:Direction.Plane.HORIZONTAL){
    var p=h.absolutePos(new BlockPos(5+lane*7,4,8));lane++;
-   for(int i=0;i<5;i++){var chunk=p.relative(d,i);h.getLevel().setChunkForced(chunk.getX()>>4,chunk.getZ()>>4,true);}
-   for(int i=0;i<5;i++)h.getLevel().setBlock(p.relative(d,i),Ae2ts.CONVEYOR_BELT.get().defaultBlockState().setValue(ConveyorBeltBlock.FACING,d),3);
-   var item=new ItemEntity(h.getLevel(),p.getX()+.5,p.getY()+1.8/14.0,p.getZ()+.5,new ItemStack(Items.IRON_INGOT,1));item.setDeltaMovement(0,0,0);h.getLevel().addFreshEntity(item);drops.add(item);starts.add(item.position());
+   // At 0.1 blocks/tick the 45-tick check is right on the edge of the fifth belt.
+   // Include the receiving belt so the contact assertion is independent of coordinate rounding.
+   for(int i=0;i<6;i++){
+    var q=p.relative(d,i);
+    h.getLevel().setChunkForced(q.getX()>>4,q.getZ()>>4,true);
+    h.getLevel().setBlock(q,Ae2ts.CONVEYOR_BELT.get().defaultBlockState().setValue(ConveyorBeltBlock.FACING,d),3);
+   }
+   var item=new ItemEntity(h.getLevel(),p.getX()+.5,p.getY()+1.8/14.0,p.getZ()+.5,new ItemStack(Items.IRON_INGOT,1));item.setDeltaMovement(0,0,0);drops.add(item);starts.add(item.position());
   }
-  h.runAfterDelay(45,()->{for(int i=0;i<drops.size();i++){var item=drops.get(i);h.assertTrue(!item.isRemoved()&&item.getItem().getCount()==1,"Item count preserved");h.assertTrue(item.position().distanceTo(starts.get(i))>1.5,"Crossed onto next same-direction conveyor lane="+i+" start="+starts.get(i)+" now="+item.position()+" contact="+ConveyorTransport.contact(item)+" velocity="+item.getDeltaMovement());h.assertTrue(ConveyorTransport.contact(item)!=null,"Still contacting belt after handoff");}h.succeed();});
+  // Wait for the forced chunks to start ticking before measuring the 45 ticks of transport.
+  h.runAfterDelay(40,()->drops.forEach(item->h.getLevel().addFreshEntity(item)));
+  h.runAfterDelay(85,()->{for(int i=0;i<drops.size();i++){var item=drops.get(i);h.assertTrue(!item.isRemoved()&&item.getItem().getCount()==1,"Item count preserved");h.assertTrue(item.position().distanceTo(starts.get(i))>1.5,"Crossed onto next same-direction conveyor lane="+i+" start="+starts.get(i)+" now="+item.position()+" contact="+ConveyorTransport.contact(item)+" velocity="+item.getDeltaMovement());h.assertTrue(ConveyorTransport.contact(item)!=null,"Still contacting belt after handoff");}h.succeed();});
  }
 }
 

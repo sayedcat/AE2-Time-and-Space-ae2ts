@@ -178,6 +178,12 @@ public abstract class ExactConfirmScreenMixin extends AEBaseScreen<CraftConfirmM
     @Inject(method="updateBeforeRender",at=@At("TAIL"))
     private void ae2ts$pendingTitle(CallbackInfo ci) {
         int state=((org.ae2ts.ae2ts.crafting.amount.TimePlanningMenu)menu).ae2ts$planningState();
+        if(state==org.ae2ts.ae2ts.crafting.amount.TimePlanningMenu.NATIVE_INSTANT
+                &&menu.getPlan()!=null&&!menu.getPlan().isSimulation()&&menu.submitError.result()==null){
+            start.active=true;
+            selectCPU.active=false;
+            setTextContent("cpu_status",Component.empty());
+        }
         if(menu.getPlan()==null&&state>0)setTextContent(TEXT_ID_DIALOG_TITLE,
                 Component.translatable("gui.ae2ts.time_planning."+(state==1?"reading":state==3?"compatibility":"calculating")));
     }

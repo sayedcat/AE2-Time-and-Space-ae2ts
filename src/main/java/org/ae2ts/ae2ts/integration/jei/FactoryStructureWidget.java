@@ -41,11 +41,11 @@ public final class FactoryStructureWidget implements IRecipeWidget,IJeiGuiEventL
             for(String key:keys.subList(rulePage*4,Math.min(keys.size(),rulePage*4+4))){
             for(var line:font.split(text(key),340)){g.drawString(font,line,10,y,0xffe3edf8,false);y+=10;}y+=5;
         }}else{
-            drawModel(g);int y=32;
+            drawModel(g);int y=29;
             for(var entry:FactoryStructure.materials().entrySet()){
                 g.renderItem(new ItemStack(entry.getKey()),235,y);
                 g.drawString(font,font.plainSubstrByWidth(entry.getKey().getName().getString(),92),255,y,0xffe3edf8,false);
-                g.drawString(font,"× "+entry.getValue(),255,y+10,0xff9baecc,false);y+=27;
+                g.drawString(font,"× "+entry.getValue(),255,y+10,0xff9baecc,false);y+=19;
             }
             g.drawString(font,text("height_line"),8,194,0xffb6edf2,false);
         }
@@ -109,7 +109,7 @@ public final class FactoryStructureWidget implements IRecipeWidget,IJeiGuiEventL
         com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart(start);com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(end);g.disableScissor();
     }
     @Override public void getTooltip(ITooltipBuilder tooltip,double mx,double my){
-        if(!rules&&mx>=235&&mx<352&&my>=32&&my<194){int index=(int)(my-32)/27;var rows=new ArrayList<>(FactoryStructure.materials().entrySet());if(index<rows.size())tooltip.add(rows.get(index).getKey().getName());}
+        if(!rules&&mx>=235&&mx<352&&my>=29&&my<200){int index=(int)(my-29)/19;var rows=new ArrayList<>(FactoryStructure.materials().entrySet());if(index<rows.size())tooltip.add(rows.get(index).getKey().getName());}
     }
     @Override public boolean mouseClicked(double x,double y,int button){
         if(button!=0||y<207||y>=223)return false;

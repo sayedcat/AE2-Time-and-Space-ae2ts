@@ -18,6 +18,11 @@ public abstract class ExactStatusMenuMixin {
     @Unique private ExactCpuJob ae2ts$lastExact;
     @Unique private long ae2ts$lastRevision=-1,ae2ts$lastStatusTick=Long.MIN_VALUE;
     @Unique private boolean ae2ts$lastSuspended;
+    @Inject(method="cancelCrafting",at=@At("HEAD"))
+    private void ae2ts$recordCancel(CallbackInfo ci) {
+        if(!((CraftingCPUMenu)(Object)this).isClientSide())
+            PlannerDebug.manualCancel(((SelectedCraftingCpu)this).ae2ts$getSelectedCraftingCpu());
+    }
     @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method="broadcastChanges",at=@At(value="INVOKE",target="Lappeng/menu/me/crafting/CraftingCPUMenu;sendPacketToClient(Lappeng/core/network/ClientboundPacket;)V"))
     private void ae2ts$singleStatus(CraftingCPUMenu menu,appeng.core.network.ClientboundPacket packet,Operation<Void> original){
         var cpu=((SelectedCraftingCpu)this).ae2ts$getSelectedCraftingCpu();

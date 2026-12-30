@@ -63,6 +63,8 @@ public final class MotherCompatGameTests {
    long original=l.getGameTime(),initial=original;
    try{
     for(var pair:pairs(h)){
+     part.timeLogic().getConfig().clear();
+     if(TimePartAttachedProduction.requiresMarker(pair.block().defaultBlockState()))part.timeLogic().getConfig().setStack(8,new GenericStack(marker,1));
      l.setBlock(target,pair.block().defaultBlockState(),3);part.getReturnInventory().clear();part.attachedProduction().clear();
      markers.set(marker,yield*1000);
      var inv=TimeAttachedProductionGameTests.network(part);var source=part.timeLogic().source();inv.extract(TimeKey.INSTANCE,Long.MAX_VALUE,Actionable.MODULATE,source);

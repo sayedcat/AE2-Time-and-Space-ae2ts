@@ -10,6 +10,8 @@
     "ae2ts:silver_keyhole",
     "ae2ts:parity_left_helix_hub",
     "ae2ts:spacetime_logic_gate",
+    "ae2ts:cesium_ore",
+    "ae2ts:deepslate_cesium_ore",
     "ae2ts:time_crystal_block",
     "ae2ts:time_injector",
     "ae2ts:molecular_disassembly_workbench",
@@ -83,6 +85,7 @@
     "ae2ts:polished_spatial_crystal_block",
     "ae2ts:spacetime_controller",
     "ae2ts:photosensitive_port",
-    "ae2ts:transmission_lens"
+    "ae2ts:transmission_lens",
+    "ae2ts:triangular_prism"
   ]
 }

@@ -10,7 +10,7 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 
-public final class PhotosensitivePortBlock extends DirectionalBlock {
+public final class PhotosensitivePortBlock extends DirectionalBlock implements net.minecraft.world.level.block.EntityBlock {
     public enum Mode implements net.minecraft.util.StringRepresentable {
         PHOTOSENSITIVE, INPUT, OUTPUT;
         @Override public String getSerializedName() { return name().toLowerCase(java.util.Locale.ROOT); }
@@ -39,5 +39,8 @@ public final class PhotosensitivePortBlock extends DirectionalBlock {
     @Override protected BlockState mirror(BlockState state, Mirror mirror) {
         return state.rotate(mirror.getRotation(state.getValue(FACING)));
     }
+    @Override public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(net.minecraft.core.BlockPos pos,BlockState state){return new org.ae2ts.ae2ts.lens.PhotosensitivePortEntity(pos,state);}
+    @Override public <T extends net.minecraft.world.level.block.entity.BlockEntity> net.minecraft.world.level.block.entity.BlockEntityTicker<T> getTicker(net.minecraft.world.level.Level level,BlockState state,net.minecraft.world.level.block.entity.BlockEntityType<T> type){return !level.isClientSide&&type==org.ae2ts.ae2ts.lens.LensRegistration.PORT_ENTITY.get()?(l,p,s,b)->{org.ae2ts.ae2ts.lens.SpectrumNetwork.update(l);((org.ae2ts.ae2ts.lens.PhotosensitivePortEntity)b).tickItems();}:null;}
+    @Override protected void onRemove(BlockState s,net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p,BlockState next,boolean moving){if(!s.is(next.getBlock())&&l.getBlockEntity(p) instanceof org.ae2ts.ae2ts.lens.PhotosensitivePortEntity be){if(!l.isClientSide)be.dropItems();l.invalidateCapabilities(p);}super.onRemove(s,l,p,next,moving);}
 }
 

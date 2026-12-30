@@ -4,10 +4,9 @@ in vec2 UV0;
 in vec4 Color;
 uniform mat4 ModelViewMat;
 uniform mat4 ProjMat;
-uniform float EffectTime;
-uniform vec3 ViewRight;
-uniform vec3 ViewUp;
-uniform vec3 ViewForward;
+uniform vec2 OrbitClock; // revolution phase, seconds in the three-group cycle
+uniform vec4 FlowClock; // field, roots, trunk, seeds
+uniform vec3 DrawInfo;  // tree scale, pixel size at unit depth, near detail
 out vec4 effectColor;
 out vec2 spriteUV;
 out float vertexDistance;
@@ -17,95 +16,162 @@ flat out int bodyTo;
 flat out float bodyMix;
 const float PI=3.141592653589793;
 const float TAU=6.283185307179586;
-float mixWeight(){return smoothstep(24.,26.,mod(EffectTime,26.));}
-int fromBody(int track){return int(mod(floor(EffectTime/26.),3.))*3+track-1;}
-int toBody(int track){return (int(mod(floor(EffectTime/26.),3.))+1)%3*3+track-1;}
+
 float bodySize(int i){
     if(i<0)return 32./6.;
     if(i==0)return 11./6.;if(i==1)return 12.76/6.;if(i==2)return 14.74/6.;
     if(i==3)return 11./6.;if(i==4)return 27.5/6.;if(i==5)return 22./6.;
     return i==6?17.16/6.:16.72/6.;
 }
-vec3 orbit(int track,float a){
-    float tilt=track==0?0.:track==1?.58:-.58,u=cos(a)*39.,v=sin(a)*39.;
-    return vec3((u*cos(tilt)+v)*.70710678,24.+u*sin(tilt),(-u*cos(tilt)+v)*.70710678);
+float weight(int id){
+    return (bodyFrom==id?1.-bodyMix:0.)+(bodyTo==id?bodyMix:0.);
 }
-vec3 starPosition(int track){return orbit(track,PI/2.+float(track)*2.05+EffectTime/24.*TAU);}
-float starSize(int track){return mix(bodySize(fromBody(track)),bodySize(toBody(track)),mixWeight());}
-float sunWeight(int track){return (fromBody(track)==-1?1.-mixWeight():0.)+(toBody(track)==-1?mixWeight():0.);}
-vec3 field(int i,float q){
-    if(i>=8){
-        float r=(100.+pow(2.*q-1.,2.)*100.)/8.48528137,a=i==8?PI:0.;
-        return vec3(r*cos(a),-15.+115.*q,r*sin(a));
-    }
-    float width=i%2==0?60.:78.,v=1.-q,r=(22.+4.*(width-22.)*q*v)/8.48528137;
-    float sy=v*v*v*690.+3.*v*v*q*755.+3.*v*q*q*365.+q*q*q*430.;
-    float a=PI/8.+float(i)*PI/4.;
-    return vec3(r*cos(a),(660.-sy)/6.,r*sin(a));
+float orbitPhase(int track){return .25+float(track)*2.05/TAU+OrbitClock.x;}
+vec3 orbit(int track,float u,float v){
+    float x=u*(track==0?1.:.83646265);
+    float y=u*(track==0?0.:track==1?.54802394:-.54802394);
+    return vec3((x+v)*.70710678,y,(v-x)*.70710678);
 }
-vec3 point(int f,int i,float q){
-    if(f==0)return field(i,q);
-    if(f==1)return orbit(i,q*TAU);
-    if(f==2){
-        float a=float(i)*2.399+.18*q,r=24.*(1.-q)+3.;
-        return vec3(cos(a)*r,-43.+q*56.,sin(a)*r);
-    }
-    if(f==3){
-        float a=float(i)*PI/4.+q*1.35,r=4.+q*3.;
-        return vec3(cos(a)*r,8.+q*48.,sin(a)*r);
-    }
-    if(f==6){
-        float u=mod(EffectTime,24.)/24.,r=5.+u*56.,a=q*TAU;
-        return vec3(cos(a)*r,34.+sin(a*3.+EffectTime*.02)*.32,sin(a)*r);
-    }
-    if(f==10){
-        float a=q*TAU,r=starSize(i)*1.85;
-        return starPosition(i)+vec3(cos(a)*r,sin(a)*r*.23,sin(a)*r*.55);
-    }
-    return vec3(0.);
+vec4 bodyCenter(int track){
+    float a=orbitPhase(track)*TAU;
+    return vec4(vec3(0.,24.,0.)+39.*orbit(track,cos(a),sin(a)),float(track));
 }
+void fartherFirst(inout vec4 a,inout vec4 b,vec3 depthAxis){
+    if(dot(a.xyz-b.xyz,depthAxis)>0.){
+        vec4 tmp=a;a=b;b=tmp;
+    }
+}
+vec4 orderedBody(int slot){
+    // Color-only translucent draw: sort just the three billboards back to front.
+    // The track travels with its center so sorting cannot swap materials or sizes.
+    vec3 depthAxis=vec3(ModelViewMat[0].z,ModelViewMat[1].z,ModelViewMat[2].z);
+    vec4 a=bodyCenter(0),b=bodyCenter(1),c=bodyCenter(2);
+    fartherFirst(a,b,depthAxis);
+    fartherFirst(b,c,depthAxis);
+    fartherFirst(a,b,depthAxis);
+    return slot==0?a:slot==1?b:c;
+}
+
+// Return an analytic tangent with each point. Both segments meeting at q then
+// have the same projected normal, including at the seam of a closed orbit.
+vec3 curve(int item,float q,out vec3 tangent){
+    float i=float(item);
+    if(family==0){
+        float r,dr,y,dy,angle;
+        if(item>=8){
+            float s=2.*q-1.;
+            r=100.*(1.+s*s)/8.48528137;
+            dr=400.*s/8.48528137;
+            y=-15.+115.*q;dy=115.;angle=item==8?PI:0.;
+        }else{
+            float w=item%2==0?38.:56.;
+            r=(22.+4.*w*q*(1.-q))/8.48528137;
+            dr=4.*w*(1.-2.*q)/8.48528137;
+            y=(-30.+q*(-195.+q*(1365.-910.*q)))/6.;
+            dy=(-195.+2730.*q*(1.-q))/6.;
+            angle=PI/8.+i*PI/4.;
+        }
+        vec3 dir=vec3(cos(angle),0.,sin(angle));
+        tangent=dir*dr+vec3(0.,dy,0.);
+        spriteUV.x=q-FlowClock.x-i*.137;
+        effectColor.a*=smoothstep(0.,.09,min(q,1.-q));
+        return dir*r+vec3(0.,y,0.);
+    }
+    if(family==1){
+        float a=TAU*fract(q),c=cos(a),s=sin(a);
+        tangent=orbit(item,-s,c);
+        spriteUV.x=orbitPhase(item)-q;
+        return vec3(0.,24.,0.)+39.*orbit(item,c,s);
+    }
+    if(family==2||family==3){
+        bool root=family==2;
+        float turn=root?.18:1.35,dr=root?-24.:3.;
+        float a=i*(root?2.399:PI/4.)+turn*q,r=(root?27.:4.)+q*dr;
+        float c=cos(a),s=sin(a),dy=root?56.:48.;
+        tangent=vec3(c*dr-s*r*turn,dy,s*dr+c*r*turn);
+        spriteUV.x=q-(root?FlowClock.y+i*.117:FlowClock.z+i*.143);
+        effectColor.a*=smoothstep(0.,.12,min(q,1.-q));
+        return vec3(c*r,(root?-43.:8.)+q*dy,s*r);
+    }
+    float u=OrbitClock.x,r=5.+u*56.,a=fract(q)*TAU;
+    float wave=a*3.+FlowClock.x*TAU;
+    tangent=vec3(-sin(a)*r,.96*cos(wave),cos(a)*r);
+    effectColor.a*=sin(PI*u);
+    return vec3(cos(a)*r,34.+sin(wave)*.32,sin(a)*r);
+}
+
+vec3 sprite(int item,out float radius){
+    float i=float(item);
+    if(family==4){
+        float q=fract(FlowClock.w+i*.618033);
+        float sway=sin(q*TAU*2.+i*1.72);
+        float r=19.+mod(i*17.,24.)+q*16.+sway*.7;
+        float a=i*2.39996323+q*.23+.038*sin(q*TAU+i);
+        radius=item%7==0?.46:.26;
+        effectColor.a*=sin(PI*q)*(item<56?1.:DrawInfo.z);
+        effectColor.rgb=mix(vec3(.40,.92,1.),vec3(1.,.85,.48),.5+.5*sway);
+        return vec3(cos(a)*r,36.+mod(i*19.,35.)-q*27.+.45*sway,sin(a)*r);
+    }
+    if(family==5){
+        vec3 leaf=floor(Color.rgb*255.+.5)-128.;
+        float pulse=.5+.5*sin(FlowClock.y*TAU-i*PI/8.-leaf.y*.23);
+        vec3 outward=normalize(vec3(leaf.x,leaf.y-56.,leaf.z));
+        radius=3.1+1.7*pulse;
+        effectColor.rgb=mix(vec3(.23,.98,.86),vec3(1.,.81,.34),smoothstep(.71,1.,pulse));
+        effectColor.a=(.44+.50*pulse)*max(Position.z,DrawInfo.z);
+        return leaf+outward*(1.02+.45*pulse);
+    }
+    if(family==7){
+        radius=12.;
+        effectColor.a*=.65+.35*sin(OrbitClock.x*2.*TAU);
+        return vec3(-2.,32.,0.);
+    }
+    vec4 center=family==8?bodyCenter(0):orderedBody(item);
+    int track=int(center.w);
+    int group=int(floor(OrbitClock.y/26.))%3;
+    bodyFrom=group*3+track-1;
+    bodyTo=(group+1)%3*3+track-1;
+    bodyMix=smoothstep(24.,26.,mod(OrbitClock.y,26.));
+    if(family==8){
+        radius=14.;
+        effectColor.a*=weight(-1);
+    }else{
+        // Allow space for the atmosphere and for both halves of Saturn's ring.
+        float extent=weight(5)>0.?2.08:1.18;
+        radius=extent*mix(bodySize(bodyFrom),bodySize(bodyTo),bodyMix);
+        spriteUV*=extent;
+    }
+    return center.xyz;
+}
+
 void main(){
-    family=int(Position.x+.5);int item=int(Position.y+.5);
-    effectColor=Color;spriteUV=vec2(0.);bodyFrom=-1;bodyTo=-1;bodyMix=0.;
-    vec3 p;
+    family=int(Position.x+.5);
+    int item=int(Position.y+.5);
+    effectColor=Color;spriteUV=UV0;bodyFrom=-1;bodyTo=-1;bodyMix=0.;
+    vec4 view;
     if(family==4||family==5||family==7||family==8||family==9){
         float radius;
-        spriteUV=UV0;
-        if(family==4){
-            float i=float(item),q=fract(EffectTime/39.+fract(i*.618033)),r=19.+mod(i*17.,24.)+q*16.,a=i*2.39996323+q*.23;
-            p=vec3(cos(a)*r,36.+mod(i*19.,35.)-q*27.,sin(a)*r);
-            radius=item%7==0?.23:.12;effectColor.a*=sin(PI*q);
-        }else if(family==5){
-            float i=float(item),a=i*2.399963,r=15.+mod(i*7.,20.);
-            p=vec3(cos(a)*r,43.+mod(i*11.,27.),sin(a)*r);
-            radius=.2;effectColor.a*=.2+.4*(.5+.5*sin(EffectTime*.4+i));
-        }else if(family==7){
-            p=vec3(-2.,32.,0.);radius=12.;effectColor.a*=.65+.35*sin(EffectTime*TAU/12.);
-        }else{
-            p=starPosition(item);radius=family==8?14.:starSize(item);
-            bodyFrom=fromBody(item);bodyTo=toBody(item);bodyMix=mixWeight();
-            if(family==8)effectColor.a*=sunWeight(item);
+        vec3 p=sprite(item,radius);
+        view=ModelViewMat*vec4(p,1.);
+        // Avoid a screen-filling translucent disc when flying directly through a light.
+        float distanceInRadii=length(view.xyz)/(radius*DrawInfo.x);
+        effectColor.a*=smoothstep(.22,1.18,distanceInRadii);
+        view.xy+=UV0*radius*DrawInfo.x;
+        // Cull only entire billboards, never a single end of a fading ribbon.
+        if(effectColor.a<.002){
+            vertexDistance=0.;gl_Position=vec4(2.,2.,2.,1.);return;
         }
-        p+=(normalize(ViewRight)*UV0.x+normalize(ViewUp)*UV0.y)*radius;
     }else{
-        float q=Position.z;
-        vec3 a=point(family,item,q),b=point(family,item,UV0.x);
-        vec3 tangent=(UV0.x>q?b-a:a-b),right=cross(tangent,ViewForward);
-        if(dot(right,right)<1.e-10)right=cross(tangent,vec3(0.,1.,0.));
-        right*=inversesqrt(max(dot(right,right),1.e-20));
-        p=a+right*UV0.y;
-        if(family==0){
-            float pulse=.12+fract(EffectTime/32.+float(item)*.137)*.76;
-            effectColor.a*=.65+1.5*exp(-pow((q-pulse)/.014,2.));
-        }
-        if(family==2||family==3){
-            float pulse=fract(EffectTime/(family==2?15.:19.)+float(item)*(family==2?.117:.143));
-            effectColor.a*=.22+3.5*exp(-pow((q-pulse)/.025,2.));
-        }
-        if(family==6)effectColor.a*=sin(PI*mod(EffectTime,24.)/24.);
-        if(family==10)effectColor.a*=(fromBody(item)==5?1.-mixWeight():0.)+(toBody(item)==5?mixWeight():0.);
+        vec3 tangent;
+        vec3 p=curve(item,Position.z,tangent);
+        view=ModelViewMat*vec4(p,1.);
+        vec3 dir=mat3(ModelViewMat)*tangent;
+        vec2 projected=dir.xy*(-view.z)+view.xy*dir.z;
+        vec2 normal=vec2(-projected.y,projected.x)*inversesqrt(max(dot(projected,projected),1.e-16));
+        float pixel=max(-view.z,0.)*DrawInfo.y;
+        float halfWidth=max(UV0.x*DrawInfo.x,2.15*pixel);
+        view.xy+=normal*UV0.y*halfWidth;
     }
-    vec4 view=ModelViewMat*vec4(p,1.);
     vertexDistance=length(view.xyz);
-    gl_Position=effectColor.a<.001?vec4(2.,2.,2.,1.):ProjMat*view;
+    gl_Position=ProjMat*view;
 }

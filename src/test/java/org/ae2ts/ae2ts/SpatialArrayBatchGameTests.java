@@ -96,7 +96,7 @@ public final class SpatialArrayBatchGameTests {
     private static void tick(Fixture f,CraftingCPUCluster cpu){
         var job=ExactCpuJob.get(cpu);
         if(job!=null)job.dispatch(cpu.craftingLogic,Integer.MAX_VALUE);
-        else SpatialBatchDispatch.nativeTick(cpu.craftingLogic,(appeng.me.service.CraftingService)f.grid().getCraftingService());
+        else cpu.craftingLogic.tickCraftingLogic(f.grid().getEnergyService(),(appeng.me.service.CraftingService)f.grid().getCraftingService());
     }
     private static void complete(GameTestHelper h,Fixture f,CraftingCPUCluster cpu){
         // Drain one real capacity-bounded batch before dispatching the remainder.
@@ -121,15 +121,15 @@ public final class SpatialArrayBatchGameTests {
         h.assertTrue(f.array.craftingCpu().submit(f.grid(),plan,IActionSource.empty(),null).successful(),"Real native array child admitted");
         var child=f.array.craftingCpu().tasks().getLast();int budget=child.operationBudget();
         child.usedOperations(budget);
-        SpatialBatchDispatch.nativeTick(child.cluster.craftingLogic,(appeng.me.service.CraftingService)f.grid().getCraftingService());
+        child.cluster.craftingLogic.tickCraftingLogic(f.grid().getEnergyService(),(appeng.me.service.CraftingService)f.grid().getCraftingService());
         h.assertTrue(child.operationBudget()==0&&f.spatial.spatial().activeCrafts()==0
                 &&child.cluster.craftingLogic.getInventory().list.get(LOG)==100,"Exhausted shared budget must retain all materials and defer spatial batch");
         child.cluster.craftingLogic.setJobSuspended(true);
         h.runAfterDelay(1,()->{
             child.cluster.craftingLogic.setJobSuspended(false);
             int before=child.operationBudget();
-            SpatialBatchDispatch.nativeTick(child.cluster.craftingLogic,(appeng.me.service.CraftingService)f.grid().getCraftingService());
-            h.assertTrue(before>0&&child.operationBudget()==before-1&&f.spatial.spatial().activeCrafts()==100,"Renewed budget charges exactly one physical spatial handoff: before="+before+" after="+child.operationBudget()+" active="+f.spatial.spatial().activeCrafts());
+            child.cluster.craftingLogic.tickCraftingLogic(f.grid().getEnergyService(),(appeng.me.service.CraftingService)f.grid().getCraftingService());
+            h.assertTrue(before>0&&!child.hasDispatchWork()&&child.operationBudget()==0&&f.spatial.spatial().activeCrafts()==100,"Renewed budget hands off the full batch and releases the waiting child: before="+before+" after="+child.operationBudget()+" active="+f.spatial.spatial().activeCrafts());
             child.cluster.cancelJob();h.succeed();
         });
     });}

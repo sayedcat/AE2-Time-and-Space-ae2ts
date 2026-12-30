@@ -1,0 +1,17 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_mechanical_chip": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [{ "items": "ae2ts:mechanical_chip" }]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": { "recipe": "ae2ts:spiral_rotor" }
+    }
+  },
+  "requirements": [["has_mechanical_chip", "has_the_recipe"]],
+  "rewards": { "recipes": ["ae2ts:spiral_rotor"] }
+}

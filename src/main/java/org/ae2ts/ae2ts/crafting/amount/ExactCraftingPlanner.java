@@ -58,6 +58,14 @@ public final class ExactCraftingPlanner {
     private final Map<CycleShape,java.util.Optional<Cycle>> compiledCycles=new java.util.HashMap<>();
     private long cycleCompileHits;
     private JointMaterialPlanner jointDiagnostic;
+    private String route;
+
+    String diagnostics() {
+        return "solver=" + route + " visits=" + visits + " treeNodes=" + treeNodes.size()
+                + " recipeQueries=" + recipeQueries.size() + " cycleCandidates=" + cycleCandidates.size()
+                + " cycleCacheHits=" + cycleCompileHits + " acyclicAborts=" + acyclicAborts
+                + (jointDiagnostic == null ? "" : " " + jointDiagnostic.diagnostics());
+    }
     private Map<appeng.api.stacks.AEItemKey,ExactCount> branchCounts=Map.of();
     /** Private control flow for a speculative route only, never a material-plan result. */
     private static final class ProbeMissing extends RuntimeException {
@@ -119,7 +127,10 @@ public final class ExactCraftingPlanner {
         private final Map<AEKey,Long> stock = new LinkedHashMap<>();
         private final Map<AEKey,List<IPatternDetails>> recipes = new LinkedHashMap<>();
         private final Set<AEKey> emits = new HashSet<>();
-        private final PlanningCatalog catalog;
+        private PlanningCatalog catalog;
+        private final AEKey root;
+        private int restarts;
+        private final Map<AEKey,AEKey> processingChoices=new LinkedHashMap<>();
         private final boolean jointCatalog;
         private final java.util.IdentityHashMap<IPatternDetails.IInput,Map<AEKey,Boolean>> valid = new java.util.IdentityHashMap<>();
         private final java.util.IdentityHashMap<IPatternDetails.IInput,Map<AEKey,AEKey>> remainders = new java.util.IdentityHashMap<>();
@@ -131,7 +142,16 @@ public final class ExactCraftingPlanner {
         private final int maxKeys=org.ae2ts.ae2ts.Config.exactPlannerMaxSnapshotKeys;
         private Snapshot(IGrid grid,IActionSource source,Level level,AEKey output,boolean timePlanning) {
             inventory=grid.getStorageService().getInventory(); crafting=grid.getCraftingService();
-            actionSource=source;world=level;jointCatalog=timePlanning;catalog=timePlanning?PlanningCatalog.open(crafting):null;enqueue(InjectorPatternMatching.plain(output));
+            actionSource=source;world=level;jointCatalog=timePlanning;catalog=timePlanning?PlanningCatalog.open(crafting):null;
+            root=InjectorPatternMatching.plain(output);enqueue(root);
+        }
+        private void restart(){
+            // A partial index and any already resolved material choices belong to one provider revision.
+            if(++restarts>8)throw new BudgetExceeded("Crafting patterns kept changing during time planning");
+            catalog=PlanningCatalog.open(crafting);
+            pending.clear();discovered.clear();stock.clear();recipes.clear();emits.clear();
+            valid.clear();remainders.clear();fuzzy.clear();templates.clear();processingChoices.clear();
+            inputStock=null;enqueue(root);
         }
         private void enqueue(AEKey key) {
             if(discovered.add(key)) {
@@ -141,14 +161,16 @@ public final class ExactCraftingPlanner {
         }
         public boolean step() {
             if(Thread.currentThread().isInterrupted()) throw new java.util.concurrent.CancellationException();
+            if(pending.isEmpty())return true;
+            if(catalog!=null&&!catalog.current(crafting))restart();
             if(catalog!=null&&!catalog.step(crafting,maxKeys))return false;
-            if(pending.isEmpty()) return true;
             var key=pending.remove();
-            stock.put(key,Math.max(0,inventory.extract(key,Long.MAX_VALUE,Actionable.SIMULATE,actionSource)));
+            stock.put(key,Math.max(0,org.ae2ts.ae2ts.storage.TimeCraftingAccess.call(key,actionSource,()->inventory.extract(key,Long.MAX_VALUE,Actionable.SIMULATE,actionSource))));
             if(crafting.canEmitFor(key)) { emits.add(key); recipes.put(key,List.of()); return pending.isEmpty(); }
             var patterns=jointCatalog?catalog.patterns(key):List.copyOf(crafting.getCraftingFor(key));recipes.put(key,patterns);
             if(jointCatalog)for(var pattern:patterns)for(var out:pattern.getOutputs())enqueue(out.what());
             for(var pattern:patterns) for(var input:pattern.getInputs()) {
+                if(templates.containsKey(input))continue; // A byproduct can lead back to the same input.
                 var candidates=input.getPossibleInputs();
                 if(candidates.length==0) throw new IllegalArgumentException("Pattern has no input candidates");
                 if(InjectorPatternMatching.injector(candidates[0].what())) {
@@ -166,7 +188,7 @@ public final class ExactCraftingPlanner {
                 for(var candidate:candidates)for(var stored:inputStock.findFuzzy(candidate.what(),appeng.api.config.FuzzyMode.IGNORE_ALL))
                     if(stored.getLongValue()>0&&input.isValid(stored.getKey(),world))expanded.add(new GenericStack(stored.getKey(),candidate.amount()));
                 candidates=expanded.toArray(GenericStack[]::new);
-                candidates=distinctTemplates(candidates);templates.put(input,candidates);
+                templates.put(input,candidates);
                 var validity=valid.computeIfAbsent(input,k->new LinkedHashMap<>());
                 var returns=remainders.computeIfAbsent(input,k->new LinkedHashMap<>());
                 for(var candidate:candidates) {
@@ -175,20 +197,30 @@ public final class ExactCraftingPlanner {
                     returns.put(candidate.what(),input.getRemainingKey(candidate.what()));
                 }
                 var primary=candidates[0];var chosen=InjectorPatternMatching.plain(primary.what());
-                if(!crafting.canEmitFor(chosen)&&crafting.getCraftingFor(chosen).isEmpty()) {
+                // Native processing inputs match a single key, independent of batch multiplier.
+                // Cache even a failed fuzzy search for repeated leaves in this snapshot only.
+                boolean simple=pattern.getClass()==appeng.crafting.pattern.AEProcessingPattern.class
+                        && candidates.length==1&&!InjectorPatternMatching.injector(primary.what());
+                var cached=simple?processingChoices.get(chosen):null;
+                if(cached!=null)chosen=cached;
+                else if(!crafting.canEmitFor(chosen)&&crafting.getCraftingFor(chosen).isEmpty()) {
                     for(var candidate:candidates) if(candidate.amount()==primary.amount()) {
                         var found=crafting.getFuzzyCraftable(candidate.what(),k->input.isValid(k,world));
                         if(found!=null) {chosen=found;break;}
                     }
+                    if(simple)processingChoices.put(primary.what(),chosen);
                 }
                 fuzzy.put(input,chosen);enqueue(chosen);
-                validity.put(chosen,input.isValid(chosen,world));returns.put(chosen,input.getRemainingKey(chosen));
+                if(!validity.containsKey(chosen)){
+                    validity.put(chosen,input.isValid(chosen,world));returns.put(chosen,input.getRemainingKey(chosen));
+                }
             }
             return pending.isEmpty();
         }
         @Override public long available(AEKey key) { return stock.getOrDefault(key,0L); }
         public int catalogKeys(){return catalog==null?0:catalog.scanned();}
         public int materialKeys(){return stock.size();}
+        int restarts(){return restarts;}
         @Override public List<IPatternDetails> patterns(AEKey key) { return recipes.getOrDefault(key,List.of()); }
         @Override public java.util.Collection<IPatternDetails> allPatterns(){var all=new java.util.LinkedHashSet<IPatternDetails>();recipes.values().forEach(all::addAll);return List.copyOf(all);}
         @Override public boolean canEmit(AEKey key) { return emits.contains(key); }
@@ -205,6 +237,8 @@ public final class ExactCraftingPlanner {
         output=InjectorPatternMatching.plain(output);
         if (amount.signum() <= 0) throw new IllegalArgumentException("Order must be positive");
         visits = 0;
+        jointDiagnostic = null;
+        route = "init";
         maxVisits=org.ae2ts.ae2ts.Config.exactPlannerMaxVisits;
         maxTreeNodes=org.ae2ts.ae2ts.Config.exactPlannerMaxTreeNodes;
         deadline=System.nanoTime()+org.ae2ts.ae2ts.Config.exactPlannerMaxSeconds*1_000_000_000L;
@@ -226,6 +260,7 @@ public final class ExactCraftingPlanner {
                 public boolean isValid(IPatternDetails.IInput in,AEKey key){return source.isValid(in,key);}
                 public AEKey remaining(IPatternDetails.IInput in,AEKey key){return source.remaining(in,key);}
             };
+            route="joint";
             jointDiagnostic=new JointMaterialPlanner(jointSource,()->visit(0),deadline);
             var joint=expanded==null?null:jointDiagnostic.plan(output,expanded);
             if(joint!=null){
@@ -247,6 +282,7 @@ public final class ExactCraftingPlanner {
         // AE ignores existing final-output stock for the complete dependency tree.
         state.available.put(output, ExactCount.ZERO);
         if(!branchCounts.isEmpty()){
+            route="explicit-branches";
             // Explicit branch firings share one transactional inventory with the original order.
             // Their entire output remains available to subsequent steps; the root consumes only its request.
             var availablePatterns=new LinkedHashMap<appeng.api.stacks.AEItemKey,IPatternDetails>();
@@ -270,9 +306,11 @@ public final class ExactCraftingPlanner {
             }
             request(state,output,amount,false,new HashSet<>(),0);state.cyclic=true;
         } else if (timePlanning && tryTimePlan(state, output, amount)) {
+            route="deterministic";
             // The fast path has already filled the same exact ledger used by the
             // ordinary planner.  No display or execution quantity is approximated.
         } else {
+            route="recursive";
             visits=0;
             request(state, output, amount, true, new HashSet<>(), 0);
         }

@@ -26,7 +26,7 @@ public final class SpacetimeAssemblyMenu extends AbstractContainerMenu {
         this.machine = machine;
         boolean client = machine == null || inventory.player.level().isClientSide;
         data = client ? new SimpleContainerData(9) : machine.data;
-        storage = client ? new ItemStackHandler(MACHINE_SLOTS) : machine.inventory();
+        storage = client ? new SpacetimeAssemblyBlockEntity.AssemblyInventory() : machine.inventory();
         for (int i = 0; i < MACHINE_SLOTS; i++) {
             int index = i;
             int x = i < 9 ? 20 + i % 3 * 18 : i == 9 ? 122 : 180;
@@ -36,7 +36,7 @@ public final class SpacetimeAssemblyMenu extends AbstractContainerMenu {
                 @Override public boolean mayPlace(ItemStack stack) {
                     return index < 9 || index >= 10 && stack.is(AEItems.SPEED_CARD.asItem());
                 }
-                @Override public int getMaxStackSize() { return index >= 10 ? 1 : index<9?SpacetimeAssemblyBlockEntity.INPUT_CAPACITY:SpacetimeAssemblyBlockEntity.OUTPUT_CAPACITY; }
+                @Override public int getMaxStackSize() { return storage.getSlotLimit(index); }
                 @Override public int getMaxStackSize(ItemStack stack) { return getMaxStackSize(); }
             });
         }

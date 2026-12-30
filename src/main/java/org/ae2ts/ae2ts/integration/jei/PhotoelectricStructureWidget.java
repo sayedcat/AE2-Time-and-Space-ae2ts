@@ -52,9 +52,9 @@ public final class PhotoelectricStructureWidget implements IRecipeWidget,IJeiGui
             }
             g.drawString(font,text("front"),8,184,0xffb6edf2,false);
             g.fill(8,198,228,199,0xff9baecc);
-            g.drawString(font,text("ground"),235,110,0xffb6edf2,false);
-            g.drawString(font,text("height"),235,123,0xffe3edf8,false);
-            g.drawString(font,text("bottom"),235,136,0xffe3edf8,false);
+            g.drawString(font,text("ground"),235,175,0xffb6edf2,false);
+            g.drawString(font,text("height"),235,187,0xffe3edf8,false);
+            g.drawString(font,text("bottom"),235,199,0xffe3edf8,false);
         }
         String[] labels={"↺",text("cutaway").getString(),"−",layer<0?text("all").getString():"Y "+(layer-3),"+"};
         int[] xs={8,38,112,138,195},ws={24,68,20,51,20};
@@ -125,7 +125,7 @@ public final class PhotoelectricStructureWidget implements IRecipeWidget,IJeiGui
         return pose.transformPosition(new org.joml.Vector3f(face.pos.getX()+x/4,face.pos.getY()+y/4,face.pos.getZ()+z/4)).z;
     }
     @Override public void getTooltip(ITooltipBuilder tooltip,double mx,double my){
-        if(mx>=235&&mx<352&&my>=32&&my<192){int index=(int)(my-32)/20;var rows=materialRows();if(index<rows.size())tooltip.add(rows.get(index).getKey().getName());}
+        if(mx>=235&&mx<352&&my>=32&&my<172){int index=(int)(my-32)/20;var rows=materialRows();if(index<rows.size())tooltip.add(rows.get(index).getKey().getName());}
     }
     @Override public boolean mouseClicked(double x,double y,int button){
         if(button!=0||y<207||y>=223)return false;

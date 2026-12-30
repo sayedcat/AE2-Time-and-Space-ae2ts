@@ -59,7 +59,7 @@ public final class LensRenderer implements BlockEntityRenderer<LensBlockEntity> 
                 &&!org.ae2ts.ae2ts.lens.LensBeam.sameLens(state,lens.getLevel().getBlockState(blocker));
         for(int strand=0;strand<8;strand++){
             double angle=strand*Math.PI/4;var offset=hinge.scale(Math.cos(angle)*.065).add(across.scale(Math.sin(angle)*.065));
-            if(state.is(LensRegistration.LENS.get())&&lens.power(direction)==15)
+            if(state.is(LensRegistration.LENS.get())&&lens.power(direction)==org.ae2ts.ae2ts.lens.LensBeam.INITIAL_STRENGTH)
                 ray(out,pose,center.add(offset).add(0,2,0),center.add(offset),.014,120);
             for(int d=0;d<length;d++){
                 var a=center.add(d==0?surfaceOffset(state,offset,axis):offset).add(axis.scale(d));

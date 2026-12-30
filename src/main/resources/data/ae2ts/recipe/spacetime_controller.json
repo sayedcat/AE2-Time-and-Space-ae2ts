@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["TPT", "SCS", "TPT"],
+  "key": {
+    "T": { "item": "ae2ts:time_ingot" },
+    "P": { "item": "ae2ts:time_processor" },
+    "S": { "item": "ae2ts:spatial_ingot" },
+    "C": { "item": "ae2:controller" }
+  },
+  "result": { "id": "ae2ts:spacetime_controller", "count": 1 }
+}

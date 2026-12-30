@@ -39,6 +39,7 @@ public final class ExactPlanSummary extends CraftingPlanSummary {
     public static final class Entry extends CraftingPlanSummaryEntry {
         public final ExactCount missing, stored, crafting;
         public final boolean infiniteCompletion;
+        public boolean memoryCrafting;
         public Entry(AEKey key, ExactCount missing, ExactCount stored, ExactCount crafting) {
             this(key,missing,stored,crafting,false);
         }
@@ -84,7 +85,7 @@ public final class ExactPlanSummary extends CraftingPlanSummary {
     }
     public void writeExact(RegistryFriendlyByteBuf buffer) {
         int start = buffer.writerIndex();
-        buffer.writeVarLong(MARKER); buffer.writeVarInt(6);buffer.writeBoolean(timePlanning);buffer.writeBoolean(instantCompletion);
+        buffer.writeVarLong(MARKER); buffer.writeVarInt(7);buffer.writeBoolean(timePlanning);buffer.writeBoolean(instantCompletion);
         buffer.writeBoolean(target!=null);if(target!=null)AEKey.writeKey(buffer,target);
         buffer.writeUtf(expression, OrderAmount.MAX_INPUT_LENGTH);
         writeCount(buffer, exactBytes); buffer.writeBoolean(isSimulation());
@@ -92,7 +93,7 @@ public final class ExactPlanSummary extends CraftingPlanSummary {
         for (var entry : getEntries()) {
             var row = (Entry)entry;
             AEKey.writeKey(buffer, row.getWhat());
-            writeCount(buffer, row.missing); writeCount(buffer, row.stored); writeCount(buffer, row.crafting); buffer.writeBoolean(row.infiniteCompletion);
+            writeCount(buffer, row.missing); writeCount(buffer, row.stored); writeCount(buffer, row.crafting); buffer.writeBoolean(row.infiniteCompletion);buffer.writeBoolean(row.memoryCrafting);
             if (buffer.writerIndex() - start > MAX_PACKET_BYTES)
                 throw new IllegalArgumentException("Exact confirmation is too large to send");
         }
@@ -109,7 +110,7 @@ public final class ExactPlanSummary extends CraftingPlanSummary {
     public static ExactPlanSummary readExact(RegistryFriendlyByteBuf buffer) {
         if (buffer.readableBytes() > MAX_PACKET_BYTES) throw new IllegalArgumentException("Exact confirmation is too large");
         int version = buffer.readVarInt();
-        if (version < 1 || version > 6) throw new IllegalArgumentException("Unknown exact plan version");
+        if (version < 1 || version > 7) throw new IllegalArgumentException("Unknown exact plan version");
         boolean timePlanning=version>=3&&buffer.readBoolean();
         boolean instantCompletion=version>=4&&buffer.readBoolean();
         AEKey target=version>=5&&buffer.readBoolean()?java.util.Objects.requireNonNull(AEKey.readKey(buffer)):null;
@@ -119,8 +120,8 @@ public final class ExactPlanSummary extends CraftingPlanSummary {
         int count = buffer.readVarInt();
         if (count < 0 || count > MAX_ROWS) throw new IllegalArgumentException("Invalid exact plan size");
         var rows = new ArrayList<CraftingPlanSummaryEntry>(count);
-        for (int i = 0; i < count; i++) rows.add(new Entry(java.util.Objects.requireNonNull(AEKey.readKey(buffer)),
-                readCount(buffer), readCount(buffer), readCount(buffer),version >= 2 && buffer.readBoolean()));
+        for (int i = 0; i < count; i++) {var row=new Entry(java.util.Objects.requireNonNull(AEKey.readKey(buffer)),
+                readCount(buffer), readCount(buffer), readCount(buffer),version >= 2 && buffer.readBoolean());row.memoryCrafting=version>=7&&buffer.readBoolean();rows.add(row);}
         var result=new ExactPlanSummary(bytes, expression, simulation, rows);
         if(version>=6)result.cycles=PlanCycleGraph.read(buffer);
         result.timePlanning=timePlanning;result.instantCompletion=instantCompletion;result.target=target;CraftingTreeCompat.attach(result);return result;

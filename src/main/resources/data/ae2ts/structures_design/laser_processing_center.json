@@ -1,0 +1,749 @@
+{
+  "size": [
+    9,
+    4,
+    3
+  ],
+  "source": {
+    "world": "新的世界 (2)",
+    "dimension": "minecraft:overworld",
+    "min": [
+      -23,
+      -8,
+      21
+    ],
+    "max": [
+      -15,
+      -5,
+      23
+    ]
+  },
+  "cells": [
+    {
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 0,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 0,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 0,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 0,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 0,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 0,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 0,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 0,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 1,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 1,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 1,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 1,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 1,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 1,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 1,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 1,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 1,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 0,
+      "y": 0,
+      "z": 2,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "z": 2,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "z": 2,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "z": 2,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "z": 2,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "z": 2,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "z": 2,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "z": 2,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "z": 2,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 0,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 0,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "z": 0,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 0,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 0,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "z": 0,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "z": 0,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 0,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "z": 0,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 1,
+      "Properties": {
+        "mode": "photosensitive",
+        "facing": "west"
+      },
+      "Name": "ae2ts:photosensitive_port"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 1,
+      "Properties": {
+        "facing": "east"
+      },
+      "Name": "ae2ts:conveyor_belt"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "z": 1,
+      "Properties": {
+        "facing": "east"
+      },
+      "Name": "ae2ts:conveyor_belt"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 1,
+      "Properties": {
+        "facing": "east"
+      },
+      "Name": "ae2ts:conveyor_belt"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 1,
+      "Properties": {
+        "facing": "east"
+      },
+      "Name": "ae2ts:conveyor_belt"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "z": 1,
+      "Properties": {
+        "facing": "east"
+      },
+      "Name": "ae2ts:conveyor_belt"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "z": 1,
+      "Properties": {
+        "facing": "east"
+      },
+      "Name": "ae2ts:conveyor_belt"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 1,
+      "Properties": {
+        "facing": "east"
+      },
+      "Name": "ae2ts:conveyor_belt"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "z": 1,
+      "Properties": {
+        "mode": "photosensitive",
+        "facing": "east"
+      },
+      "Name": "ae2ts:photosensitive_port"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "z": 2,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "z": 2,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "z": 2,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "z": 2,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "z": 2,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "z": 2,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "z": 2,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "z": 2,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "z": 2,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "z": 0,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "z": 0,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "z": 0,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "z": 0,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "z": 0,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 5,
+      "y": 2,
+      "z": 0,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 6,
+      "y": 2,
+      "z": 0,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 7,
+      "y": 2,
+      "z": 0,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 8,
+      "y": 2,
+      "z": 0,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "z": 1,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "z": 1,
+      "Properties": {
+        "facing": "down"
+      },
+      "Name": "ae2ts:laser_emitter"
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "z": 1,
+      "Properties": {
+        "facing": "down"
+      },
+      "Name": "ae2ts:laser_emitter"
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "z": 1,
+      "Properties": {
+        "facing": "down"
+      },
+      "Name": "ae2ts:laser_emitter"
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "z": 1,
+      "Properties": {
+        "facing": "down"
+      },
+      "Name": "ae2ts:laser_emitter"
+    },
+    {
+      "x": 5,
+      "y": 2,
+      "z": 1,
+      "Properties": {
+        "facing": "down"
+      },
+      "Name": "ae2ts:laser_emitter"
+    },
+    {
+      "x": 6,
+      "y": 2,
+      "z": 1,
+      "Properties": {
+        "facing": "down"
+      },
+      "Name": "ae2ts:laser_emitter"
+    },
+    {
+      "x": 7,
+      "y": 2,
+      "z": 1,
+      "Properties": {
+        "facing": "down"
+      },
+      "Name": "ae2ts:laser_emitter"
+    },
+    {
+      "x": 8,
+      "y": 2,
+      "z": 1,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "z": 2,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "z": 2,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "z": 2,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "z": 2,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "z": 2,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 5,
+      "y": 2,
+      "z": 2,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 6,
+      "y": 2,
+      "z": 2,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 7,
+      "y": 2,
+      "z": 2,
+      "Name": "ae2ts:shimmering_glass"
+    },
+    {
+      "x": 8,
+      "y": 2,
+      "z": 2,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "z": 0,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "z": 0,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "z": 0,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "z": 0,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "z": 0,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 5,
+      "y": 3,
+      "z": 0,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 6,
+      "y": 3,
+      "z": 0,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 7,
+      "y": 3,
+      "z": 0,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 8,
+      "y": 3,
+      "z": 0,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "z": 1,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "z": 1,
+      "Properties": {
+        "mode": "photosensitive",
+        "facing": "up"
+      },
+      "Name": "ae2ts:photosensitive_port"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "z": 1,
+      "Properties": {
+        "mode": "photosensitive",
+        "facing": "up"
+      },
+      "Name": "ae2ts:photosensitive_port"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "z": 1,
+      "Properties": {
+        "mode": "photosensitive",
+        "facing": "up"
+      },
+      "Name": "ae2ts:photosensitive_port"
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "z": 1,
+      "Properties": {
+        "mode": "photosensitive",
+        "facing": "up"
+      },
+      "Name": "ae2ts:photosensitive_port"
+    },
+    {
+      "x": 5,
+      "y": 3,
+      "z": 1,
+      "Properties": {
+        "mode": "photosensitive",
+        "facing": "up"
+      },
+      "Name": "ae2ts:photosensitive_port"
+    },
+    {
+      "x": 6,
+      "y": 3,
+      "z": 1,
+      "Properties": {
+        "mode": "photosensitive",
+        "facing": "up"
+      },
+      "Name": "ae2ts:photosensitive_port"
+    },
+    {
+      "x": 7,
+      "y": 3,
+      "z": 1,
+      "Properties": {
+        "mode": "photosensitive",
+        "facing": "up"
+      },
+      "Name": "ae2ts:photosensitive_port"
+    },
+    {
+      "x": 8,
+      "y": 3,
+      "z": 1,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "z": 2,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "z": 2,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "z": 2,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "z": 2,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "z": 2,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 5,
+      "y": 3,
+      "z": 2,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 6,
+      "y": 3,
+      "z": 2,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 7,
+      "y": 3,
+      "z": 2,
+      "Name": "ae2ts:time_constraint_cube"
+    },
+    {
+      "x": 8,
+      "y": 3,
+      "z": 2,
+      "Name": "ae2ts:time_constraint_cube"
+    }
+  ]
+}

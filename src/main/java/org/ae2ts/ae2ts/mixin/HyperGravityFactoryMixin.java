@@ -19,6 +19,12 @@ public abstract class HyperGravityFactoryMixin {
     private void ae2ts$complete(@Coerce Object factory,int value,Operation<Void> original,@Local(ordinal=0) int time){
         original.call(factory,HyperspacetimeCard.installed(this)?time:value);
     }
-    @ModifyConstant(method="drawPower",constant=@Constant(longValue=1000000L),require=1)
-    private long ae2ts$input(long original){return HyperspacetimeCard.installed(this)?Integer.MAX_VALUE:original;}
+    // GVT 21.0.0.7 reads its input limit from config instead of a literal constant.
+    // Adjust the requested rate before the native free-capacity clamp in both versions.
+    @ModifyArg(method="drawPower",at=@At(value="INVOKE",target="Ljava/lang/Math;min(JJ)J"),index=0,require=1)
+    private long ae2ts$input(long original){
+        if(!HyperspacetimeCard.installed(this))return original;
+        long parallel=((Number)org.ae2ts.ae2ts.crafting.MachineReflection.call(this,"parallel")).longValue();
+        return parallel>Long.MAX_VALUE/Integer.MAX_VALUE?Long.MAX_VALUE:(long)Integer.MAX_VALUE*parallel;
+    }
 }

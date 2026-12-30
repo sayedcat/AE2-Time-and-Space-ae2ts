@@ -20,6 +20,14 @@ public final class HollowBlockEntity extends BlockEntity {
     private long lastAuditTick=Long.MIN_VALUE;
     private int auditCursor;
     private int workSide;
+    private final MolecularUnweaver unweaver = new MolecularUnweaver(this);
+    public MolecularUnweaver unweaver() { return unweaver; }
+    void notifyPatterns() {
+        for (int side : new int[]{-1, 1}) {
+            var provider = provider(side);
+            if (provider != null) appeng.api.networking.crafting.ICraftingProvider.requestUpdate(provider.getMainNode());
+        }
+    }
     private final org.ae2ts.ae2ts.machine.TierNetworkWork work=new org.ae2ts.ae2ts.machine.TierNetworkWork(5);
     public long stackCapacity(){return work.capacity();}
     public long concurrentRecipeLimit(){return work.taskLimit();}
@@ -29,13 +37,14 @@ public final class HollowBlockEntity extends BlockEntity {
     public boolean acceptOrder(appeng.blockentity.crafting.PatternProviderBlockEntity inlet,appeng.api.crafting.IPatternDetails pattern,KeyCounter[] inputs){
         if(!formed()||!inlet.getMainNode().isActive()||!pattern.supportsPushInputsToExternalInventory())return false;
         int side=inlet==provider(-1)?-1:inlet==provider(1)?1:0;if(side==0)return false;
+        if (unweaver.enabled()) return unweaver.acceptOrder(side, pattern, inputs);
         var current=provider();if(hasContents()&&(current==null||current.getMainNode().getGrid()!=inlet.getMainNode().getGrid()))return false;
         boolean accepted=work.accept(this,side,pattern,inputs);if(accepted){
             workSide=work.side();
         }return accepted;
     }
     public void tickImmediate(java.util.UUID owner){
-        if(owner==null||!online())return;var inlet=provider();if(inlet==null)return;var grid=inlet.getMainNode().getGrid();
+        if(unweaver.enabled()||owner==null||!online())return;var inlet=provider();if(inlet==null)return;var grid=inlet.getMainNode().getGrid();
         if(org.ae2ts.ae2ts.crafting.ImmediateOrderContext.requested(grid,owner))work.tickImmediate(this,grid,new MachineSource(inlet),owner);
     }
     public HollowBlockEntity(BlockPos pos,BlockState state){super(HollowRegistration.ENTITY.get(),pos,state);}
@@ -86,7 +95,8 @@ public final class HollowBlockEntity extends BlockEntity {
     }
     public appeng.blockentity.crafting.PatternProviderBlockEntity provider(int side){return level==null?null:HollowStructure.provider(level,worldPosition,facing(),side);}
     public appeng.blockentity.crafting.PatternProviderBlockEntity provider(){
-        if(workSide!=0&&hasContents())return provider(workSide);
+        if (unweaver.side() != 0) return provider(unweaver.side());
+        if(workSide!=0&&work.hasContents())return provider(workSide);
         var left=provider(-1);var right=provider(1);
         if(left!=null&&right!=null&&left.getMainNode().isActive()&&right.getMainNode().isActive())return (level.getGameTime()&1)==0?left:right;
         return left!=null&&(left.getMainNode().isActive()||right==null)?left:right;
@@ -106,16 +116,22 @@ public final class HollowBlockEntity extends BlockEntity {
     public Component status(){return Component.translatable(!formed()?"message.ae2ts.hollow.incomplete":!online()?"message.ae2ts.hollow.offline":hasContents()?"message.ae2ts.hollow.working":"message.ae2ts.hollow.ready");}
     public void tick(){org.ae2ts.ae2ts.vector.work.WorkTimeAcceleration.tick(this,this::tickWork);}
     private void tickWork(){
-        formed();refreshProviders();var be=provider();if(!online())return;
+        formed();refreshProviders();
+        unweaver.refreshRecipes();
+        var be=provider();if(!online())return;
+        if (unweaver.enabled()) {
+            unweaver.tick(be);
+            return;
+        }
         work.tick(this,be.getMainNode().getGrid(),new MachineSource(be));workSide=work.side();
     }
     public static KeyCounter counter(List<GenericStack> stacks){var result=new KeyCounter();for(var stack:stacks)result.add(stack.what(),stack.amount());return result;}
-    public boolean hasContents(){return work.hasContents();}
+    public boolean hasContents(){return work.hasContents() || unweaver.busy();}
     public int ticksLeft(){return work.ticksLeft();}
     public int ticksTotal(){return work.ticksTotal();}
     public int ticksDone(){return Math.max(0,ticksTotal()-ticksLeft());}
-    public KeyCounter pendingReturns(){return work.pending();}
-    public void dropPacked(){work.clear();workSide=0;setChanged();}
+    public KeyCounter pendingReturns(){var result=work.pending();unweaver.addPending(result);return result;}
+    public void dropPacked(){unweaver.drop();work.clear();workSide=0;setChanged();}
     @Override public void onLoad(){super.onLoad();if(deferredWork!=null&&level!=null){work.migrate(deferredWork,"Hollow",level.registryAccess(),level);deferredWork=null;}if(level!=null&&!level.isClientSide){invalidate();HollowInvalidation.register(this);}}
     @Override public void setRemoved(){super.setRemoved();HollowInvalidation.remove(this);refreshProviders();}
     @Override public void onChunkUnloaded(){HollowInvalidation.remove(this);super.onChunkUnloaded();}
@@ -123,9 +139,11 @@ public final class HollowBlockEntity extends BlockEntity {
     @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider registries){
         super.saveAdditional(tag,registries);tag.putInt("WorkSide",workSide);tag.putBoolean("LegacyCube",legacy);tag.putLong("VisualStart",visualStart);
         if(deferredWork!=null)tag.merge(deferredWork.copy());else work.save(tag,registries);
+        unweaver.save(tag, registries);
     }
     @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider registries){
         super.loadAdditional(tag,registries);workSide=tag.getInt("WorkSide");legacy=tag.getBoolean("LegacyCube");auditCursor=0;visualStart=tag.contains("VisualStart")?tag.getLong("VisualStart"):-1;dirty=true;
+        unweaver.load(tag, registries);
         if(level==null){deferredWork=tag.copy();work.load(tag,registries);}
         else {work.migrate(tag,"Hollow",registries,level);deferredWork=null;}
     }

@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 public interface PatternProviderLogicAccessor {
     @Accessor("host") PatternProviderLogicHost ae2ts$getHost();
     @Invoker("getActiveSides") Set<Direction> ae2ts$getActiveSides();
+    @Invoker("findAdapter") appeng.helpers.patternprovider.PatternProviderTarget ae2ts$findAdapter(Direction side);
     @Invoker("onPushPatternSuccess") void ae2ts$onPushPatternSuccess(IPatternDetails pattern);
     @Invoker("onStackReturnedToNetwork") void ae2ts$returned(appeng.api.stacks.GenericStack stack);
     @Invoker("hasWorkToDo") boolean ae2ts$hasWorkToDo();

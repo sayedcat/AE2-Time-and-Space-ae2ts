@@ -12,8 +12,17 @@ public class ModItem {
             DeferredRegister.createItems(Ae2ts.MOD_ID);
     public static final DeferredItem<Item> Time_Crystal = ITEMS.register("time_crystal", () -> new Item(new Item.Properties()));
     public static final DeferredItem<Item> LUX_CRYSTAL = ITEMS.registerSimpleItem("lux_crystal");
+    public static final DeferredItem<Item> RAW_CESIUM = ITEMS.registerSimpleItem("raw_cesium");
+    public static final DeferredItem<Item> CESIUM_INGOT = ITEMS.registerSimpleItem("cesium_ingot");
+    public static final DeferredItem<Item> CESIUM_OXIDE_INGOT = ITEMS.registerSimpleItem("cesium_oxide_ingot");
+    public static final DeferredItem<Item> CESIUM_PEROXIDE_INGOT = ITEMS.registerSimpleItem("cesium_peroxide_ingot");
     public static final DeferredItem<Item> HALF_DOPED_MONOCRYSTALLINE_SILICON = ITEMS.registerSimpleItem("half_doped_monocrystalline_silicon");
     public static final DeferredItem<Item> ULTRAPURE_MONOCRYSTALLINE_SILICON = ITEMS.registerSimpleItem("ultrapure_monocrystalline_silicon");
+    public static final DeferredItem<Item> CHIP_SUBSTRATE = ITEMS.registerSimpleItem("chip_substrate");
+    public static final DeferredItem<Item> SPIRAL_ROTOR = ITEMS.registerSimpleItem("spiral_rotor");
+    public static final DeferredItem<Item> MECHANICAL_CHIP = ITEMS.registerSimpleItem("mechanical_chip");
+    public static final DeferredItem<Item> UNFINISHED_SPACETIME_ASSEMBLY = ITEMS.registerSimpleItem("unfinished_spacetime_assembly",new Item.Properties().stacksTo(1));
+    public static final DeferredItem<Item> ETCHED_MONOCRYSTALLINE_SILICON = ITEMS.register("etched_monocrystalline_silicon",()->new Item(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<Item> CATION = ITEMS.registerSimpleItem("cation");
     public static final DeferredItem<Item> ANION = ITEMS.registerSimpleItem("anion");
     public static final DeferredItem<Item> HYDROGEN_ION = ITEMS.registerSimpleItem("hydrogen_ion");

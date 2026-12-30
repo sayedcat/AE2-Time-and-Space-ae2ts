@@ -30,11 +30,13 @@ public final class TerminalGroups {
         public final Item item;
         public final int variants;
         public final boolean expanded;
+        public final boolean containsCraftable;
         private Header(AEItemKey icon, List<GridInventoryEntry> entries, boolean expanded) {
             // A presentation-only serial. Screen hooks consume every interaction with this row.
             super(Long.MIN_VALUE + BuiltInRegistries.ITEM.getId(icon.getItem()), icon,
                     total(entries, false), total(entries, true), false);
             this.item=icon.getItem(); this.variants=entries.size(); this.expanded=expanded;
+            this.containsCraftable=entries.stream().anyMatch(GridInventoryEntry::isCraftable);
         }
     }
 
@@ -46,6 +48,19 @@ public final class TerminalGroups {
     }
 
     public void clear() { icons.clear(); expanded.clear(); }
+
+    private static final Comparator<GridInventoryEntry> CRAFTABLE_FIRST = Comparator.comparing(
+            entry -> !(entry.isCraftable() || entry instanceof Header header && header.containsCraftable));
+
+    private static int compareAmount(GridInventoryEntry a, GridInventoryEntry b) {
+        long left = a.getStoredAmount(), right = b.getStoredAmount();
+        int leftUnit = Math.max(1, a.getWhat().getAmountPerUnit());
+        int rightUnit = Math.max(1, b.getWhat().getAmountPerUnit());
+        if (leftUnit == rightUnit) return Long.compare(left, right);
+        // Compare display units exactly. Only cross-multiply remainders, each smaller than an int.
+        int whole = Long.compare(left / leftUnit, right / rightUnit);
+        return whole != 0 ? whole : Long.compare((left % leftUnit) * rightUnit, (right % rightUnit) * leftUnit);
+    }
 
     public void rebuild(Collection<GridInventoryEntry> entries, ArrayList<GridInventoryEntry> view,
             ArrayList<GridInventoryEntry> pinned, ISortSource sort, RepoSearch search,
@@ -70,6 +85,13 @@ public final class TerminalGroups {
                 rows.add(List.of(entry));
             }
         }
+        boolean byAmount = sort.getSortBy() == SortOrder.AMOUNT;
+        boolean descending = sort.getSortDir() == SortDir.DESCENDING;
+        Comparator<GridInventoryEntry> amountOrder = TerminalGroups::compareAmount;
+        if (descending) amountOrder = amountOrder.reversed();
+        // Only break quantity ties by craftability, including inside expanded groups.
+        amountOrder = amountOrder.thenComparing(CRAFTABLE_FIRST);
+        var variantOrder = (byAmount ? amountOrder : CRAFTABLE_FIRST).thenComparingLong(GridInventoryEntry::getSerial);
         for (var bucket : buckets.entrySet()) {
             var variants=bucket.getValue();
             if (!search.getSearchString().isBlank()) {
@@ -83,26 +105,21 @@ public final class TerminalGroups {
             boolean open=expanded.contains(bucket.getKey());
             var header=new Header(icon,variants,open);
             if (open) {
-                // Craftable variants first, then stable serial order; no per-variant name/tooltip reads.
-                variants.sort(Comparator.comparing((GridInventoryEntry entry)->!entry.isCraftable())
-                        .thenComparingLong(GridInventoryEntry::getSerial));
+                variants.sort(variantOrder);
                 var group=new ArrayList<GridInventoryEntry>(variants.size()+1);
                 group.add(header); group.addAll(variants); rows.add(group);
             } else rows.add(List.of(header));
         }
-        var names=new IdentityHashMap<AEKey,String>();
-        Comparator<GridInventoryEntry> comparator;
-        if (sort.getSortBy()==SortOrder.AMOUNT) {
-            comparator=Comparator.comparingDouble(e->(double)e.getStoredAmount()/e.getWhat().getAmountPerUnit());
-        } else {
-            comparator=Comparator.comparing(e->names.computeIfAbsent(e.getWhat(),k->k.getDisplayName().getString()),String.CASE_INSENSITIVE_ORDER);
+        Comparator<GridInventoryEntry> order = amountOrder;
+        if (!byAmount) {
+            var names=new IdentityHashMap<AEKey,String>();
+            Comparator<GridInventoryEntry> comparator=Comparator.comparing(e->names.computeIfAbsent(e.getWhat(),k->k.getDisplayName().getString()),String.CASE_INSENSITIVE_ORDER);
             if (sort.getSortBy()==SortOrder.MOD) {
                 comparator=Comparator.comparing((GridInventoryEntry e)->e.getWhat().getModId(),String.CASE_INSENSITIVE_ORDER).thenComparing(comparator);
             }
+            order = CRAFTABLE_FIRST.thenComparing(descending ? comparator.reversed() : comparator);
         }
-        if (sort.getSortDir()==SortDir.DESCENDING) comparator=comparator.reversed();
-        var order=comparator;
-        if (!paused) rows.sort((a,b)->order.compare(a.getFirst(),b.getFirst()));
+        if (!paused) rows.sort(Comparator.comparing(List::getFirst, order));
         nextPinned.sort(Comparator.comparing(e->pins.since(e.getWhat())));
         var next=new ArrayList<GridInventoryEntry>();
         var partitions=preferences;

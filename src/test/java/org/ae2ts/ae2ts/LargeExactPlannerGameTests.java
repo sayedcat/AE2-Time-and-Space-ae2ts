@@ -63,11 +63,12 @@ public final class LargeExactPlannerGameTests {
         }finally{Config.exactPlannerMaxVisits=old;Config.exactPlannerMaxTreeNodes=nodes;}
         h.succeed();
     }
-    @GameTest(template="empty",timeoutTicks=20000)
+    @GameTest(template="empty",batch="large_snapshot",timeoutTicks=20000)
     public static void realNetworkSnapshotBeyond8192AndExplicitKeyLimit(GameTestHelper h){
         h.setBlock(1,1,1,appeng.core.definitions.AEBlocks.CREATIVE_ENERGY_CELL.block());
         h.setBlock(2,1,1,org.ae2ts.ae2ts.block.AccessPortRegistration.TIME_CUBE.block().get());
         var host=(org.ae2ts.ae2ts.block.AccessPortBlockEntity)h.getBlockEntity(new net.minecraft.core.BlockPos(2,1,1));
+        host.setSwitchedOn(true);
         h.runAtTickTime(30,()->{
             var f=tree(h,9000);var grid=host.mainNode().getGrid();
             var patterns=f.recipes.values().stream().flatMap(List::stream).toList();
@@ -83,15 +84,18 @@ public final class LargeExactPlannerGameTests {
                 try{while(!small.step()){}h.fail("Resource budget must abort");}catch(ExactCraftingPlanner.BudgetExceeded ex){h.assertTrue(ex.getMessage().contains("snapshot resource")&&ex.getMessage().contains("100"),"Snapshot-specific resource diagnostics");}
             }finally{Config.exactPlannerMaxSnapshotKeys=old;}
             var future=TimePlanning.submitExact(grid,source,h.getLevel(),f.output,ExactCount.ONE,false);
-            awaitNetworkPlan(h,future,f);
+            awaitNetworkPlan(h,future,f,()->{
+                var timed=TimePlanning.submitExact(grid,source,h.getLevel(),f.output,ExactCount.ONE,true);
+                awaitNetworkPlan(h,timed,f,h::succeed);
+            });
         });
     }
-    private static void awaitNetworkPlan(GameTestHelper h,java.util.concurrent.Future<ExactCraftingPlan> future,Fixture f){
+    private static void awaitNetworkPlan(GameTestHelper h,java.util.concurrent.Future<ExactCraftingPlan> future,Fixture f,Runnable done){
         h.runAfterDelay(1,()->{
-            if(!future.isDone()){awaitNetworkPlan(h,future,f);return;}
+            if(!future.isDone()){awaitNetworkPlan(h,future,f,done);return;}
             try{var plan=future.get();h.assertTrue(plan.tasks().size()==9000&&plan.missing().get(f.raw).asLong().orElseThrow()==f.leaves,"Actual 9001-key network snapshot and worker produce complete exact plan");}
             catch(Exception ex){throw new RuntimeException(ex);}
-            h.succeed();
+            done.run();
         });
     }
 }

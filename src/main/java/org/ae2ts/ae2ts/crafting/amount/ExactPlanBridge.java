@@ -11,6 +11,23 @@ import java.util.Map;
 
 public final class ExactPlanBridge {
     private ExactPlanBridge() {}
+    /** Copy a finished AE result for local accounting, without searching for patterns again. */
+    public static ExactCraftingPlan fromAePlan(ICraftingPlan plan) {
+        var tasks = new LinkedHashMap<IPatternDetails, ExactCount>();
+        plan.patternTimes().forEach((pattern, n) -> {
+            if (n > 0) tasks.put(pattern, ExactCount.of(n));
+        });
+        return new ExactCraftingPlan(plan.finalOutput().what(), ExactCount.of(plan.finalOutput().amount()),
+                ExactCount.of(plan.bytes()), counts(plan.usedItems()), counts(plan.missingItems()),
+                counts(plan.emittedItems()), tasks, Map.of(), plan.multiplePaths());
+    }
+    private static Map<AEKey, ExactCount> counts(KeyCounter counter) {
+        var counts = new LinkedHashMap<AEKey, ExactCount>();
+        for (var entry : counter) {
+            if (entry.getLongValue() > 0) counts.put(entry.getKey(), ExactCount.of(entry.getLongValue()));
+        }
+        return counts;
+    }
     public static boolean compatible(ExactCraftingPlan plan) {
         try { toAePlan(plan);return true; } catch(IllegalArgumentException unavailable){return false;}
     }

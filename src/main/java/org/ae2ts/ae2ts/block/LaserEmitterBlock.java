@@ -15,8 +15,20 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/** Appearance-only emitter. No processing or beam behaviour is assigned yet. */
-public final class LaserEmitterBlock extends DirectionalBlock {
+/** Receives light from its base and reports the current exposure requirements. */
+public final class LaserEmitterBlock extends DirectionalBlock implements net.minecraft.world.level.block.EntityBlock {
+    @Override protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state,net.minecraft.world.level.Level level,BlockPos pos,net.minecraft.world.entity.player.Player player,net.minecraft.world.phys.BlockHitResult hit){
+        if(!level.isClientSide&&level.getBlockEntity(pos) instanceof org.ae2ts.ae2ts.lens.LaserReceiverEntity laser){
+            var input=laser.received();String actual=input==null?"无入射光":input.color()==org.ae2ts.ae2ts.lens.PrismSpectrum.WHITE?"白光 / 光强 "+input.strength():org.ae2ts.ae2ts.lens.PrismSpectrum.frequency(input.color())+"×10¹⁵ kHz / 光强 "+input.strength()+" / "+input.latticeEnergyJ().stripTrailingZeros().toPlainString()+" J";
+            player.displayClientMessage(net.minecraft.network.chat.Component.literal("入射："+actual),false);
+            var stepIndex=Math.clamp(laser.processingStep,0,LaserAssemblySequence.STEPS.size()-1);var step=LaserAssemblySequence.STEPS.get(stepIndex);
+            int progress=level.getGameTime()<=laser.processingUntil?laser.processingProgress:0;
+            player.displayClientMessage(net.minecraft.network.chat.Component.literal("机械芯片 · 第 "+(stepIndex+1)+"/"+LaserAssemblySequence.STEPS.size()+" 步 · 需要黄光 "+org.ae2ts.ae2ts.lens.PrismSpectrum.frequency(step.color())+"×10¹⁵ kHz / 光强 "+step.strength()+" / "+step.energy()+" J · 剩余 "+Math.max(0,step.ticks()-progress)+" 刻"),false);
+        }
+        return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide);
+    }
+    @Override public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(BlockPos p,BlockState s){return new org.ae2ts.ae2ts.lens.LaserReceiverEntity(p,s);}
+    @Override public <T extends net.minecraft.world.level.block.entity.BlockEntity> net.minecraft.world.level.block.entity.BlockEntityTicker<T> getTicker(net.minecraft.world.level.Level level,BlockState state,net.minecraft.world.level.block.entity.BlockEntityType<T> type){return !level.isClientSide&&type==org.ae2ts.ae2ts.lens.LensRegistration.LASER_ENTITY.get()?(l,p,s,b)->org.ae2ts.ae2ts.lens.SpectrumNetwork.update(l):null;}
     public static final MapCodec<LaserEmitterBlock> CODEC = simpleCodec(LaserEmitterBlock::new);
     private static final VoxelShape[] SHAPES = new VoxelShape[6];
     static {

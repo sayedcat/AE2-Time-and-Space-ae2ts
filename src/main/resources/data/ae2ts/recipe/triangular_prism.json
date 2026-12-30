@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [" G ", "GLG", "QQQ"],
+  "key": {
+    "G": { "item": "ae2ts:shimmering_glass" },
+    "L": { "item": "ae2ts:lux_crystal" },
+    "Q": { "item": "ae2:quartz_glass" }
+  },
+  "result": { "id": "ae2ts:triangular_prism", "count": 2 }
+}

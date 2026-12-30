@@ -26,6 +26,7 @@ import org.ae2ts.ae2ts.crafting.MachineReflection;
 import org.ae2ts.ae2ts.crafting.amount.*;
 
 public final class EquivalentMatterGameTests {
+    private static int fixtureIndex;
     static final class AmountHost extends net.minecraft.world.level.block.entity.BlockEntity implements ISubMenuHost,IActionHost {
         final AccessPortBlockEntity port;int returned;
         AmountHost(AccessPortBlockEntity port){super(AccessPortRegistration.ENTITY.get(),port.getBlockPos(),port.getBlockState());this.port=port;setLevel(port.getLevel());}
@@ -45,10 +46,23 @@ public final class EquivalentMatterGameTests {
         setup(h,matter,assemblers,true,action);
     }
     static void setup(GameTestHelper h,int matter,int assemblers,boolean cpu,java.util.function.Consumer<Fixture> action){
-        var port=SpatialEntropyGameTests.build(h,assemblers);var level=h.getLevel();var origin=port.getBlockPos();
+        var level=h.getLevel();var origin=h.absolutePos(new BlockPos(2+256*fixtureIndex++,80,2));
         if(matter!=0)throw new IllegalArgumentException("Retired matter route");
-        var module=(SpatialModuleBlockEntity)java.util.stream.IntStream.range(0,27).mapToObj(i->origin.offset(i/9-1,i/3%3-1,i%3-1))
-            .map(level::getBlockEntity).filter(be->be instanceof SpatialModuleBlockEntity m&&m.isPattern()).findFirst().orElseThrow();
+        for(int x=(origin.getX()+SpatialStructure.MIN_OFFSET)>>4;x<=(origin.getX()+SpatialStructure.MAX_OFFSET)>>4;x++)
+            for(int z=(origin.getZ()+SpatialStructure.MIN_Z)>>4;z<=(origin.getZ()+SpatialStructure.MAX_Z)>>4;z++){
+                level.getChunkSource().updateChunkForced(new net.minecraft.world.level.ChunkPos(x,z),true);
+                level.getChunk(x,z);
+            }
+        level.setBlock(origin,AccessPortRegistration.SPATIAL_GEOMETRY.block().get().defaultBlockState(),3);
+        for(var cell:SpatialStructure.constructionCells())level.setBlock(origin.offset(cell.offset()),cell.block().defaultBlockState(),2);
+        int remaining=assemblers;
+        for(var cell:SpatialStructure.optionalCells()){
+            var block=cell.block();
+            if(block==AeUnitRegistration.ZHONGTIAN_ASSEMBLY.block().get() && remaining--<=0)block=ConstraintCubeRegistration.TIME.get();
+            level.setBlock(origin.offset(cell.offset()),block.defaultBlockState(),2);
+        }
+        var port=(AccessPortBlockEntity)level.getBlockEntity(origin);
+        var module=(SpatialModuleBlockEntity)level.getBlockEntity(origin.offset(SpatialStructure.patternOffsets().getFirst()));
         level.setBlock(origin.offset(3,0,0),AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState(),3);
         if(cpu)level.setBlock(origin.offset(3,0,1),AEBlocks.CRAFTING_STORAGE_64K.block().defaultBlockState(),3);
         h.runAtTickTime(20,()->GridHelper.createConnection(port.mainNode().getNode(),GridHelper.getNodeHost(level,origin.offset(3,0,0)).getGridNode(Direction.EAST)));

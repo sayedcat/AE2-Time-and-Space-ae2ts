@@ -30,7 +30,7 @@ public final class ParityHelixWidget implements IRecipeWidget,IJeiGuiEventListen
     private List<Face> faces;
     private boolean layers,rotating;
     private int layer;
-    private float yaw=35,pitch=18,zoom=1,panX,panY;
+    private float yaw=35,pitch=38,zoom=1,panX,panY;
     private long lastTime=System.nanoTime();
     private static Component text(String key,Object... args){return Component.translatable("jei.ae2ts.spatial."+key,args);}
     @Override public ScreenPosition getPosition(){return new ScreenPosition(0,0);}
@@ -107,7 +107,7 @@ public final class ParityHelixWidget implements IRecipeWidget,IJeiGuiEventListen
         float fogStart=com.mojang.blaze3d.systems.RenderSystem.getShaderFogStart(),fogEnd=com.mojang.blaze3d.systems.RenderSystem.getShaderFogEnd();
         com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart(1000000);com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(1000001);
         var poses=g.pose();poses.pushPose();poses.translate(VX+VW*.5+panX,VY+VH*.5+panY,250);
-        float scale=(85f/141)*zoom;poses.scale(scale,-scale,scale);
+        float scale=(142f/141)*zoom;poses.scale(scale,-scale,scale);
         poses.mulPose(Axis.XP.rotationDegrees(pitch));poses.mulPose(Axis.YP.rotationDegrees(yaw));poses.translate(0,layers?-layer-.5:0,0);
         var marker=poses.last().pose().transformPosition(new org.joml.Vector3f(.5f,.5f,.5f));
         var type=RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS);
@@ -132,7 +132,7 @@ public final class ParityHelixWidget implements IRecipeWidget,IJeiGuiEventListen
         var buttons=controls();
         for(int i=0;i<buttons.size();i++){var c=buttons.get(i);if(x<c.x||x>=c.x+c.w||y<209||y>=224)continue;
             switch(i){
-                case 0->{yaw=35;pitch=18;zoom=1;panX=panY=0;}
+                case 0->{yaw=35;pitch=38;zoom=1;panX=panY=0;}
                 case 1->{rotating=!rotating;lastTime=System.nanoTime();}
                 case 2->{layer=0;layers=false;zoom=1;panX=panY=0;faces=null;}
                 case 3->{layers=!layers;faces=null;}

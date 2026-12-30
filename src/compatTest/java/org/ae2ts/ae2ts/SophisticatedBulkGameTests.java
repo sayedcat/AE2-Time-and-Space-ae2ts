@@ -29,6 +29,43 @@ public final class SophisticatedBulkGameTests {
     }
     private static long stored(TimeTechInterfaceBlockEntity host){long sum=0;for(int i=0;i<9;i++)sum+=host.getReturnInventory().getAmount(i);return sum;}
     private static VectorConnections.Port port(GameTestHelper h){return new VectorConnections.Port(1,Direction.UP,h.absolutePos(POS),Direction.UP);}
+    @GameTest(template="empty",timeoutTicks=160) public static void catchupVectorFillsBulkBarrel(GameTestHelper h){export(h,1,false);}
+    @GameTest(template="empty",timeoutTicks=160) public static void surpassVectorFillsBulkBarrel(GameTestHelper h){export(h,2,false);}
+    @GameTest(template="empty",timeoutTicks=160) public static void catchupPartFillsBulkBarrel(GameTestHelper h){export(h,1,true);}
+    @GameTest(template="empty",timeoutTicks=160) public static void surpassPartFillsBulkBarrel(GameTestHelper h){export(h,2,true);}
+    private static void export(GameTestHelper h, int tier, boolean part) {
+        var host = InterfaceUnlimitedVisibilityGameTests.place(h, tier, part);
+        var target = part ? new BlockPos(2,2,1) : POS;
+        h.setBlock(target, ModBlocks.LIMITED_NETHERITE_BARREL_1.get());
+        var barrel = (StorageBlockEntity)h.getBlockEntity(target);
+        h.runAtTickTime(80, () -> {
+            var inv = barrel.getStorageWrapper().getInventoryHandler();
+            inv.setBaseSlotLimit(Integer.MAX_VALUE);
+            var key = AEItemKey.of(Items.IRON_INGOT);
+            var counts = new KeyCounter();
+            int amount = 2_100_000_000;
+            counts.add(key, amount);
+            InterfaceUnlimitedVisibilityGameTests.mount(host, counts);
+            host.getConfig().setStack(0, new GenericStack(key, 7));
+            host.timeLogic().setUnlimited(0, true);
+            h.assertTrue(host.getStorage().getAmount(0) == amount, "First slot sees the full network balance");
+            if (host instanceof TimeTechInterfacePart panel) {
+                panel.cycleMode(false);
+                panel.cycleOutputItems();
+            } else {
+                VectorEnergyGameTests.link(h, (TimeTechInterfaceBlockEntity) host, target, true);
+            }
+            h.succeedWhen(() -> {
+                int received = inv.getSlotStack(0).getCount();
+                h.assertTrue(received > 0, "Waiting for automatic output");
+                long left = counts.get(key);
+                barrel.clearContent();
+                if (received != amount || left != 0) {
+                    h.fail("First automatic output to real barrel received " + received + ", network left " + left);
+                }
+            });
+        });
+    }
     @GameTest(template="empty",timeoutTicks=130) public static void screenshotTimeBarrelTransfersMillion(GameTestHelper h){rate(h,0,1_366_528,1_048_576,false);}
     @GameTest(template="empty",timeoutTicks=130) public static void catchupBarrelUsesTenMillion(GameTestHelper h){rate(h,1,20_000_000,10_000_000,false);}
     @GameTest(template="empty",timeoutTicks=130) public static void surpassBarrelDrainsRealIntMaximum(GameTestHelper h){rate(h,2,Integer.MAX_VALUE,Integer.MAX_VALUE,false);}
@@ -52,6 +89,7 @@ public final class SophisticatedBulkGameTests {
     }
     @GameTest(template="empty",timeoutTicks=130) public static void actualVectorWorldTickerBulkAndDisconnect(GameTestHelper h){
         var host=VectorEnergyGameTests.host(h,0);var barrel=barrel(h,false);
+        host.timeLogic().setTransferTenths(false, 10); // Check one tick of input regardless of the default interval.
         h.runAtTickTime(8,()->{
             seed(barrel,1_366_528);int n=VectorEnergyGameTests.link(h,host,POS,false);
             h.runAfterDelay(1,()->{

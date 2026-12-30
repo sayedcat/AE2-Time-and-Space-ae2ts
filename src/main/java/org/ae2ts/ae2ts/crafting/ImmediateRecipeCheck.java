@@ -31,7 +31,10 @@ final class ImmediateRecipeCheck {
     static boolean matches(ImmediateMachine machine, IPatternDetails pattern, Level level) {
         if (machine.recipeKind.equals("minecraft:crafting"))
             return pattern instanceof IMolecularAssemblerSupportedPattern;
-        for (var holder : level.getRecipeManager().getRecipes()) {
+        // Follow the same inscriber directory the live machine uses, including addon extensions.
+        var recipes=machine.recipeKind.equals("ae2:inscriber")
+                ?appeng.blockentity.misc.InscriberRecipes.getRecipes(level):level.getRecipeManager().getRecipes();
+        for (var holder : recipes) {
             var recipe = holder.value();
             String serializer = net.minecraft.core.registries.BuiltInRegistries.RECIPE_SERIALIZER
                     .getKey(recipe.getSerializer()).toString();

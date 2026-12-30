@@ -20,7 +20,8 @@ public final class RecursiveTimeEntropyBlueprint {
     public static BlockPos orient(BlockPos p, net.minecraft.core.Direction front) {
         if(front==net.minecraft.core.Direction.UP)return new BlockPos(p.getX(),p.getY(),p.getZ());
         if(front==net.minecraft.core.Direction.DOWN)return new BlockPos(p.getX(),-p.getY(),-p.getZ());
-        var right=front.getClockWise();
+        // South-facing blueprint coordinates are (x, -z, y). Keep the clock right-handed.
+        var right=front.getCounterClockWise();
         return new BlockPos(right.getStepX()*p.getX()+front.getStepX()*p.getY(),
                 -p.getZ(),right.getStepZ()*p.getX()+front.getStepZ()*p.getY());
     }
@@ -48,18 +49,24 @@ public final class RecursiveTimeEntropyBlueprint {
             List<Cell> result = new ArrayList<>();
             for (var entry : data.getAsJsonArray("runs")) {
                 var run = entry.getAsJsonArray();
-                for (int dx = 0; dx < run.get(3).getAsInt(); dx++) result.add(new Cell(
-                        new BlockPos(run.get(0).getAsInt()+dx, run.get(1).getAsInt(), run.get(2).getAsInt()),
-                        palette.get(run.get(4).getAsInt())));
+                for (int dx = 0; dx < run.get(3).getAsInt(); dx++) {
+                    var offset = new BlockPos(run.get(0).getAsInt()+dx, run.get(1).getAsInt(), run.get(2).getAsInt());
+                    // The shell file marks the socket with a constraint cube. The assembled
+                    // reference and material list show the default, interchangeable core.
+                    var block = offset.equals(REAR) ? TimeCoreRegistration.STABILITY.block().get()
+                            : palette.get(run.get(4).getAsInt());
+                    result.add(new Cell(offset, block));
+                }
             }
             cells = List.copyOf(result);
             return cells;
         } catch (java.io.IOException error) { throw new IllegalStateException("Cannot read multiblock blueprint", error); }
     }
 
+    static final BlockPos REAR = new BlockPos(0, -15, 0);
     public static BlockPos rear(AccessPortBlockEntity port){return port.getBlockPos().relative(port.getBlockState().getValue(AccessPortBlock.FACING).getOpposite(),15);}
     public static int core(AccessPortBlockEntity port){var level=port.getLevel();var p=rear(port);if(level==null||!level.hasChunkAt(p))return -1;for(int i=0;i<TimeCoreAssembly.CORES.size();i++)if(level.getBlockState(p).is(TimeCoreAssembly.CORES.get(i).block().get()))return i;return -1;}
-    public static boolean rearOffset(BlockPos p,net.minecraft.world.level.block.state.BlockState state){return p.equals(orient(new BlockPos(0,-15,0),state.getValue(AccessPortBlock.FACING)));}
+    public static boolean rearOffset(BlockPos p,net.minecraft.world.level.block.state.BlockState state){return p.equals(orient(REAR,state.getValue(AccessPortBlock.FACING)));}
     public static boolean matches(net.minecraft.world.level.block.state.BlockState actual,Cell c,net.minecraft.world.level.block.state.BlockState port){return actual.is(c.block())||rearOffset(c.offset(),port)&&TimeCoreAssembly.CORES.stream().anyMatch(e->actual.is(e.block().get()));}
     public static Map<Block, Integer> materials() {
         Map<Block, Integer> result = new LinkedHashMap<>();

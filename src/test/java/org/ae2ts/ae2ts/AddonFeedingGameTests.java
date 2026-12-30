@@ -83,10 +83,19 @@ public final class AddonFeedingGameTests {
  private static void run(GameTestHelper h,boolean large,boolean exact){
   run(h,large,exact,2);
  }
+ static void loadMachineChunks(GameTestHelper h,BlockPos origin,boolean large){
+  var level=h.getLevel();
+  var layout=org.ae2ts.ae2ts.hollow.HollowBlueprint.open();
+  level.setChunkForced(origin.getX()>>4,origin.getZ()>>4,true);
+  int radius=large?layout.radius():32,front=large?Math.min(-32,layout.minDepth()):-32,back=large?layout.maxDepth():56;
+  for(int x=(origin.getX()-radius)>>4;x<=(origin.getX()+radius)>>4;x++)
+   for(int z=(origin.getZ()+front)>>4;z<=(origin.getZ()+back)>>4;z++){
+    level.setChunkForced(x,z,true);level.getChunk(x,z);
+   }
+ }
  static void run(GameTestHelper h,boolean large,boolean exact,long copies){
   String kind=System.getProperty("ae2ts.feedingCpu","quantum");var level=h.getLevel();var origin=h.absolutePos(new BlockPos(56,3,56));
-  for(int x=(origin.getX()-32)>>4;x<=(origin.getX()+32)>>4;x++)for(int z=(origin.getZ()-8)>>4;z<=(origin.getZ()+56)>>4;z++)
-   level.getChunkSource().updateChunkForced(new net.minecraft.world.level.ChunkPos(x,z),true);
+  loadMachineChunks(h,origin,large);
   if(large)for(var c:org.ae2ts.ae2ts.hollow.HollowStructure.cells())level.setBlock(c.at(origin,Direction.NORTH),c.block().defaultBlockState(),3);
   else for(var c:org.ae2ts.ae2ts.factory.FactoryStructure.cells())level.setBlock(c.at(origin,Direction.NORTH),c.block().defaultBlockState(),3);
   var host=level.getBlockEntity(origin);var target=large?((org.ae2ts.ae2ts.hollow.HollowBlockEntity)host).provider():((org.ae2ts.ae2ts.factory.FactoryBlockEntity)host).provider();
@@ -104,6 +113,7 @@ public final class AddonFeedingGameTests {
    :new org.ae2ts.ae2ts.factory.FactoryRecipe(List.of(new GenericStack(iron,64)),List.of(new GenericStack(gold,4)),3,0);
   recipes.add(new RecipeHolder<>(ResourceLocation.parse("addon_feeding:test"),recipe));level.getRecipeManager().replaceRecipes(recipes);
   h.runAtTickTime(70,()->{
+   h.assertTrue(level.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.asLong(origin)),"Machine chunk ticking");
    h.assertTrue(target.getMainNode().getNode()!=null,"Provider grid node ready");
    var fixture=pool(h,kind,origin,target);var grid=target.getMainNode().getGrid();var stock=new KeyCounter();long initial=Math.max(6400,192*copies+6400);stock.add(iron,initial);
    if(copies>2&&kind.equals("wheel"))MachineReflection.call(fixture.pool(),"reconfigure",1_048_576L,65535,Long.MAX_VALUE,true);
@@ -155,6 +165,17 @@ public final class AddonFeedingGameTests {
       var cancelLogic=ExactCpuJob.logic(canceled);MachineReflection.call(cancelLogic,"storeItems");
       h.assertTrue(stock.get(iron)==initial-192*copies&&stock.get(gold)==12*copies,"Cancellation before dispatch returns inputs once without extra output");
       if(eco)appeng.me.cluster.MBCalculator.setModificationInProgress(null);
+      if(copies>2){
+       var scaled=CpuFillGameTests.scaled(pattern,iron,192*7,gold,12*7,h);
+       var physical=new KeyCounter();physical.set(iron,192*7-1);
+       h.assertTrue(!target.getLogic().pushPattern(scaled,new KeyCounter[]{physical})&&physical.get(iron)==192*7-1,"Reject short physical batch without taking ownership");
+       physical.set(iron,192*7);
+       h.assertTrue(target.getLogic().pushPattern(scaled,new KeyCounter[]{physical})&&physical.isEmpty(),"Matching scaled order handed to installed pattern");
+       h.runAfterDelay(20,()->{
+        h.assertTrue(stock.get(gold)==12*(copies+7)&&stock.get(iron)==initial-192*copies,"Scaled pattern applied exactly once");
+        h.succeed();
+       });return;
+      }
       System.out.println("ADDON FEEDING PASSED "+kind+" hollow="+large+" exact="+exact+" copies="+copies);h.succeed();
      });
     }catch(ClassNotFoundException e){throw new IllegalStateException(e);}

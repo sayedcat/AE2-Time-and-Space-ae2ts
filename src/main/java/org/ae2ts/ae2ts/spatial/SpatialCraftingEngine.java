@@ -17,7 +17,7 @@ import net.minecraft.world.item.crafting.CraftingInput;
 import org.ae2ts.ae2ts.block.AccessPortBlockEntity;
 
 /** Integrated matrix provider. Accepted materials become paid, persistent work; returns never vanish on refusal. */
-public final class SpatialCraftingEngine implements ICraftingProvider {
+public class SpatialCraftingEngine implements ICraftingProvider {
     private final AccessPortBlockEntity host;
     private boolean dirty=true,shell;
     private long nextCheck;
@@ -37,6 +37,13 @@ public final class SpatialCraftingEngine implements ICraftingProvider {
     private static final class Work {
         final KeyCounter products;long copies;int ticks;
         Work(KeyCounter products,long copies,int ticks){this.products=products;this.copies=copies;this.ticks=ticks;}
+    }
+    public static SpatialCraftingEngine create(AccessPortBlockEntity host){
+        return net.neoforged.fml.ModList.get().isLoaded("thunderbolt")
+                ?ThunderboltSupport.create(host):new SpatialCraftingEngine(host);
+    }
+    private static final class ThunderboltSupport {
+        static SpatialCraftingEngine create(AccessPortBlockEntity host){return new ThunderboltSpatialEngine(host);}
     }
     public SpatialCraftingEngine(AccessPortBlockEntity host){this.host=host;attachNode();}
     public void attachNode(){host.mainNode().addService(ICraftingProvider.class,this);dirty=true;patternsDirty=true;}
@@ -162,7 +169,14 @@ public final class SpatialCraftingEngine implements ICraftingProvider {
             return new Prepared(consumed,products,output,new SimpleContainer(items.toArray(ItemStack[]::new)));
         }catch(IllegalArgumentException|IndexOutOfBoundsException malformed){return null;}
     }
-    @Override public boolean pushPattern(IPatternDetails details,KeyCounter[] inputs){return pushCopies(details,inputs,1)==1;}
+    @Override public boolean pushPattern(IPatternDetails details,KeyCounter[] inputs){
+        if(isBusy())return false;
+        if(patterns.contains(details))return pushCopies(details,inputs,1)==1;
+        var batch=org.ae2ts.ae2ts.crafting.ScaledPatternInputs.resolve(patterns,details,inputs);
+        if(batch==null||!pushFullBatch(batch.base(),batch.unit(),batch.copies()))return false;
+        for(var slot:inputs)slot.clear();
+        return true;
+    }
     public long pushCopies(IPatternDetails details,KeyCounter[] oneCopy,long requested){
         return pushCopies(details,oneCopy,requested,false);
     }
@@ -180,7 +194,10 @@ public final class SpatialCraftingEngine implements ICraftingProvider {
             if(product.getLongValue()<=0)return 0;
             copies=Math.min(copies,Long.MAX_VALUE/product.getLongValue());
         }
-        for(var in:prepared.inputs())if(in.getLongValue()<=0)return 0;
+        for(var in:prepared.inputs()){
+            if(in.getLongValue()<=0)return 0;
+            copies=Math.min(copies,Long.MAX_VALUE/in.getLongValue());
+        }
         var energy=host.mainNode().getGrid().getEnergyService();
         // Exactly MolecularAssemblerBlockEntity.userPower with no acceleration: 100 progress = 100 AE.
         double available=energy.extractAEPower(Math.max(0,(double)copies*100-powerCredit),Actionable.SIMULATE,PowerMultiplier.CONFIG);
@@ -194,7 +211,16 @@ public final class SpatialCraftingEngine implements ICraftingProvider {
         if(powerCredit+0.00001<cost){host.setChanged();return 0;}
         powerCredit=Math.max(0,powerCredit-cost);
         var products=new KeyCounter();for(var p:prepared.products())products.add(p.getKey(),p.getLongValue()*copies);
-        work.add(new Work(products,copies,10));activeCrafts+=copies;
+        // Only combine newly paid work. Never reset or shorten a running timer.
+        Work target=null;
+        for(int i=work.size()-1;i>=0;i--){
+            var candidate=work.get(i);
+            if(candidate.ticks==10&&candidate.products.keySet().equals(products.keySet())
+                    &&canMerge(candidate.products,products)){target=candidate;break;}
+        }
+        if(target==null)work.add(new Work(products,copies,10));
+        else {target.products.addAll(products);target.copies+=copies;}
+        activeCrafts+=copies;
         // Keep normal crafting callbacks for the ordinary one-copy API. Bulk eligibility is restricted separately.
         if(copies==1){prepared.result().onCraftedBySystem(host.getLevel());CraftingEvent.fireAutoCraftingEvent(host.getLevel(),details,prepared.result(),prepared.grid());}
         for(var counter:oneCopy)counter.clear();

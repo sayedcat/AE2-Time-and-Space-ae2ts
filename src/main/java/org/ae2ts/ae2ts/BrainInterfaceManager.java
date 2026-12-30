@@ -188,6 +188,7 @@ public final class BrainInterfaceManager {
             ((BrainCpuBridge) (Object) cluster).ae2ts$setHost(this);
         }
         public IGridNode node() { return node; }
+        public String stableIdentity() { return "ae2ts:brain:" + player.getUUID(); }
         public ServerLevel level() { return level; }
         public IActionSource source() { return IActionSource.ofPlayer(player); }
 

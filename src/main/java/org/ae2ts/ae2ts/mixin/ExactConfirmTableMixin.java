@@ -41,6 +41,7 @@ public abstract class ExactConfirmTableMixin {
     }
     private static List<Component> lines(ExactPlanSummary.Entry row) {
         var text = new ArrayList<Component>();
+        if(row.memoryCrafting)text.add(Component.translatable("gui.ae2ts.chronology.memory_crafting"));
         if (row.stored.signum()>0) text.add(GuiText.FromStorage.text(row.stored.display()));
         if (row.missing.signum()>0) text.add(GuiText.Missing.text(row.missing.display()));
         if (row.crafting.signum()>0) text.add(GuiText.ToCraft.text(row.crafting.display()));

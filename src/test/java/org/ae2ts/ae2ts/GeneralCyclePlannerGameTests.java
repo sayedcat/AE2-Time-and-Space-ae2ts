@@ -15,6 +15,7 @@ public final class GeneralCyclePlannerGameTests {
         h.setBlock(1,1,1,appeng.core.definitions.AEBlocks.CREATIVE_ENERGY_CELL.block());
         h.setBlock(2,1,1,org.ae2ts.ae2ts.block.AccessPortRegistration.TIME_CUBE.block().get());
         var host=(org.ae2ts.ae2ts.block.AccessPortBlockEntity)h.getBlockEntity(new net.minecraft.core.BlockPos(2,1,1));
+        host.setSwitchedOn(true);
         h.runAtTickTime(30,()->{
             var keys=new ArrayList<AEKey>();for(int i=0;i<32;i++)keys.add(k(53000+i));var raw=k(54000);var sibling=k(54001);var fuel=k(54002);
             var rs=new ArrayList<IPatternDetails>();for(int i=0;i<32;i++)rs.add(p(h,List.of(s(keys.get(i),1),s(fuel,1)),List.of(s(keys.get((i+1)%32),i==31?2:1))));

@@ -10,7 +10,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
 
 public final class LensBeam {
-    public static final int RANGE=10;
+    public static final int INITIAL_STRENGTH=16;
+    public static final int RANGE=INITIAL_STRENGTH;
+    public static int attenuate(int strength,int distance){return Math.max(0,strength-Math.max(0,distance));}
     private LensBeam() {}
     public static boolean empty(Level l,BlockPos p) {
         return empty(l.getBlockState(p));
@@ -41,7 +43,7 @@ public final class LensBeam {
     public static Direction incidentFor(BlockState s,Direction outgoing){
         return redirect(s,outgoing); // Specular reflection is its own inverse.
     }
-    public static int emitted(Level l,BlockPos p,Direction outgoing){return emitted(l,p,outgoing,15);}
+    public static int emitted(Level l,BlockPos p,Direction outgoing){return emitted(l,p,outgoing,INITIAL_STRENGTH);}
     public static boolean post(BlockState s){return s.is(ShimmeringSupportRegistration.BLOCK.get());}
     public static BlockPos partner(BlockPos p,BlockState s){return p.relative(Direction.get(Direction.AxisDirection.POSITIVE,s.getValue(GravitationalLensBlock.AXIS)));}
     public static boolean pass(Level l,BlockPos p,BlockState source){
@@ -55,6 +57,7 @@ public final class LensBeam {
             && a.getValue(GravitationalLensBlock.MOUNTED)==b.getValue(GravitationalLensBlock.MOUNTED)
             && (!a.getValue(GravitationalLensBlock.MOUNTED)||a.getValue(GravitationalLensBlock.AXIS)==b.getValue(GravitationalLensBlock.AXIS));}
     public static void illuminate(Level l,BlockPos p,int n){
+        n=Math.clamp(n,0,15);
         var s=l.getBlockState(p);
         if(post(s)){
             if(s.getValue(ShimmeringSupportBlock.LIGHT)!=n)l.setBlock(p,s.setValue(ShimmeringSupportBlock.LIGHT,n),3);
@@ -83,11 +86,11 @@ public final class LensBeam {
                 int top=Math.max(l.getHeight(Heightmap.Types.WORLD_SURFACE,p.getX(),p.getZ()),l.getHeight(Heightmap.Types.WORLD_SURFACE,end.getX(),end.getZ()));
                 boolean open=true;
                 for(int y=p.getY()+1;y<top;y++)if(!pass(l,new BlockPos(p.getX(),y,p.getZ()),source)){open=false;break;}
-                if(open)return 15;
+                if(open)return INITIAL_STRENGTH;
             }else {
                 int top=l.getHeight(Heightmap.Types.WORLD_SURFACE,p.getX(),p.getZ());boolean open=true;
                 for(int y=p.getY()+1;y<top;y++)if(!empty(l,new BlockPos(p.getX(),y,p.getZ()))){open=false;break;}
-                if(open)return 15;
+                if(open)return INITIAL_STRENGTH;
             }
         }
         int received=org.ae2ts.ae2ts.dimension.CollapseLight.at(l,p,source,incident);
@@ -97,7 +100,7 @@ public final class LensBeam {
             var q=p.relative(incident.getOpposite(),d);if(!l.isInWorldBounds(q)||!l.hasChunkAt(q))break;
             var state=l.getBlockState(q);
             if(sameLens(source,state)){
-                received=Math.max(received,emitted(l,q,incident,budget-d)-d);break;
+                received=Math.max(received,attenuate(emitted(l,q,incident,budget-d),d));break;
             }
             if(!pass(l,q,source))break;
         }
@@ -128,6 +131,30 @@ public final class LensBeam {
         }
         frame.light(p,true,result);return result;
     }
+    /** Real lens-beam strength at an opaque receiver, respecting its input faces. */
+    public static int receiverStrength(Level level,BlockPos pos){
+        if(!level.isInWorldBounds(pos)||!level.hasChunkAt(pos))return 0;
+        var state=level.getBlockState(pos);int strength=0;
+        for(var direction:Direction.values())if(PrismSpectrum.accepts(state,direction.getOpposite())){
+            strength=Math.max(strength,receiverPath(level,pos,direction,null));
+            for(var offset:new Direction[]{Direction.WEST,Direction.NORTH})
+                strength=Math.max(strength,receiverPath(level,pos.relative(offset),direction,offset.getAxis()));
+        }
+        return strength;
+    }
+    /** Count one physical beam bundle per incoming face, not its decorative strands. */
+    public static java.util.List<PrismSpectrum.Hit> receiverWhiteHits(Level level,BlockPos pos){
+        var hits=new java.util.ArrayList<PrismSpectrum.Hit>();
+        if(!level.isInWorldBounds(pos)||!level.hasChunkAt(pos))return hits;
+        var state=level.getBlockState(pos);
+        for(var direction:Direction.values())if(PrismSpectrum.accepts(state,direction.getOpposite())){
+            int strength=receiverPath(level,pos,direction,null);
+            for(var offset:new Direction[]{Direction.WEST,Direction.NORTH})
+                strength=Math.max(strength,receiverPath(level,pos.relative(offset),direction,offset.getAxis()));
+            if(strength>0)hits.add(new PrismSpectrum.Hit(pos,direction.getOpposite(),PrismSpectrum.WHITE,strength));
+        }
+        return java.util.List.copyOf(hits);
+    }
     private static int receiverPath(Level l,BlockPos p,Direction direction,Direction.Axis partnerAxis){
         for(int d=1;d<=RANGE;d++){
             var q=p.relative(direction.getOpposite(),d);if(!l.isInWorldBounds(q)||!l.hasChunkAt(q))return 0;
@@ -135,7 +162,7 @@ public final class LensBeam {
             if(lens(s)){
                 if(partnerAxis!=null&&(!s.getValue(GravitationalLensBlock.MOUNTED)||s.getValue(GravitationalLensBlock.AXIS)!=partnerAxis))return 0;
                 for(int i=1;i<d;i++)if(!pass(l,q.relative(direction,i),s))return 0;
-                return Math.max(0,emitted(l,q,direction)-d);
+                return attenuate(emitted(l,q,direction),d);
             }
             if(!empty(l,q)&&!post(s))return 0;
         }
@@ -148,7 +175,7 @@ public final class LensBeam {
             if(lens(s)){
                 if(partnerAxis!=null&&(!s.getValue(GravitationalLensBlock.MOUNTED)||s.getValue(GravitationalLensBlock.AXIS)!=partnerAxis))return 0;
                 for(int i=1;i<=d;i++)if(!pass(l,q.relative(direction,i),s))return 0;
-                return Math.max(0,emitted(l,q,direction)-d);
+                return attenuate(emitted(l,q,direction),d);
             }
             if(!empty(l,q)&&!post(s))return 0;
         }

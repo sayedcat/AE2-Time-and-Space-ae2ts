@@ -7,11 +7,7 @@ navigation:
 
 # AE2TS
 
-[单晶硅](monocrystalline_silicon.md)
-
 [ME标准波函数发生单元](me_standard_wave_function_generator.md)
-
-[ME标准示波器](me_standard_oscilloscope.md)
 
 [传送履带](conveyor_belt.md)
 
@@ -44,6 +40,8 @@ navigation:
 ## 资源与网络
 
 [尤克特拉希尔](yggdrasil.md)
+
+[超时空控制器](spacetime_controller.md)
 
 [超时空库存管理终端](inventory_terminal.md)
 
@@ -81,22 +79,17 @@ navigation:
 
 [引力探针](gravity_probe.md)
 
-[无限原力](infinite_force.md)
-
 [超时空旅行甲胄](travel_armor.md)
 
 [光导纤维](optical_fibers.md)
 
 [透镜与母岩转换](lenses.md)
 
-[光电照射结构](photoelectric_controller.md)
-
 [分子剪刀](molecular_scissors.md)
 
 [宇宙接收天眼](cosmic_eye.md)
 
 [宇称左螺旋](parity_left_helix.md)
-
 
 [消逝指北针](vanishing_compass.md)
 

@@ -1,0 +1,21 @@
+{
+  "type": "ae2ts:hollow_dimension",
+  "inputs": [
+    { "#t": "ae2:i", "id": "minecraft:oak_sapling", "#": 64 },
+    { "#t": "ae2:i", "id": "ae2ts:stellar_pulsation", "#": 256 },
+    { "#t": "ae2:i", "id": "ae2ts:time_storage_component_long_max", "#": 256 },
+    { "#t": "ae2:i", "id": "ae2ts:euler_supercomputing_cube", "#": 16 },
+    { "#t": "ae2:i", "id": "ae2ts:zhongtian_assembly_unit", "#": 32 },
+    { "#t": "ae2:i", "id": "ae2ts:alpha_positive_particle", "#": 4096 },
+    { "#t": "ae2:i", "id": "ae2ts:beta_negative_particle", "#": 4096 },
+    { "#t": "ae2:i", "id": "ae2ts:time_constraint_cube", "#": 65536 },
+    { "#t": "ae2:i", "id": "ae2ts:space_constraint_cube", "#": 65536 },
+    { "#t": "ae2:i", "id": "ae2ts:spacetime_constraint_cube", "#": 65536 },
+    { "#t": "ae2ts:time", "#": 4194304000 }
+  ],
+  "outputs": [
+    { "#t": "ae2:i", "id": "ae2ts:yggdrasil_sapling", "#": 1 }
+  ],
+  "ticks": 1,
+  "ae_energy": 0
+}

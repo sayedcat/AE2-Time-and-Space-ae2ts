@@ -4,7 +4,6 @@ import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
-import org.ae2ts.ae2ts.Ae2ts;
 import org.ae2ts.ae2ts.block.*;
 import org.ae2ts.ae2ts.provider.*;
 
@@ -14,22 +13,12 @@ public final class FactoryStructure {
             return origin.relative(facing.getCounterClockWise(),x).relative(facing.getOpposite(),depth).above(y);
         }
     }
-    private static List<Cell> cells;
-    public static List<Cell> cells(){
-        if(cells!=null)return cells;
-        var result=new ArrayList<Cell>(343);
-        for(int y=0;y<7;y++)for(int d=0;d<7;d++)for(int x=-3;x<=3;x++){
-            Block block;
-            if(y==0&&d==0&&x==0)block=SpacetimeFactoryNucleusRegistration.BLOCK.get();
-            else if(y==0&&d==0&&x==1)block=ConjugatePatternProviderRegistration.BLOCK.get();
-            else if(y==0||y==6||(Math.abs(x)==3&&(d==0||d==6)))block=ConstraintCubeRegistration.TIME.get();
-            else if(Math.abs(x)==3||d==0||d==6)block=PolishedCrystalRegistration.GLASS_BLOCK.get();
-            else if(x%2==0&&d%2==1)block=((x+2)/2+(d-1)/2)%2==0?Ae2ts.TIME_CRYSTAL_BLOCK.get():LuxCrystalBlockRegistration.BLOCK.get();
-            else block=Blocks.AIR;
-            result.add(new Cell(x,y,d,block));
-        }
-        return cells=List.copyOf(result);
+    private static final class Blueprint {
+        static final List<Cell> CELLS = SevenCubeBlueprint.read("factory_nucleus", 0,
+                SpacetimeFactoryNucleusRegistration.BLOCK.get()).stream()
+                .map(c -> new Cell(c.x(), c.y(), c.depth(), c.block())).toList();
     }
+    public static List<Cell> cells(){ return Blueprint.CELLS; }
     public static Map<Block,Integer> materials(){
         var result=new LinkedHashMap<Block,Integer>();
         for(var cell:cells())if(cell.block()!=Blocks.AIR)result.merge(cell.block(),1,Integer::sum);

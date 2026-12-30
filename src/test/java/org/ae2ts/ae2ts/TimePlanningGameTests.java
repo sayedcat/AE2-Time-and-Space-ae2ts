@@ -137,35 +137,36 @@ public final class TimePlanningGameTests {
         for(long n:new long[]{1,2,10,101})same(h,new ExactCraftingPlanner(inherited).plan(DIAMOND,ExactCount.of(n)),new ExactCraftingPlanner(inherited,true).plan(DIAMOND,ExactCount.of(n)));
         h.succeed();
     }
-    @GameTest(template="empty",timeoutTicks=240)
+    @GameTest(template="empty",batch="time_planning_array",timeoutTicks=480)
     public static void networkRoutesOnlyWithOnlineArrayAndCancellationWorks(GameTestHelper h) {
-        var level=h.getLevel();var origin=h.absolutePos(new BlockPos(40,4,40));
-        for(var cell:RecursiveTimeEntropyBlueprint.cells()) {
-            var at=origin.offset(cell.offset());level.setChunkForced(at.getX()>>4,at.getZ()>>4,true);level.getChunkAt(at);
+        var level=h.getLevel();var origin=h.absolutePos(new BlockPos(192,100,192));
+        var state=AccessPortRegistration.TIME_CUBE.block().get().defaultBlockState().setValue(AccessPortBlock.FACING,net.minecraft.core.Direction.UP);
+        var chunks=new HashSet<net.minecraft.world.level.ChunkPos>();
+        for(var cell:RecursiveTimeEntropyBlueprint.cells(state)) {
+            var chunk=new net.minecraft.world.level.ChunkPos(origin.offset(cell.offset()));
+            if(chunks.add(chunk)){level.setChunkForced(chunk.x,chunk.z,true);level.getChunk(chunk.x,chunk.z);}
         }
-        level.setBlock(origin,AccessPortRegistration.TIME_CUBE.block().get().defaultBlockState(),2);
-        for(var cell:RecursiveTimeEntropyBlueprint.cells())level.setBlock(origin.offset(cell.offset()),cell.block().defaultBlockState(),2);
-        var center=TimeCoreAssembly.center(origin);
-        for(int x=-3;x<=3;x++)for(int y=-3;y<=3;y++)for(int z=-3;z<=3;z++)level.setBlock(center.offset(x,y,z),TimeCubeAssembly.referenceBlock(x,y,z).defaultBlockState(),2);
-        level.setBlock(origin.east(),AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState(),3);
-        h.runAtTickTime(5,()-> {
-            var port=(AccessPortBlockEntity)level.getBlockEntity(origin);
-            if(!port.mainNode().isReady())port.mainNode().create(level,origin);
-            var energy=(appeng.api.networking.IInWorldGridNodeHost)level.getBlockEntity(origin.east());
-            var node=energy.getGridNode(net.minecraft.core.Direction.WEST);
-            if(node!=null&&port.mainNode().getNode().getConnections().isEmpty())
-                appeng.api.networking.GridHelper.createConnection(port.mainNode().getNode(),node);
-        });
+        level.setBlock(origin,state,2);
+        for(var cell:RecursiveTimeEntropyBlueprint.cells(state))level.setBlock(origin.offset(cell.offset()),cell.block().defaultBlockState(),2);
+        var controller=(AccessPortBlockEntity)level.getBlockEntity(origin);
+        var center=RecursiveTimeEntropyBlueprint.rear(controller);
+        level.setBlock(center,TimeCoreRegistration.REVERSAL.block().get().defaultBlockState(),3);
+        controller.modules.setItem(0,new net.minecraft.world.item.ItemStack(TimeUnitRegistration.MEMORY.item().get(),12));
+        controller.modules.setItem(1,new net.minecraft.world.item.ItemStack(TimeUnitRegistration.PARALLEL.item().get(),10));
+        controller.modules.setItem(3,new net.minecraft.world.item.ItemStack(TimeUnitRegistration.ENTROPY_REDUCTION.item().get(),50));
+        controller.setSwitchedOn(true);
+        level.setBlock(center.below(),AEBlocks.INTERFACE.block().defaultBlockState(),3);
+        level.setBlock(center.below(2),AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState(),3);
         h.runAtTickTime(100,()-> {
             var port=(AccessPortBlockEntity)level.getBlockEntity(origin);port.refreshCubeAnimation();port.craftingCpu().refresh();
-            for(var cell:RecursiveTimeEntropyBlueprint.cells()) {
+            for(var cell:RecursiveTimeEntropyBlueprint.cells(state)) {
                 var at=origin.offset(cell.offset());
-                if(!level.hasChunkAt(at)||!level.getBlockState(at).is(cell.block())) {
+                if(!level.hasChunkAt(at)||!RecursiveTimeEntropyBlueprint.matches(level.getBlockState(at),cell,state)) {
                     h.fail("Shell mismatch "+cell.offset()+": "+level.getBlockState(at)+", loaded="+level.hasChunkAt(at));return;
                 }
             }
             var grid=port.mainNode().getGrid();
-            h.assertTrue(port.deviceOnline()&&TimeArrayCraftingCpu.presentOn(grid),"Real array must be online: shell="+port.isShellComplete()+", cube="+TimeCubeAssembly.complete(level,origin)+", connections="+port.mainNode().getNode().getConnections().size()+", nodeOnline="+port.mainNode().getNode().isOnline());
+            h.assertTrue(port.deviceOnline()&&TimeArrayCraftingCpu.presentOn(grid),"Real array must be online: shell="+port.isShellComplete()+", modules="+port.modulesReady()+", connections="+port.mainNode().getNode().getConnections().size()+", nodeOnline="+port.mainNode().getNode().isOnline());
             var recipe=pattern(h,List.of(stack(IRON,1)),List.of(stack(DIAMOND,1)));
             grid.getCraftingService().addGlobalCraftingProvider(new ICraftingProvider(){
                 public List<IPatternDetails> getAvailablePatterns(){return List.of(recipe);}
@@ -179,7 +180,7 @@ public final class TimePlanningGameTests {
                 public long extract(AEKey k,long n,Actionable a,IActionSource s){long taken=Math.min(n,inventory.get(k));if(a==Actionable.MODULATE)inventory.remove(k,taken);return taken;}
                 public void getAvailableStacks(KeyCounter out){out.addAll(inventory);}
             }));
-            var src=new appeng.me.helpers.MachineSource(port);
+            var src=new appeng.me.helpers.MachineSource((appeng.blockentity.misc.InterfaceBlockEntity)level.getBlockEntity(center.below()));
             var service=grid.getCraftingService();
             var cancel=service.beginCraftingCalculation(level,()->src,DIAMOND,1,CalculationStrategy.REPORT_MISSING_ITEMS);
             cancel.cancel(true);h.assertTrue(cancel.isCancelled(),"Cancelled before snapshot");
@@ -203,6 +204,12 @@ public final class TimePlanningGameTests {
                         }finally {buffer.release();}
                         var expected=new ExactCraftingPlanner(source(h,List.of(recipe),Map.of(IRON,100L))).plan(DIAMOND,ExactCount.of(10));
                         h.assertTrue(expected.bytes().asLong().orElseThrow()==plan.bytes(),"Execution memory parity");
+                        var submitted=service.submitJob(plan,null,port.craftingCpu().cluster,false,src);
+                        h.assertTrue(submitted.successful()&&inventory.get(IRON)==90,"Real array reserves exactly ten ingots");
+                        var task=port.craftingCpu().tasks().getFirst().cluster;
+                        task.cancelJob();
+                        task.craftingLogic.storeItems();
+                        h.assertTrue(inventory.get(IRON)==100&&!task.isBusy(),"Cancelled order restores all reserved ingots");
                         smaller[0]=TimePlanning.submit(grid,src,level,DIAMOND,200,CalculationStrategy.CRAFT_LESS,()->{throw new AssertionError("Unexpected fallback");});
                         checked[0]=true;
                     }
@@ -216,6 +223,7 @@ public final class TimePlanningGameTests {
                     h.assertTrue(nativePlan[0].isDone(),"Native baseline completed");
                     var baseline=(ICraftingPlan)nativePlan[0].get();
                     h.assertTrue(!(baseline instanceof TimePlan)&&baseline.bytes()==future.get().bytes(),"No array uses original AE; actual capacity agrees");
+                    for(var chunk:chunks)level.setChunkForced(chunk.x,chunk.z,false);
                 } catch(java.util.concurrent.ExecutionException|InterruptedException e){throw new IllegalStateException(e);}
             });
         });

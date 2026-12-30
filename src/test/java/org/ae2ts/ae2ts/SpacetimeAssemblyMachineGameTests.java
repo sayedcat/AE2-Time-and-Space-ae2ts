@@ -78,6 +78,43 @@ public final class SpacetimeAssemblyMachineGameTests {
         h.succeed();
     }
     @GameTest(template="empty",timeoutTicks=60)
+    public static void assemblyCapacityAcrossSlotsAutomationAndReload(GameTestHelper h) {
+        var be=place(h);
+        var player=GameTestPlayers.create(h);
+        try {
+            player.setPos(be.getBlockPos().getCenter());
+            var menu=new SpacetimeAssemblyMenu(1,player.getInventory(),be);
+            var client=new SpacetimeAssemblyMenu(2,player.getInventory(),(SpacetimeAssemblyBlockEntity)null);
+            var handler=h.getLevel().getCapability(Capabilities.ItemHandler.BLOCK,be.getBlockPos(),Direction.UP);
+            for(int i=0;i<14;i++){
+                int expected=i<10?8192:1;
+                h.assertTrue(menu.getSlot(i).getMaxStackSize()==expected&&client.getSlot(i).getMaxStackSize()==expected,
+                        "Both menus agree on capacity of slot "+i);
+                if(i<10)h.assertTrue(handler.getSlotLimit(i)==expected,"Automation capacity "+i);
+            }
+            for(int i=0;i<9;i++){
+                var offered=new ItemStack(Items.IRON_INGOT,8193);
+                h.assertTrue(handler.insertItem(i,offered,true).getCount()==1&&handler.getStackInSlot(i).isEmpty(),"Side-effect free simulation");
+                h.assertTrue(handler.insertItem(i,offered,false).getCount()==1&&handler.getStackInSlot(i).getCount()==8192,"Only excess is returned");
+            }
+            menu.setCarried(new ItemStack(Items.IRON_INGOT,64));
+            menu.clicked(0,0,ClickType.PICKUP,player);
+            h.assertTrue(menu.getCarried().getCount()==64,"Full input refuses a manual deposit");
+            be.inventory().extractItem(0,1,false);
+            menu.clicked(0,0,ClickType.PICKUP,player);
+            h.assertTrue(menu.getCarried().getCount()==63,"Only the final missing item was deposited");
+            be.inventory().setStackInSlot(9,new ItemStack(Items.DIAMOND,8192));
+            var registry=h.getLevel().registryAccess();
+            be.loadWithComponents(be.saveWithoutMetadata(registry),registry);
+            for(int i=0;i<10;i++)h.assertTrue(handler.getStackInSlot(i).getCount()==8192,"Full stack survives reload "+i);
+            be.toggleOutputSide(4);
+            h.assertTrue(handler.extractItem(9,8192,false).getCount()==64&&handler.getStackInSlot(9).getCount()==8128,
+                    "One normal stack leaves the output without losing the rest");
+        } finally {h.getLevel().getServer().getPlayerList().remove(player);}
+        h.succeed();
+    }
+
+    @GameTest(template="empty",timeoutTicks=60)
     public static void menuNineInputsCardsAndSecureSideCommands(GameTestHelper h) {
         var be=place(h);var player=GameTestPlayers.create(h);
         try {

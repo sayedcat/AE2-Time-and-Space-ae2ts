@@ -25,13 +25,15 @@ public final class ParityWatchAreas extends SavedData {
     private int randomPreset;
     private record TargetKey(ResourceLocation dimension,BlockPos pos){}
     private final Map<TargetKey,Integer> targetIndex=new HashMap<>();
+    private final Map<ResourceLocation,Map<net.minecraft.world.level.ChunkPos,Map<BlockPos,Integer>>> targetChunks=new HashMap<>();
     private final Map<ResourceLocation,List<Area>> dimensionIndex=new HashMap<>();
     private boolean indexed;
     private void invalidate(){indexed=false;}
-    private void index(){if(indexed)return;targetIndex.clear();dimensionIndex.clear();for(var a:areas){if(a.target)targetIndex.merge(new TargetKey(a.dimension,a.min),a.rate,Math::max);else dimensionIndex.computeIfAbsent(a.dimension,k->new ArrayList<>()).add(a);}indexed=true;}
+    private void index(){if(indexed)return;targetIndex.clear();targetChunks.clear();dimensionIndex.clear();for(var a:areas){if(a.target){targetIndex.merge(new TargetKey(a.dimension,a.min),a.rate,Math::max);targetChunks.computeIfAbsent(a.dimension,k->new HashMap<>()).computeIfAbsent(new net.minecraft.world.level.ChunkPos(a.min),k->new HashMap<>()).merge(a.min,a.rate,Math::max);}else dimensionIndex.computeIfAbsent(a.dimension,k->new ArrayList<>()).add(a);}indexed=true;}
     public List<Area> areas(ResourceLocation dimension){index();return dimensionIndex.getOrDefault(dimension,List.of());}
     public static ParityWatchAreas get(ServerLevel level){return level.getServer().overworld().getDataStorage().computeIfAbsent(FACTORY,"ae2ts_parity_areas");}
     public List<Area> areas(){return List.copyOf(areas);}
+    public Map<BlockPos,Integer> targets(ResourceLocation dimension,net.minecraft.world.level.ChunkPos chunk){index();return java.util.Collections.unmodifiableMap(targetChunks.getOrDefault(dimension,Map.of()).getOrDefault(chunk,Map.of()));}
     public int randomPreset(){return randomPreset;}
     public void randomPreset(int value){if(value>=0&&value<RANDOM_RATES.length){randomPreset=value;setDirty();}}
     public static CompoundTag data(ItemStack stack){return stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();}
@@ -61,7 +63,7 @@ public final class ParityWatchAreas extends SavedData {
         int n=nextId(id);areas.add(new Area(id,n,dim,min,max,1,false));t.remove("First");t.remove("FirstDimension");data(stack,t);mirror(stack);return "已保存区域"+n;
     }
     private int nextId(UUID id){return areas.stream().filter(a->a.watch.equals(id)).mapToInt(Area::id).max().orElse(0)+1;}
-    public int targetRate(ServerLevel level,BlockPos pos){index();return targetIndex.getOrDefault(new TargetKey(level.dimension().location(),pos),1);}
+    public int targetRate(ServerLevel level,BlockPos pos){index();var dimension=level.dimension().location();int rate=targetIndex.getOrDefault(new TargetKey(dimension,pos),1);for(var area:areas(dimension))if(area.contains(pos))rate=Math.max(rate,area.rate);return rate;}
     public int randomRate(ServerLevel level,BlockPos pos){int result=RANDOM_RATES[randomPreset];var dim=level.dimension().location();for(var a:areas(dim))if(a.contains(pos))result=Math.max(result,a.rate);return result;}
     public static ParityWatchAreas load(CompoundTag tag,HolderLookup.Provider registries){var s=new ParityWatchAreas();s.randomPreset=Math.clamp(tag.getInt("RandomPreset"),0,4);var list=tag.getList("Areas",Tag.TAG_COMPOUND);for(int i=0;i<list.size();i++)try{s.areas.add(Area.read(list.getCompound(i)));}catch(RuntimeException ignored){}return s;}
     @Override public CompoundTag save(CompoundTag tag,HolderLookup.Provider registries){tag.putInt("RandomPreset",randomPreset);var list=new ListTag();for(var a:areas)list.add(a.tag());tag.put("Areas",list);return tag;}
