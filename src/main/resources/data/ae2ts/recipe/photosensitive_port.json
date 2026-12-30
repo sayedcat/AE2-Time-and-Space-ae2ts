@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["GPG", "LDL", "TCT"],
+  "key": {
+    "G": { "item": "ae2ts:shimmering_glass" },
+    "P": { "item": "ae2ts:triangular_prism" },
+    "L": { "item": "ae2ts:lux_crystal" },
+    "D": { "item": "minecraft:daylight_detector" },
+    "T": { "item": "ae2ts:time_ingot" },
+    "C": { "item": "ae2:logic_processor" }
+  },
+  "result": { "id": "ae2ts:photosensitive_port", "count": 4 }
+}

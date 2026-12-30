@@ -34,8 +34,9 @@ public final class SchedulerPlacementGameTests {
                     var preview = SchedulerPlacement.fromCorner(id, facing, corner, forward);
                     var box = preview.box();
                     h.assertTrue(box.equals(bounds.move(preview.target().origin())), "Build and preview agree");
-                    h.assertTrue(preview.target().facing() == (id == 1 ? Direction.NORTH : facing),
-                            "Only the spatial array ignores orientation");
+                    boolean fixed = id == 1 || id == 7 || id == 8 || id == 9;
+                    h.assertTrue(SchedulerCatalog.hasFacing(id) != fixed
+                            && preview.target().facing() == (fixed ? Direction.NORTH : facing), "Fixed vs rotating layout " + id);
                     h.assertTrue(box.minY == corner.getY() && box.contains(corner.getCenter()), "Marker in bottom layer");
                     h.assertTrue(!box.contains(corner.relative(forward.getOpposite()).getCenter())
                             && !box.contains(corner.relative(forward.getClockWise()).getCenter()), "Near corner");

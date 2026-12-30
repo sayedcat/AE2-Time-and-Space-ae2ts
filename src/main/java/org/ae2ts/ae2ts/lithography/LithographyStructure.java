@@ -11,7 +11,7 @@ public final class LithographyStructure {
   public boolean contains(BlockPos p){return cells().stream().anyMatch(c->at(c.pos()).equals(p));}
  }
  public static List<SchedulerCatalog.Cell> cells(){return SchedulerCatalog.entries().stream().filter(e->e.name().equals("光刻机")).findFirst().orElseThrow().cells();}
- private static BlockPos inputOffset(){return cells().stream().filter(c->c.state().is(org.ae2ts.ae2ts.Ae2ts.SHIMMERING_BLOCK.get())).findFirst().orElseThrow().pos();}
+ public static BlockPos inputOffset(){return cells().stream().filter(c->c.state().is(org.ae2ts.ae2ts.Ae2ts.SHIMMERING_BLOCK.get())).findFirst().orElseThrow().pos();}
  public static boolean matches(Level l,BlockPos origin,Direction f){
   for(var c:cells()){
    var p=origin.offset(SchedulerCatalog.orient(c.pos(),f));

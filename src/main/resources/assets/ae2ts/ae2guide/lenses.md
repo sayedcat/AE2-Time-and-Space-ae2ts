@@ -8,6 +8,7 @@ item_ids:
   - ae2ts:shimmering_lens
   - ae2ts:shimmering_support
   - ae2ts:triangular_prism
+  - ae2ts:photosensitive_port
 ---
 
 # 透镜与母岩转换
@@ -41,6 +42,10 @@ item_ids:
 晶格能 E＝h×ν×浮光强度，h固定为0.01，E单位为J。ν直接使用上述基础单位下的数值800/700/600/500/400。赤、黄、绿、蓝、紫每单位浮光强度分别对应8、7、6、5、4 J；例如强度16的赤光为128 J。晶格能随当前强度计算，传播衰减或端口汇集后同步变化；暂未定义能量存储、消耗或FE转换。
 
 ## 感光端口汇集
+
+<Recipe id="ae2ts:photosensitive_port" />
+
+每次合成 4 个感光端口，正好够搭建一座波函数发生中心或一座总长 4 格的激光加工工厂。端口默认处于感光模式。潜行时用扳手右键端口，可在感光、接入和输出模式之间切换。
 
 [波函数发生中心](me_standard_wave_function_generator.md)成型后，三个输入端口保留所有频段并合计强度，背面端口输出所选频率的光。下述优先级适用于普通端口。
 

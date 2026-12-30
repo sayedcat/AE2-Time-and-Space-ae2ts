@@ -19,6 +19,7 @@ public final class SchedulerMaterials implements AutoCloseable {
     private final boolean creative;
     private final Map<Item,List<ItemStack>> held=new LinkedHashMap<>();
     private final Map<Item,Integer> consumed=new HashMap<>();
+    private final Map<Item,Integer> reserved=new HashMap<>();
     private final Set<ItemStack> inventoryStacks=Collections.newSetFromMap(new IdentityHashMap<>());
     private SchedulerMaterials(ServerPlayer player,IGrid grid,WirelessAccessPointBlockEntity access){
         this.player=player;creative=player.getAbilities().instabuild;storage=grid==null?null:grid.getStorageService().getInventory();source=IActionSource.ofPlayer(player,access);
@@ -50,9 +51,17 @@ public final class SchedulerMaterials implements AutoCloseable {
             int inBag=(int)Math.min(need.getValue(),p.getInventory().items.stream().filter(s->s.is(need.getKey())).mapToLong(ItemStack::getCount).sum());
             int n=inBag;
             if(grid!=null&&n<need.getValue())n+=(int)Math.min(need.getValue()-n,reservation.storage.extract(AEItemKey.of(need.getKey()),need.getValue()-n,Actionable.SIMULATE,reservation.source));
-            if(!partial&&n<need.getValue()){message(p,"materials");return null;}wanted.put(need.getKey(),n);
+            if(!partial && n<need.getValue()){
+                shortage(p,need.getKey(),need.getValue()-n);
+                return null;
+            }
+            wanted.put(need.getKey(),n);
         }
-        if(partial&&wanted.values().stream().noneMatch(n->n>0)){message(p,"materials");return null;}
+        if(partial&&wanted.values().stream().noneMatch(n->n>0)){
+            var first=needs.entrySet().iterator().next();
+            shortage(p,first.getKey(),first.getValue());
+            return null;
+        }
         try{
             for(var need:wanted.entrySet()){
                 int left=need.getValue();var stacks=new ArrayList<ItemStack>();reservation.held.put(need.getKey(),stacks);
@@ -61,12 +70,17 @@ public final class SchedulerMaterials implements AutoCloseable {
                     long got=reservation.storage.extract(AEItemKey.of(need.getKey()),left,Actionable.MODULATE,reservation.source);
                     while(got>0){int n=(int)Math.min(64,got);stacks.add(new ItemStack(need.getKey(),n));got-=n;left-=n;}
                 }
-                if(left>0){reservation.close();message(p,"materials");return null;}
+                if(left>0){reservation.close();shortage(p,need.getKey(),left);return null;}
+                reservation.reserved.put(need.getKey(),need.getValue());
             }
             p.getInventory().setChanged();return reservation;
         }catch(RuntimeException e){reservation.close();throw e;}
     }
-    public int available(Item item){return creative?Integer.MAX_VALUE:held.getOrDefault(item,List.of()).stream().mapToInt(ItemStack::getCount).sum()-consumed.getOrDefault(item,0);}
+    private static void shortage(ServerPlayer p,Item item,int missing){
+        p.displayClientMessage(Component.literal("还缺 ").append(item.getDescription()).append(" × "+missing)
+                .withStyle(net.minecraft.ChatFormatting.RED),true);
+    }
+    public int available(Item item){return creative?Integer.MAX_VALUE:reserved.getOrDefault(item,0)-consumed.getOrDefault(item,0);}
     public void placed(Item item){if(!creative)consumed.merge(item,1,Integer::sum);}
     @Override public void close(){
         for(var entry:held.entrySet()){
@@ -78,9 +92,8 @@ public final class SchedulerMaterials implements AutoCloseable {
                 if(!stack.isEmpty()&&!player.getInventory().add(stack))player.drop(stack,false);
             }
         }
-        held.clear();consumed.clear();inventoryStacks.clear();player.getInventory().setChanged();
+        held.clear();reserved.clear();consumed.clear();inventoryStacks.clear();player.getInventory().setChanged();
     }
-    private static void message(ServerPlayer p,String key){p.displayClientMessage(Component.translatable(key.equals("materials")?"message.ae2ts.array.materials":"message.ae2ts.scheduler."+key),true);}
 }
 
 
