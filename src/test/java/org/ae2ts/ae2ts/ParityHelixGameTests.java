@@ -23,10 +23,14 @@ public final class ParityHelixGameTests {
   var player=GameTestPlayers.create(h);player.setGameMode(GameType.CREATIVE);player.setPos(origin.getCenter());
   try{
    player.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(ModItem.STRUCTURE_SCHEDULER.get()));
+   SchedulerSelection.save(player.getMainHandItem(),3,Direction.EAST);
+   player.setShiftKeyDown(true);
    var context=new UseOnContext(player,InteractionHand.MAIN_HAND,new BlockHitResult(origin.getCenter(),Direction.UP,origin,false));
    h.assertTrue(player.getMainHandItem().useOn(context)==InteractionResult.CONSUME,"Real scheduler item route builds new multiblock");
    h.assertTrue(ParityHelixStructure.inspect(level,origin).formed(),"Real full eight-arm galaxy forms");
-   var state=level.getBlockState(origin);level.setBlock(origin,state.setValue(ParityLeftHelixHubBlock.FACING,Direction.EAST),3);
+   var state=level.getBlockState(origin);
+   h.assertTrue(state.getValue(ParityLeftHelixHubBlock.FACING)==Direction.NORTH,"Preplaced controller facing preserved");
+   level.setBlock(origin,state.setValue(ParityLeftHelixHubBlock.FACING,Direction.EAST),3);
    h.assertTrue(ParityHelixStructure.inspect(level,origin).formed(),"Controller front orientation does not rotate world-axis blueprint");
    player.setGameMode(GameType.SURVIVAL);player.getInventory().clearContent();
    var cell=ParityHelixStructure.cells().getFirst();var missing=origin.offset(cell.offset());level.setBlock(missing,Blocks.AIR.defaultBlockState(),3);

@@ -9,6 +9,11 @@ import org.ae2ts.ae2ts.crafting.amount.ExactCpuJob;
 public final class ImmediateOrderContext {
     private static final ThreadLocal<UUID> OWNER = new ThreadLocal<>();
     public static UUID owner(){return OWNER.get();}
+    public static <T> T dispatch(UUID owner, Object provider, appeng.api.crafting.IPatternDetails pattern,
+            appeng.api.stacks.KeyCounter[] unit, long copies, Supplier<T> action) {
+        return dispatch(owner, () -> org.ae2ts.ae2ts.crafting.amount.PlannerDelivery.observe(
+                owner, provider, pattern, unit, copies, action));
+    }
     public static <T> T dispatch(UUID owner,Supplier<T> action){
         var previous=OWNER.get();
         try{if(owner==null)OWNER.remove();else OWNER.set(owner);return action.get();}

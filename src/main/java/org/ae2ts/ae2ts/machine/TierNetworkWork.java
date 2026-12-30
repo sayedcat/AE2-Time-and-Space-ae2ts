@@ -18,6 +18,7 @@ public final class TierNetworkWork {
     private static final class Task {
         UUID owner;
         ResourceLocation recipe;long remaining;int side,left,total;double energy;long timePaid;
+        String equation="";
         final KeyCounter materials=new KeyCounter(),output=new KeyCounter(),activeMaterials=new KeyCounter();
     }
     private final int tier;
@@ -27,6 +28,7 @@ public final class TierNetworkWork {
     private record TaskKey(ResourceLocation recipe,UUID owner){}
     private final LinkedHashMap<TaskKey,Task> tasks=new LinkedHashMap<>();
     private final KeyCounter returns=new KeyCounter();
+    private static final Map<TierRecipeCatalog.Entry,String> EQUATIONS=Collections.synchronizedMap(new WeakHashMap<>());
     public TierNetworkWork(int tier){this.tier=tier;}
     public boolean hasContents(){return !tasks.isEmpty()||!returns.isEmpty();}
     public long taskLimit(){return MachineTier.tasks(tier);}
@@ -55,6 +57,10 @@ public final class TierNetworkWork {
     }
     public void settleInternal(BlockEntity host,appeng.api.networking.IGrid grid,IActionSource source,
             java.util.function.ToLongFunction<GenericStack> deliver) {
+        settleInternal(host,grid,source,deliver,TierRecipeCatalog.byId(host.getLevel()));
+    }
+    public void settleInternal(BlockEntity host,appeng.api.networking.IGrid grid,IActionSource source,
+            java.util.function.ToLongFunction<GenericStack> deliver,Map<ResourceLocation,TierRecipeCatalog.Entry> catalog) {
         var network=grid.getStorageService().getInventory();
         MEStorage storage=new MEStorage(){
             public net.minecraft.network.chat.Component getDescription(){return net.minecraft.network.chat.Component.literal("CPU internal settlement");}
@@ -62,19 +68,45 @@ public final class TierNetworkWork {
             public long insert(AEKey key,long amount,Actionable mode,IActionSource ignored){return mode==Actionable.SIMULATE?0:deliver.applyAsLong(new GenericStack(key,amount));}
             public long extract(AEKey key,long amount,Actionable mode,IActionSource ignored){return network.extract(key,amount,mode,source);}
         };
-        var catalog=TierRecipeCatalog.byId(host.getLevel());int budget=256;
+        int budget=256;long deadline=System.nanoTime()+1_000_000L;
         for(var entry:new ArrayList<>(tasks.entrySet())) {
             var task=entry.getValue();
-            while(budget-->0&&advance(host,grid,source,storage,catalog,task,true)) {
+            while(budget-->0&&System.nanoTime()<deadline&&advance(host,grid,source,storage,catalog,task,true)) {
                 if(task.left==0&&task.remaining==0&&task.output.isEmpty()&&task.materials.isEmpty()){tasks.remove(entry.getKey());break;}
             }
             if(task.left==0&&task.remaining==0&&task.output.isEmpty()&&task.materials.isEmpty())tasks.remove(entry.getKey());
-            if(budget<=0)break;
+            if(budget<=0||System.nanoTime()>=deadline)break;
         }
         // Only failed time extraction refunds enter returns; return them to the original network.
         flush(host,returns,network,source);
     }
     public int tier(){return tier;}
+    /** Finish only materials already in this ledger; used when switching old saves to direct mode. */
+    public void settleDirect(BlockEntity host,appeng.api.networking.IGrid grid,IActionSource source,java.util.function.ToLongFunction<GenericStack> deliver,
+            Map<ResourceLocation,TierRecipeCatalog.Entry> catalog){
+        long deadline=System.nanoTime()+1_000_000L;int budget=256;
+        for(var entry:new ArrayList<>(tasks.entrySet())){
+            var task=entry.getValue();var recipe=catalog.get(task.recipe);
+            if(task.remaining>0&&recipe!=null){
+                long count=recipe.available(task.materials,task.remaining);
+                if(count>0){
+                    try{
+                        var products=recipe.products(count);var needed=recipe.allocate(task.materials,count);
+                        for(var e:products)Math.addExact(task.output.get(e.getKey()),e.getLongValue());
+                        for(var e:needed)task.materials.remove(e.getKey(),e.getLongValue());
+                        task.materials.removeZeros();task.remaining-=count;task.output.addAll(products);
+                    }catch(ArithmeticException overflow){/* Preserve custody for cancellation. */}
+                }
+            }
+            task.left=0;task.energy=0;task.timePaid=0;task.activeMaterials.clear();
+            var copy=new KeyCounter();copy.addAll(task.output);
+            for(var e:copy){long accepted=deliver.applyAsLong(new GenericStack(e.getKey(),e.getLongValue()));if(accepted>0)task.output.remove(e.getKey(),accepted);}
+            task.output.removeZeros();
+            if(task.remaining==0&&task.materials.isEmpty()&&task.output.isEmpty())tasks.remove(entry.getKey());
+            host.setChanged();if(--budget<=0||System.nanoTime()>=deadline)break;
+        }
+        flush(host,returns,grid.getStorageService().getInventory(),source);
+    }
     public void releaseInternal(KeyCounter refund){
         for(var t:tasks.values()){
             refund.addAll(t.materials);
@@ -107,14 +139,32 @@ public final class TierNetworkWork {
         return allocation!=null&&same(declared,allocation)?copies:0;
     }
     public boolean accept(BlockEntity host,int side,IPatternDetails pattern,KeyCounter[] inputs){
+        return accept(host,side,pattern,inputs,TierRecipeCatalog.forTier(host.getLevel(),tier));
+    }
+    public static boolean matches(IPatternDetails pattern,TierRecipeCatalog.Entry recipe){
+        try{return patternCopies(pattern,recipe,counter(pattern.getOutputs()))>0;}
+        catch(RuntimeException unsupported){return false;}
+    }
+    // A delivery must be consumed in full. Its total fixes the only possible
+    // number of crafts, including recipes with overlapping alternative inputs.
+    private static long deliveredCopies(TierRecipeCatalog.Entry recipe,KeyCounter actual){
+        try{
+            long total=0,unit=0;
+            for(var e:actual)total=Math.addExact(total,e.getLongValue());
+            for(var input:recipe.inputs())unit=Math.addExact(unit,input.count());
+            return unit>0&&total%unit==0?total/unit:0;
+        }catch(ArithmeticException overflow){
+            return recipe.available(actual,Long.MAX_VALUE);
+        }
+    }
+    public boolean accept(BlockEntity host,int side,IPatternDetails pattern,KeyCounter[] inputs,List<TierRecipeCatalog.Entry> recipes){
         var actual=new KeyCounter();for(var c:inputs)for(var e:c){if(e.getLongValue()<=0||e.getLongValue()>Long.MAX_VALUE-actual.get(e.getKey()))return false;actual.add(e.getKey(),e.getLongValue());}
         var outputs=counter(pattern.getOutputs());
-        var recipes=TierRecipeCatalog.forTier(host.getLevel(),tier);
         // Preserve exact native recipe identity before considering scaled equivalents.
         for(int pass=0;pass<2;pass++)for(var recipe:recipes){
             if(same(outputs,counter(recipe.outputs()))!=(pass==0))continue;
             long ratio=patternCopies(pattern,recipe,outputs);if(ratio==0)continue;
-            long n=recipe.available(actual,Long.MAX_VALUE);if(n==0||n%ratio!=0)continue;
+            long n=deliveredCopies(recipe,actual);if(n<=0||n%ratio!=0)continue;
             var allocation=recipe.allocate(actual,n);if(allocation==null||!same(actual,allocation))continue;
             var owner=org.ae2ts.ae2ts.crafting.ImmediateOrderContext.owner();
             var taskKey=new TaskKey(recipe.id(),owner);
@@ -122,7 +172,9 @@ public final class TierNetworkWork {
             if(old!=null&&n>Long.MAX_VALUE-old.remaining)return false;
             if(old!=null&&actual.keySet().stream().anyMatch(k->actual.get(k)>Long.MAX_VALUE-old.materials.get(k)))return false;
             try{recipe.products(Math.min(n,recipe.maxCopies(tier)));Math.multiplyExact(recipe.time(),Math.min(n,recipe.maxCopies(tier)));}catch(ArithmeticException overflow){return false;}
-            var t=old==null?new Task():old;t.recipe=recipe.id();t.owner=owner;if(old==null)t.side=side;t.remaining+=n;t.materials.addAll(actual);tasks.putIfAbsent(taskKey,t);
+            String equation=equation(recipe,host.getLevel().registryAccess());
+            if(old!=null&&!old.equation.isEmpty()&&!old.equation.equals(equation))return false;
+            var t=old==null?new Task():old;t.recipe=recipe.id();t.equation=equation;t.owner=owner;if(old==null)t.side=side;t.remaining+=n;t.materials.addAll(actual);tasks.putIfAbsent(taskKey,t);
             for(var input:inputs)input.clear();host.setChanged();return true;
         }return false;
     }
@@ -180,21 +232,49 @@ public final class TierNetworkWork {
             flush(host,t.output,storage,source);
             if(!t.output.isEmpty())return false;
         }
-        var r=catalog.get(t.recipe);if(r!=null&&r.tier()>tier)r=null;
+        var r=catalog.get(t.recipe);if(r!=null&&(r.tier()>tier||!t.equation.isEmpty()&&!t.equation.equals(equation(r,host.getLevel().registryAccess()))))r=null;
         if(t.left==0&&t.remaining>0){
             if(r==null)return false;
             long count=Math.min(t.remaining,r.maxCopies(tier));
+            // Expose completed batches instead of reserving millions of copies behind one
+            // enormous energy debt. Never spend more than the selected real recipe requires.
+            if(r.perCopyEnergy()){
+                count=Math.min(count,1024);
+                if(r.energyAE()>0){
+                    double available=grid.getEnergyService().extractAEPower(r.energyAE()*count,Actionable.SIMULATE,PowerMultiplier.CONFIG);
+                    count=Math.min(count,Math.max(1,(long)Math.floor(available/r.energyAE())));
+                }
+                for(var extra:r.fees())count=Math.min(count,storage.extract(extra.what(),Long.MAX_VALUE,Actionable.SIMULATE,source)/extra.amount());
+                if(count==0)return false;
+            }
+            // Start the affordable part of a queued order, retaining the rest for later.
+            if(r.time()>0){
+                count=Math.min(count,Long.MAX_VALUE/r.time());
+                long wanted=count*r.time();
+                long available=storage.extract(TimeKey.INSTANCE,wanted,Actionable.SIMULATE,source);
+                count=Math.min(count,available/r.time());
+                if(count<=0)return false;
+            }
             var needed=r.allocate(t.materials,count);if(needed==null)return false;
             long fee;KeyCounter result;
             try{fee=Math.multiplyExact(r.time(),count);result=r.products(count);}catch(ArithmeticException overflow){return false;}
+            double energy=r.energyAE()*(r.perCopyEnergy()?count:1);
+            if(!Double.isFinite(energy)||energy<0)return false;
+            var paidFees=new KeyCounter();
+            for(var extra:r.fees()){
+                long amount;try{amount=Math.multiplyExact(extra.amount(),count);}catch(ArithmeticException overflow){return false;}
+                long paid=storage.extract(extra.what(),amount,Actionable.MODULATE,source);
+                if(paid>0)paidFees.add(extra.what(),paid);
+                if(paid!=amount){returns.addAll(paidFees);host.setChanged();return false;}
+            }
             if(fee>0){
-                if(storage.extract(TimeKey.INSTANCE,fee,Actionable.SIMULATE,source)!=fee)return false;
+                if(storage.extract(TimeKey.INSTANCE,fee,Actionable.SIMULATE,source)!=fee){returns.addAll(paidFees);return false;}
                 long paid=storage.extract(TimeKey.INSTANCE,fee,Actionable.MODULATE,source);
-                if(paid!=fee){if(paid>0){returns.add(TimeKey.INSTANCE,paid);host.setChanged();}return false;}
+                if(paid!=fee){returns.addAll(paidFees);if(paid>0){returns.add(TimeKey.INSTANCE,paid);host.setChanged();}return false;}
             }
             for(var e:needed)t.materials.remove(e.getKey(),e.getLongValue());
             t.materials.removeZeros();t.remaining-=count;t.total=t.left=r.duration(tier);
-            t.energy=r.energyAE();t.timePaid=fee;t.activeMaterials.clear();t.activeMaterials.addAll(needed);t.output.addAll(result);host.setChanged();
+            t.energy=energy;t.timePaid=fee;t.activeMaterials.clear();t.activeMaterials.addAll(needed);t.activeMaterials.addAll(paidFees);t.output.addAll(result);host.setChanged();
         }
         if(t.left<=0)return false;
         if(t.energy>0){
@@ -207,13 +287,21 @@ public final class TierNetworkWork {
         if(t.left==0){t.timePaid=0;t.activeMaterials.clear();flush(host,t.output,storage,source);}
         return true;
     }
+    private static String equation(TierRecipeCatalog.Entry r,HolderLookup.Provider registries){
+        return EQUATIONS.computeIfAbsent(r,key->{
+            var parts=new ArrayList<String>();
+            for(var in:r.inputs())parts.add(in.count()+":"+in.keys().stream().map(k->k.toTagGeneric(registries).toString()).sorted().toList());
+            var products=r.outputs().stream().map(s->s.amount()+":"+s.what().toTagGeneric(registries)).sorted().toList();
+            return parts+"->"+products+"/"+r.energyAE()+"/"+r.time()+"/"+r.perCopyEnergy()+(r.fees().isEmpty()?"":"/"+r.fees().stream().map(s->s.amount()+":"+s.what().toTagGeneric(registries)).sorted().toList());
+        });
+    }
     private static ListTag write(KeyCounter values,HolderLookup.Provider registry){var list=new ListTag();for(var e:values)list.add(GenericStack.writeTag(registry,new GenericStack(e.getKey(),e.getLongValue())));return list;}
     private static void read(KeyCounter values,ListTag list,HolderLookup.Provider registry){values.clear();for(var raw:list){var s=GenericStack.readTag(registry,(CompoundTag)raw);if(s!=null&&s.amount()>0)values.add(s.what(),s.amount());}}
     public void save(CompoundTag tag,HolderLookup.Provider registry){var data=new CompoundTag();data.putInt("Version",1);data.put("Returns",write(returns,registry));var list=new ListTag();
-        for(var t:tasks.values()){var row=new CompoundTag();row.putString("Recipe",t.recipe.toString());if(t.owner!=null)row.putUUID("Owner",t.owner);row.putLong("Count",t.remaining);row.putInt("Side",t.side);row.putInt("Left",t.left);row.putInt("Total",t.total);row.putDouble("Energy",t.energy);row.putLong("TimePaid",t.timePaid);row.put("ActiveMaterials",write(t.activeMaterials,registry));row.put("Materials",write(t.materials,registry));row.put("Output",write(t.output,registry));list.add(row);}data.put("Tasks",list);tag.put("TierNetworkWork",data);}
+        for(var t:tasks.values()){var row=new CompoundTag();row.putString("Recipe",t.recipe.toString());row.putString("Equation",t.equation);if(t.owner!=null)row.putUUID("Owner",t.owner);row.putLong("Count",t.remaining);row.putInt("Side",t.side);row.putInt("Left",t.left);row.putInt("Total",t.total);row.putDouble("Energy",t.energy);row.putLong("TimePaid",t.timePaid);row.put("ActiveMaterials",write(t.activeMaterials,registry));row.put("Materials",write(t.materials,registry));row.put("Output",write(t.output,registry));list.add(row);}data.put("Tasks",list);tag.put("TierNetworkWork",data);}
     public void load(CompoundTag tag,HolderLookup.Provider registry){clear();var data=tag.getCompound("TierNetworkWork");if(data.getInt("Version")!=1)return;
         read(returns,data.getList("Returns",10),registry);for(var raw:data.getList("Tasks",10)){var row=(CompoundTag)raw;var id=ResourceLocation.tryParse(row.getString("Recipe"));var owner=row.hasUUID("Owner")?row.getUUID("Owner"):null;var key=new TaskKey(id,owner);if(id==null||tasks.containsKey(key)||(long)tasks.size()>=taskLimit())continue;
-            var t=new Task();t.recipe=id;t.owner=owner;t.remaining=Math.max(0,row.getLong("Count"));t.side=row.getInt("Side")==-1?-1:1;t.left=Math.max(0,row.getInt("Left"));t.total=Math.max(t.left,row.getInt("Total"));double e=row.getDouble("Energy");t.energy=Double.isFinite(e)?Math.max(0,e):0;t.timePaid=Math.max(0,row.getLong("TimePaid"));read(t.activeMaterials,row.getList("ActiveMaterials",10),registry);read(t.materials,row.getList("Materials",10),registry);read(t.output,row.getList("Output",10),registry);tasks.put(key,t);}
+            var t=new Task();t.recipe=id;t.equation=row.getString("Equation");t.owner=owner;t.remaining=Math.max(0,row.getLong("Count"));t.side=row.getInt("Side")==-1?-1:1;t.left=Math.max(0,row.getInt("Left"));t.total=Math.max(t.left,row.getInt("Total"));double e=row.getDouble("Energy");t.energy=Double.isFinite(e)?Math.max(0,e):0;t.timePaid=Math.max(0,row.getLong("TimePaid"));read(t.activeMaterials,row.getList("ActiveMaterials",10),registry);read(t.materials,row.getList("Materials",10),registry);read(t.output,row.getList("Output",10),registry);tasks.put(key,t);}
     }
     public void migrate(CompoundTag tag,String prefix,HolderLookup.Provider registry,net.minecraft.world.level.Level level){
         if(tag.contains("TierNetworkWork")){load(tag,registry);return;}clear();if(tag.getInt(prefix+"OrderVersion")!=1)return;

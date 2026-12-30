@@ -11,8 +11,10 @@ import org.ae2ts.ae2ts.substance.TimeKey;
 
 public final class TierRecipeCatalog {
     public record Input(List<AEKey> keys,long count) { public Input{keys=List.copyOf(keys);} }
-    public record Entry(ResourceLocation id,int tier,List<Input> inputs,List<GenericStack> outputs,int ticks,double energyAE,long time){
-        public Entry {energyAE=PowerUnit.FE.convertTo(PowerUnit.AE,MachineRecipeEnergy.reducedFE(PowerUnit.AE.convertTo(PowerUnit.FE,energyAE)));}
+    public record Entry(ResourceLocation id,int tier,List<Input> inputs,List<GenericStack> outputs,int ticks,double energyAE,long time,boolean perCopyEnergy,List<GenericStack> fees){
+        public Entry(ResourceLocation id,int tier,List<Input> inputs,List<GenericStack> outputs,int ticks,double energyAE,long time,boolean perCopyEnergy){this(id,tier,inputs,outputs,ticks,energyAE,time,perCopyEnergy,List.of());}
+        public Entry(ResourceLocation id,int tier,List<Input> inputs,List<GenericStack> outputs,int ticks,double energyAE,long time){this(id,tier,inputs,outputs,ticks,energyAE,time,false);}
+        public Entry {fees=List.copyOf(fees);if(!perCopyEnergy)energyAE=PowerUnit.FE.convertTo(PowerUnit.AE,MachineRecipeEnergy.reducedFE(PowerUnit.AE.convertTo(PowerUnit.FE,energyAE)));}
         public long maxCopies(int target){return MachineTier.maxParallelCopies(tier,target);}
         public int duration(int target){return MachineTier.duration(ticks,tier,target);}
         public KeyCounter allocate(KeyCounter stock,long copies){
@@ -80,18 +82,20 @@ public final class TierRecipeCatalog {
         public KeyCounter products(long copies){var out=new KeyCounter();for(var s:outputs){long n=Math.multiplyExact(s.amount(),copies);Math.addExact(out.get(s.what()),n);out.add(s.what(),n);}return out;}
         public boolean accepts(AEKey key){return inputs.stream().anyMatch(i->i.keys().contains(key));}
     }
-    private record Snapshot(List<?> recipes,List<Entry> entries,List<List<Entry>> tiers,Map<ResourceLocation,Entry> byId){}
+    private record Snapshot(Map<ResourceLocation,RecipeHolder<?>> source,List<Entry> entries,List<List<Entry>> tiers,Map<ResourceLocation,Entry> byId){}
     private static final Map<Level,Snapshot> CACHE=new WeakHashMap<>();
     private static Input input(Ingredient ingredient,long count){return new Input(Arrays.stream(ingredient.getItems()).map(AEItemKey::of).map(k->(AEKey)k).toList(),count);}
     private static Input input(GenericStack stack){return new Input(stack.what() instanceof AEItemKey item?InterfaceRecipeForms.alternatives(item).stream().map(AEItemKey::of).map(k->(AEKey)k).toList():List.of(stack.what()),stack.amount());}
     public static synchronized List<Entry> all(Level level){
         var manager=level.getRecipeManager();
+        // RecipeHolder equality only checks the ID. A reload can change amounts without changing IDs.
+        var source=((org.ae2ts.ae2ts.mixin.InstantRecipeManagerAccessor)manager).ae2ts$instantRecipes();
+        var cached=CACHE.get(level);if(cached!=null&&cached.source()==source)return cached.entries();
         var groups=List.of(manager.getAllRecipesFor(BatchRegistration.TYPE.get()),
                 manager.getAllRecipesFor(org.ae2ts.ae2ts.engraver.TimeEngraverRegistration.RECIPE_TYPE.get()),
                 manager.getAllRecipesFor(org.ae2ts.ae2ts.injector.TimeInjectorRegistration.RECIPE_TYPE.get()),
                 manager.getAllRecipesFor(org.ae2ts.ae2ts.factory.FactoryRegistration.TYPE.get()),
                 manager.getAllRecipesFor(org.ae2ts.ae2ts.hollow.HollowRegistration.TYPE.get()));
-        var cached=CACHE.get(level);if(cached!=null&&cached.recipes().equals(groups))return cached.entries();
         var recipes=groups.stream().flatMap(Collection::stream).toList();
         var out=new ArrayList<Entry>();
         for(var holder:recipes){var r=holder.value();
@@ -105,7 +109,7 @@ public final class TierRecipeCatalog {
         var immutable=List.copyOf(out);var tiers=new ArrayList<List<Entry>>();var byId=new HashMap<ResourceLocation,Entry>();
         for(int tier=1;tier<=5;tier++){final int target=tier;tiers.add(immutable.stream().filter(e->e.tier()<=target).toList());}
         for(var e:immutable)byId.put(e.id(),e);
-        CACHE.put(level,new Snapshot(groups,immutable,List.copyOf(tiers),Map.copyOf(byId)));return immutable;
+        CACHE.put(level,new Snapshot(source,immutable,List.copyOf(tiers),Map.copyOf(byId)));return immutable;
     }
     private static Entry network(ResourceLocation id,int tier,List<GenericStack> inputs,List<GenericStack> outputs,int ticks,double energy){long time=0;for(var s:inputs)if(s.what()==TimeKey.INSTANCE)time=Math.addExact(time,s.amount());return new Entry(id,tier,inputs.stream().filter(s->s.what()!=TimeKey.INSTANCE).map(TierRecipeCatalog::input).toList(),outputs,ticks,energy,time);}
     public static synchronized List<Entry> forTier(Level level,int tier){all(level);return CACHE.get(level).tiers().get(tier-1);}

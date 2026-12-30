@@ -23,6 +23,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ImmediateCraftingCpuMixin implements ImmediateExecutionBridge {
     @Unique private UUID ae2ts$immediateJob;
 
+    // The final output can pass straight to network storage. Count confirmed waiting-list removals,
+    // not insert's return value (zero for a standalone final output).
+    @com.llamalad7.mixinextras.injector.ModifyExpressionValue(method="insert",at=@At(value="INVOKE",
+            target="Lappeng/crafting/inv/ListCraftingInventory;extract(Lappeng/api/stacks/AEKey;JLappeng/api/config/Actionable;)J",
+            ordinal=1),require=0)
+    private long ae2ts$recordReturn(long accepted, appeng.api.stacks.AEKey key, long amount, appeng.api.config.Actionable mode) {
+        if(mode==appeng.api.config.Actionable.MODULATE)
+            org.ae2ts.ae2ts.crafting.amount.PlannerDebug.returned(this,key,accepted);
+        return accepted;
+    }
+
     @Override public void ae2ts$requestImmediateExecution() {
         var logic = (CraftingCpuLogic) (Object) this;
         if (logic.getLastLink() == null || !org.ae2ts.ae2ts.crafting.ImmediateExecutionAccess.allowed(
@@ -54,12 +65,16 @@ public abstract class ImmediateCraftingCpuMixin implements ImmediateExecutionBri
         var array=((org.ae2ts.ae2ts.block.TimeArrayCpuBridge)(Object)((CraftingCpuLogicAccessor)this).ae2ts$getCluster()).ae2ts$arrayHost();
         if(array!=null&&!org.ae2ts.ae2ts.crafting.ArrayDispatchWork.available(array))return false;
         if (ImmediateExecution.holdDispatch(logic, pattern)) return false;
+        var cpu=((CraftingCpuLogicAccessor)this).ae2ts$getCluster();
+        if (org.ae2ts.ae2ts.crafting.AdaptiveBatchDispatch.blocked(cpu,provider,pattern,cpu.getLevel().getGameTime())) return false;
+        var id = logic.getLastLink()==null ? null : logic.getLastLink().getCraftingID();
         var before = ImmediateExecution.beforePush(provider);
         var copy = ImmediateExecution.copyInputs(inputs);
         boolean pushed = org.ae2ts.ae2ts.crafting.ImmediateOrderContext.dispatch(
-                logic.getLastLink()==null?null:logic.getLastLink().getCraftingID(),
+                id, provider, pattern, copy, 1,
                 () -> org.ae2ts.ae2ts.compat.faa.ForgeUpgradeChain.push(logic,
                 () -> original.call(provider, pattern, inputs)));
+        org.ae2ts.ae2ts.crafting.amount.PlannerDebug.route(id,provider,pattern,1,pushed?1:0,pushed?"单份接收":"单份拒收");
         if (pushed) ImmediateExecution.afterPush(logic, pattern, copy, before);
         return pushed;
     }

@@ -1,0 +1,9 @@
+newmtl glass
+Kd 1 1 1
+d 1
+map_Kd ae2ts:block/triangular_prism_glass
+
+newmtl panel
+Kd 1 1 1
+d 1
+map_Kd ae2ts:block/triangular_prism_panel

@@ -22,6 +22,7 @@ final class OmniBatchSupport {
         return com.atir.molecularmanipulator.integration.ae2.MolecularBatchCraftingProvider.supports(p,pattern)?new Matrix(p):p;
     }
     private record Matrix(ICraftingProvider provider) implements EulerBatchDispatch.Receiver {
+        public Object routeKey(){return provider;}
         public List<IPatternDetails> getAvailablePatterns(){return provider.getAvailablePatterns();}
         public boolean isBusy(){return provider.isBusy();}
         public boolean pushPattern(IPatternDetails p,KeyCounter[] in){return provider.pushPattern(p,in);}
@@ -69,7 +70,8 @@ final class OmniBatchSupport {
                         if(!expected.keySet().equals(declared.keySet()))valid=false;for(var e:declared)if(expected.get(e.getKey())!=e.getLongValue())valid=false;
                     }catch(ArithmeticException bad){valid=false;}
                     if(!valid){delivery.reject(OmniBatchDelivery.Rejection.reject(OmniBatchDelivery.RejectReason.UNSUPPORTED_INPUT));return;}
-                    long n=request.craftCount();boolean accepted=ImmediateOrderContext.dispatch(request.craftingJobId(),()->provider instanceof ConjugatePatternProviderLogic p?p.pushCopies(probe.pattern(),unit,n)==0:((SpatialCraftingEngine)provider).pushFullBatch(probe.pattern(),unit,n));
+                    long n=request.craftCount();boolean accepted=ImmediateOrderContext.dispatch(request.craftingJobId(),provider,probe.pattern(),unit,n,
+                            ()->provider instanceof ConjugatePatternProviderLogic p?p.pushCopies(probe.pattern(),unit,n)==0:((SpatialCraftingEngine)provider).pushFullBatch(probe.pattern(),unit,n));
                     if(accepted)delivery.accept(new OmniBatchDelivery.Receipt(OmniBatchDelivery.Ownership.TRANSFERRED_TO_DURABLE_TARGET,OmniBatchDelivery.Backpressure.RECHECK_NEXT_TICK));
                     else delivery.reject(OmniBatchDelivery.Rejection.reject(OmniBatchDelivery.RejectReason.CAPACITY_CHANGED));
                 }
@@ -77,6 +79,7 @@ final class OmniBatchSupport {
         }
     }
     private record Outbound(ICraftingProvider provider,OmniBatchCraftingProvider target) implements EulerBatchDispatch.Receiver {
+        public Object routeKey(){return provider;}
         public List<IPatternDetails> getAvailablePatterns(){return provider.getAvailablePatterns();}
         public boolean isBusy(){return provider.isBusy();}
         public boolean pushPattern(IPatternDetails p,KeyCounter[] in){return provider.pushPattern(p,in);}

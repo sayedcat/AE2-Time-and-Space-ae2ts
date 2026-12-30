@@ -19,8 +19,6 @@ item_ids:
 
 ## 制作
 
-在时间镌刻机中，将引力透镜与空间水晶组合成探头。
-
 <Recipe id="ae2ts:progression/gravity_probe" />
 
 ## 调节等级

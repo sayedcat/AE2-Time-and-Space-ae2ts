@@ -22,7 +22,7 @@ public final class ArrayCraftingTasks {
     public static <V> Set<Map.Entry<IPatternDetails,V>> entries(CraftingCpuLogic logic,Map<IPatternDetails,V> tasks,boolean bulk){
         var access=(CraftingCpuLogicAccessor)logic;
         var host=((TimeArrayCpuBridge)(Object)access.ae2ts$getCluster()).ae2ts$arrayHost();
-        var job=access.ae2ts$getJob();if(host==null||job==null)return tasks.entrySet();
+        var job=access.ae2ts$getJob();if(job==null||!bulk&&host==null)return tasks.entrySet();
         var scan=(bulk?BULK_SCANS:SCANS).computeIfAbsent(job,j->new Scan(tasks));
         // Native jobs only remove completed tasks; compact a mostly stale snapshot.
         if(tasks.size()>scan.keys.size()||tasks.size()<scan.keys.size()/2){scan.keys=List.copyOf(tasks.keySet());scan.cursor=0;}

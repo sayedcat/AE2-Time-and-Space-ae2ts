@@ -1,16 +1,60 @@
 package org.ae2ts.ae2ts.block;
+
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+
 public final class UnificationControllerEntity extends BlockEntity {
- private long checked=Long.MIN_VALUE;private boolean formed;
- public UnificationControllerEntity(BlockPos p,BlockState s){super(UnificationSquareControllerRegistration.ENTITY.get(),p,s);}
- public boolean refreshFormed(){checked=Long.MIN_VALUE;return formed();}
- public boolean formed(){
-  if(level==null)return false;long now=level.getGameTime();if(checked!=Long.MIN_VALUE&&now>=checked&&now-checked<20)return formed;checked=now;
-  formed=true;for(var c:UnificationStructure.cells())if(!c.core()){var p=worldPosition.offset(c.pos()).offset(0,-10,0);if(level.isOutsideBuildHeight(p)||!level.hasChunkAt(p)||!level.getBlockState(p).is(c.block())){formed=false;break;}}return formed;
- }
- public net.minecraft.world.phys.AABB getRenderBoundingBox(){return new net.minecraft.world.phys.AABB(worldPosition).inflate(40);}
+    private boolean formed;
+    private long checked = Long.MIN_VALUE;
+
+    public UnificationControllerEntity(BlockPos p, BlockState s) {
+        super(UnificationSquareControllerRegistration.ENTITY.get(), p, s);
+    }
+
+    // A distant client may see the controller before the far side of the frame arrives.
+    public static void tick(Level level, BlockPos pos, BlockState state, UnificationControllerEntity entity) {
+        entity.formed();
+    }
+
+    public boolean formed() {
+        if (level == null) return false;
+        if (level.isClientSide) return formed;
+        long now = level.getGameTime();
+        if (checked == Long.MIN_VALUE || now < checked || now - checked >= 20) refreshFormed();
+        return formed;
+    }
+
+    public boolean refreshFormed() {
+        if (level == null) return false;
+        if (level.isClientSide) return formed;
+        checked = level.getGameTime();
+        boolean next = UnificationStructure.matches(level, worldPosition);
+        if (next != formed) {
+            formed = next;
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
+        return formed;
+    }
+
+    @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        var tag = new CompoundTag();
+        tag.putBoolean("FrameComplete", formed);
+        return tag;
+    }
+
+    @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        formed = tag.getBoolean("FrameComplete");
+        checked = Long.MIN_VALUE;
+    }
 }
-
-

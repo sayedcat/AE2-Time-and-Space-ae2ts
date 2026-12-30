@@ -36,7 +36,7 @@ final class TimeInterfaceStockInventory extends ConfigInventory {
             }
         };
     }
-    private boolean virtual(int slot) { return !hideProjection && logic.isUnlimited(slot); }
+    boolean virtual(int slot) { return !hideProjection && logic.isUnlimited(slot); }
 
     private long networkAmount(AEKey key, long amount, Actionable mode) {
         if (key == null || amount <= 0 || accessingNetwork || !logic.online() || logic.grid() == null) return 0;

@@ -26,6 +26,7 @@ public final class TimeCollapsePortalBlockEntity extends BlockEntity {
     @Override public void onChunkUnloaded(){if(level!=null)org.ae2ts.ae2ts.dimension.CollapseLight.field(level,worldPosition,false);super.onChunkUnloaded();}
     @Override public void setRemoved(){if(level!=null)org.ae2ts.ae2ts.dimension.CollapseLight.field(level,worldPosition,false);super.setRemoved();}
     private final BitSet consumed = new BitSet();
+    private boolean legacyLayout;
     public TimeCollapsePortalBlockEntity(BlockPos pos, BlockState state) {
         super(TimeCollapsePortalRegistration.ENTITY.get(), pos, state);
         consumed.set(TimeCollapsePortalStructure.CENTER_INDEX);
@@ -52,18 +53,20 @@ public final class TimeCollapsePortalBlockEntity extends BlockEntity {
             if(!item.isAlive()||!item.getItem().is(appeng.core.definitions.AEItems.QUANTUM_ENTANGLED_SINGULARITY.asItem())
                     ||item.getBoundingBox().distanceToSqr(center)>currentRadius*currentRadius)continue;
             if(level.removeBlock(pos,false)) {
-                var remaining=item.getItem().copy();remaining.shrink(1);
-                if(remaining.isEmpty())item.discard();else item.setItem(remaining);
+                var drop=(org.ae2ts.ae2ts.entity.LargeDrop)item;
+                drop.ae2ts$count(drop.ae2ts$count()-1);
+                if(drop.ae2ts$count()==0)item.discard();
             }
             return;
         }
         if (!isFormed()) {
-            for (BlockPos offset : TimeCollapsePortalStructure.OFFSETS) if (!level.hasChunkAt(pos.offset(offset))) return;
+            var offsets = legacyLayout ? TimeCollapsePortalStructure.LEGACY_OFFSETS : TimeCollapsePortalStructure.OFFSETS;
+            for (BlockPos offset : offsets) if (!level.hasChunkAt(pos.offset(offset))) return;
             formationTicks=Math.min(FORMATION_TICKS,formationTicks+1);
             double radius=radius(0);
-            for (int i=0;i<TimeCollapsePortalStructure.OFFSETS.size();i++) {
+            for (int i=0;i<offsets.size();i++) {
                 if (consumed.get(i)) continue;
-                BlockPos offset=TimeCollapsePortalStructure.OFFSETS.get(i);
+                BlockPos offset=offsets.get(i);
                 if (Math.sqrt(offset.distSqr(BlockPos.ZERO))+.15>radius && formationTicks<FORMATION_TICKS) continue;
                 BlockPos target=pos.offset(offset);
                 if (!level.getBlockState(target).equals(TimeCollapsePortalStructure.expected(offset))) { level.removeBlock(pos,false); return; }
@@ -84,9 +87,11 @@ public final class TimeCollapsePortalBlockEntity extends BlockEntity {
     }
     @Override protected void saveAdditional(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
         super.saveAdditional(tag,registries); tag.putInt("FormationTicks",formationTicks); tag.putLongArray("Consumed",consumed.toLongArray());
+        tag.putBoolean("KnotLayout", !legacyLayout);
     }
     @Override protected void loadAdditional(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
         super.loadAdditional(tag,registries); excited=tag.getBoolean("Excited"); formationTicks=Math.max(0,Math.min(FORMATION_TICKS,tag.getInt("FormationTicks"))); consumed.clear(); consumed.or(BitSet.valueOf(tag.getLongArray("Consumed"))); consumed.set(TimeCollapsePortalStructure.CENTER_INDEX);
+        legacyLayout = tag.contains("Consumed") && !tag.getBoolean("KnotLayout");
     }
 }
 

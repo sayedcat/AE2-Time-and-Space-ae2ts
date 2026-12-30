@@ -32,7 +32,8 @@ public final class FactoryGameTests {
     public static void blueprintAllOrientationsAndEveryCellRequired(GameTestHelper h){
         var counts=FactoryStructure.materials();
         h.assertTrue(FactoryStructure.cells().size()==343,"Complete7 cubed blueprint");
-        h.assertTrue(counts.get(ConstraintCubeRegistration.TIME.get())==116&&counts.get(PolishedCrystalRegistration.GLASS_BLOCK.get())==100
+        h.assertTrue(counts.get(ConstraintCubeRegistration.TIME.get())==82&&counts.get(PolishedCrystalRegistration.GLASS_BLOCK.get())==52
+                &&counts.values().stream().mapToInt(Integer::intValue).sum()==235
                 &&counts.get(Ae2ts.TIME_CRYSTAL_BLOCK.get())==25&&counts.get(LuxCrystalBlockRegistration.BLOCK.get())==20,"Exact materials and alternating pillars");
         for(var direction:Direction.Plane.HORIZONTAL){
             var factory=build(h,direction);var level=h.getLevel();var pos=factory.getBlockPos();
@@ -61,7 +62,7 @@ public final class FactoryGameTests {
         var inputs=new KeyCounter();inputs.add(AEItemKey.of(Items.IRON_INGOT),1);
         h.assertFalse(logic.pushPattern(PatternDetailsHelper.decodePattern(patternItem,h.getLevel()),new KeyCounter[]{inputs}),"Original dispatch rejected");
         h.assertTrue(inputs.get(AEItemKey.of(Items.IRON_INGOT))==1,"Rejected push retains input");
-        var corner=new FactoryStructure.Cell(-3,6,6,Blocks.AIR).at(factory.getBlockPos(),factory.facing());
+        var corner=new FactoryStructure.Cell(-2,0,0,Blocks.AIR).at(factory.getBlockPos(),factory.facing());
         h.getLevel().setBlock(corner,Blocks.AIR.defaultBlockState(),3);
         h.assertFalse(logic.refreshFactoryMode(),"Same-tick break restores provider");
         h.assertTrue(logic.getAvailablePatterns().size()==1&&logic.isNetworkBridge()&&logic.hasMachineMarker()&&logic.getReturnInv().getAmount(0)==7,"Patterns, routing configuration, marker and buffer preserved");
@@ -76,9 +77,11 @@ public final class FactoryGameTests {
     @GameTest(template="empty",batch="factory_scheduler",timeoutTicks=80)
     public static void schedulerObstructionsAirGapsMaterialsAndOldSaveMigration(GameTestHelper h){
         var level=h.getLevel();var origin=h.absolutePos(new BlockPos(7,3,7));
+        for(var cell:FactoryStructure.cells())level.setBlock(cell.at(origin,Direction.NORTH),Blocks.AIR.defaultBlockState(),2);
         level.setBlock(origin,SpacetimeFactoryNucleusRegistration.BLOCK.get().defaultBlockState(),3);
         var factory=(FactoryBlockEntity)level.getBlockEntity(origin);var player=GameTestPlayers.create(h);
         try{
+            player.getInventory().clearContent();
             player.setPos(origin.getX()+.5,origin.getY()+.5,origin.getZ()-2);
             var obstacle=new FactoryStructure.Cell(1,1,2,Blocks.STONE).at(origin,Direction.NORTH);level.setBlock(obstacle,Blocks.STONE.defaultBlockState(),3);
             player.getAbilities().instabuild=true;
@@ -98,7 +101,7 @@ public final class FactoryGameTests {
                 int n=entry.getValue();while(n>0){int take=Math.min(n,64);h.assertTrue(player.getInventory().add(new ItemStack(entry.getKey(),take)),"Test material inventory fits");n-=take;}
             }
             h.assertTrue(FactoryScheduler.build(player,factory)&&factory.formed(),"Survival builds complete real factory");
-            h.assertTrue(player.getInventory().items.stream().allMatch(ItemStack::isEmpty),"Only exact required materials consumed");
+            h.assertTrue(player.getInventory().items.stream().allMatch(ItemStack::isEmpty),"Only exact required materials consumed "+player.getInventory().items);
             h.assertTrue(FactoryScheduler.build(player,factory),"Repeated build costs no additional materials");
             var chunk=level.getChunkAt(origin);chunk.removeBlockEntity(origin);
             int recovered=FactoryInvalidation.recover(chunk);

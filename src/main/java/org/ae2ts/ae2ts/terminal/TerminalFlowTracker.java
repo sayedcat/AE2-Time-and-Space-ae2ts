@@ -50,13 +50,23 @@ public final class TerminalFlowTracker {
         WATCHERS.values().removeIf(list->{list.removeIf(ref->ref.get()==null||ref.get()==part);return list.isEmpty();});
     }
     public static void record(NetworkStorage storage,AEKey key,long amount,Actionable mode,IActionSource source,boolean input){
-        if(mode!=Actionable.MODULATE||amount<=0)return;
+        if(mode!=Actionable.MODULATE||amount<=0||WATCHERS.isEmpty())return;
+        publish(storage,key,amount,input,source,null);
+        TerminalFlowLinks.forward(storage,key,amount,input,source,null);
+    }
+    private static final Source VOID_CELL = new Source("extendedae:void_cell", "item.extendedae.void_cell", "", "extendedae:void_cell");
+    public static void generated(NetworkStorage storage,AEKey key,long amount){
+        if(storage==null||amount<=0||WATCHERS.isEmpty())return;
+        publish(storage,key,amount,true,null,VOID_CELL);
+        TerminalFlowLinks.forward(storage,key,amount,true,null,VOID_CELL);
+    }
+    static void publish(NetworkStorage storage,AEKey key,long amount,boolean input,IActionSource action,Source description){
         var list=WATCHERS.get(storage);if(list==null)return;
-        Source description=null;boolean recorded=false;
+        boolean recorded=false;
         for(var ref:list){
             var part=ref.get();
             if(part==null||!part.tracks(storage))continue;
-            if(description==null)description=source(source);
+            if(description==null)description=source(action);
             if(!recorded&&key instanceof appeng.api.stacks.AEItemKey item){
                 ACTIVITY.computeIfAbsent(storage,k->new Activity()).record(item,description,input,amount,part.getLevel().getGameTime());recorded=true;
             }
@@ -75,7 +85,7 @@ public final class TerminalFlowTracker {
         var visual=node==null?null:node.getVisualRepresentation();
         String icon=visual instanceof appeng.api.stacks.AEItemKey item
                 ?BuiltInRegistries.ITEM.getKey(item.getItem()).toString():"";
-        if(be!=null){
+        if(be!=null&&be.getLevel()!=null){
             var pos=be.getBlockPos();
             String side=owner instanceof AEBasePart p?" / "+p.getSide().getName():"";
             var dim=be.getLevel().dimension().location().toString();

@@ -1,0 +1,18 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "assembly",
+  "inputs": [
+    { "ingredient": { "item": "ae2ts:spacetime_controller" }, "count": 1 },
+    { "ingredient": { "item": "ae2ts:laser_emitter" }, "count": 4 },
+    { "ingredient": { "item": "ae2ts:shimmering_block" }, "count": 16 },
+    { "ingredient": { "item": "ae2ts:shimmering_glass" }, "count": 64 },
+    { "ingredient": { "item": "ae2ts:time_constraint_cube" }, "count": 32 },
+    { "ingredient": { "item": "ae2ts:optical_circuit_board" }, "count": 32 },
+    { "ingredient": { "item": "ae2ts:time_processor" }, "count": 16 },
+    { "ingredient": { "item": "ae2:energy_acceptor" }, "count": 4 }
+  ],
+  "result": { "item": { "id": "ae2ts:photoelectric_irradiation_controller" }, "count": 1 },
+  "ticks": 640,
+  "energy": 5242880,
+  "time_mb": 64000
+}

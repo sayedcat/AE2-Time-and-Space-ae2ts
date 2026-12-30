@@ -12,6 +12,5 @@ public abstract class SpatialBatchCpuMixin {
     @Inject(method="tickCraftingLogic",at=@At("HEAD"))
     private void dispatch(IEnergyService energy,CraftingService service,CallbackInfo ci){
         org.ae2ts.ae2ts.spatial.EquivalentMatter.nativeTick((CraftingCpuLogic)(Object)this,service);
-        org.ae2ts.ae2ts.spatial.SpatialBatchDispatch.nativeTick((CraftingCpuLogic)(Object)this,service);
     }
 }

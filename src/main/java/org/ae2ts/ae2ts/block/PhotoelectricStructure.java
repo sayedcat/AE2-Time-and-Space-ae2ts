@@ -4,6 +4,7 @@ import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import org.ae2ts.ae2ts.Ae2ts;
 
 public final class PhotoelectricStructure {
@@ -19,18 +20,11 @@ public final class PhotoelectricStructure {
     }
     public static List<Cell> cells() { return Blueprint.CELLS; }
     private static final class Blueprint {
-        static final List<Cell> CELLS = create();
-        private static List<Cell> create() {
-            var result = new ArrayList<Cell>();
-            for(int x=-3;x<=3;x++)for(int y=-3;y<=3;y++)for(int d=0;d<=6;d++) {
-                int edges=(Math.abs(x)==3?1:0)+(Math.abs(y)==3?1:0)+(d==0||d==6?1:0);
-                if(edges==0)continue;
-                Block block=x==0&&y==0&&d==0?Ae2ts.PHOTOELECTRIC_IRRADIATION_CONTROLLER.get():
-                        edges>=2?ConstraintCubeRegistration.TIME.get():PolishedCrystalRegistration.GLASS_BLOCK.get();
-                result.add(new Cell(x,y,d,block));
-            }
-            return List.copyOf(result);
-        }
+        static final List<Cell> VOLUME = SevenCubeBlueprint.read("photoelectric", -3,
+                Ae2ts.PHOTOELECTRIC_IRRADIATION_CONTROLLER.get()).stream()
+                .map(c -> new Cell(c.x(), c.y(), c.depth(), c.block())).toList();
+        static final List<Cell> CELLS = VOLUME.stream().filter(c -> c.block() != Blocks.AIR).toList();
+        static final List<Cell> AIR = VOLUME.stream().filter(c -> c.block() == Blocks.AIR).toList();
     }
     public static Map<Block,Integer> materials() {
         var result=new LinkedHashMap<Block,Integer>();
@@ -46,8 +40,8 @@ public final class PhotoelectricStructure {
         return true;
     }
     public static Iterable<BlockPos> aperture(BlockPos origin,Direction facing) {
-        var result=new ArrayList<BlockPos>(125);
-        for(int x=-2;x<=2;x++)for(int y=-2;y<=2;y++)for(int d=1;d<=5;d++)result.add(position(origin,facing,x,y,d));
+        var result=new ArrayList<BlockPos>(Blueprint.AIR.size());
+        for(var cell:Blueprint.AIR)result.add(cell.at(origin,facing));
         return result;
     }
     public static boolean matches(Level level,BlockPos origin,Direction facing) {

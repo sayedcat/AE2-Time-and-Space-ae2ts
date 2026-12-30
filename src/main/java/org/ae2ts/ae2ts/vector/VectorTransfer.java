@@ -13,6 +13,7 @@ import net.neoforged.neoforge.items.IItemHandler;
 import org.ae2ts.ae2ts.meinterface.TimeInterfaceReturnInventory;
 import org.ae2ts.ae2ts.meinterface.TimeTechInterfaceBlockEntity;
 import org.ae2ts.ae2ts.meinterface.TimeTechInterfaceHost;
+import org.ae2ts.ae2ts.meinterface.TimeTechInterfaceLogic;
 import org.ae2ts.ae2ts.substance.TimeKey;
 import org.ae2ts.ae2ts.substance.TimeStorage;
 import org.ae2ts.ae2ts.substance.TimeSubstanceRegistration;
@@ -160,7 +161,7 @@ public final class VectorTransfer {
         long accepted = insert.applyAsLong(taken);
         if (accepted < 0 || accepted > taken) throw new IllegalStateException("Invalid vector destination insertion amount");
         if (accepted < taken) {
-            long restored = org.ae2ts.ae2ts.meinterface.TimeTechInterfaceLogic.restoreTransferRemainder(
+            long restored = TimeTechInterfaceLogic.restoreTransferRemainder(
                     source, slot, key, taken - accepted);
             if (restored != taken - accepted) throw new IllegalStateException("Vector source rejected its own remainder");
         }
@@ -191,9 +192,15 @@ public final class VectorTransfer {
         if (!source.canExtract()) return;
         for (int slot = 0; slot < source.size(); slot++) {
             if (!(source.getKey(slot) instanceof AEItemKey key) || !mode.accepts(key)) continue;
+            boolean unlimited = TimeTechInterfaceLogic.isUnlimitedStock(source, slot);
             for (int d = 0; d < Math.min(SCAN_LIMIT, dest.getSlots()); d++) {
                 int target = (int)Math.floorMod(scan * SCAN_LIMIT + d, dest.getSlots());
-                int available = (int)Math.min(key.getMaxStackSize(), source.extract(slot, key, key.getMaxStackSize(), Actionable.SIMULATE));
+                // A bulk slot can accept far more than one vanilla stack. Let the handler
+                // simulate the actual fit before debiting this unlimited network slot.
+                int limit = unlimited ? dest.getSlotLimit(target) : key.getMaxStackSize();
+                if (limit <= 0) continue;
+                int available = (int) Math.min(limit, source.extract(slot, key, limit, Actionable.SIMULATE));
+                if (available <= 0) break;
                 int room = available - dest.insertItem(target, key.toStack(available), true).getCount();
                 send(source, slot, key, room, n -> n - dest.insertItem(target, key.toStack((int)n), false).getCount());
             }

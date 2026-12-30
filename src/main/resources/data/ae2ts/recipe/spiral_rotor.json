@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["ICI", "CIC", "ICI"],
+  "key": {
+    "C": { "item": "ae2ts:mechanical_chip" },
+    "I": { "item": "minecraft:iron_ingot" }
+  },
+  "result": { "id": "ae2ts:spiral_rotor", "count": 1 }
+}

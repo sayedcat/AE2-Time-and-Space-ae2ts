@@ -1,63 +1,157 @@
 package org.ae2ts.ae2ts.block.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.*;
-import com.mojang.blaze3d.vertex.*;
-import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.*;
-import net.minecraft.client.renderer.blockentity.*;
 import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.renderer.texture.*;
-import net.minecraft.core.*;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
-import org.ae2ts.ae2ts.block.*;
-@net.neoforged.fml.common.EventBusSubscriber(modid="ae2ts",value=net.neoforged.api.distmarker.Dist.CLIENT)
+import org.ae2ts.ae2ts.block.UnificationControllerEntity;
+import org.ae2ts.ae2ts.block.UnificationSquareControllerRegistration;
+import org.ae2ts.ae2ts.block.UnificationStructure;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+@EventBusSubscriber(modid = "ae2ts", value = Dist.CLIENT)
 public final class UnificationControllerRenderer implements BlockEntityRenderer<UnificationControllerEntity> {
- private record Face(BlockPos p,BakedQuad quad){}
- private static final List<List<Face>> GROUPS=new ArrayList<>();private static final List<Face> CLOSED=new ArrayList<>();private static Object token;
- public UnificationControllerRenderer(BlockEntityRendererProvider.Context context){}
- @net.neoforged.bus.api.SubscribeEvent public static void register(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers e){e.registerBlockEntityRenderer(UnificationSquareControllerRegistration.ENTITY.get(),UnificationControllerRenderer::new);}
- private static void prepare(){
-  var mc=Minecraft.getInstance();var next=mc.getBlockRenderer().getBlockModel(UnificationSquareControllerRegistration.BLOCK.get().defaultBlockState());if(next==token)return;token=next;GROUPS.clear();CLOSED.clear();for(int i=0;i<27;i++)GROUPS.add(new ArrayList<>());
-  var cells=new HashMap<BlockPos,net.minecraft.world.level.block.state.BlockState>();for(var c:UnificationStructure.cells())if(c.core())cells.put(c.pos(),c.block().defaultBlockState());
-  var shell=new HashMap<BlockPos,net.minecraft.world.level.block.state.BlockState>();cells.forEach((p,state)->{if(surface(p)||group(p)==13)shell.put(p,state);});
-  final int[] visibleGroup={-1};BlockGetter view=new BlockGetter(){public net.minecraft.world.level.block.state.BlockState getBlockState(BlockPos p){return visibleGroup[0]<0?cells.getOrDefault(p,Blocks.AIR.defaultBlockState()):group(p)==visibleGroup[0]?shell.getOrDefault(p,Blocks.AIR.defaultBlockState()):Blocks.AIR.defaultBlockState();}public net.minecraft.world.level.material.FluidState getFluidState(BlockPos p){return getBlockState(p).getFluidState();}public net.minecraft.world.level.block.entity.BlockEntity getBlockEntity(BlockPos p){return null;}public int getMinBuildHeight(){return -16;}public int getHeight(){return 32;}};
-  for(var e:cells.entrySet()){var p=e.getKey();int group=group(p);visibleGroup[0]=group;var model=mc.getBlockRenderer().getBlockModel(e.getValue());var data=model instanceof ConstraintCubeClient.ConnectedModel c?c.connections(view,p,e.getValue(),ModelData.EMPTY):ModelData.EMPTY;
-   if(shell.containsKey(p))for(var d:Direction.values()){var n=p.relative(d);if(shell.containsKey(n)&&group(n)==group)continue;for(var q:model.getQuads(e.getValue(),d,net.minecraft.util.RandomSource.create(42),data,RenderType.solid()))GROUPS.get(group).add(new Face(p,q));}
-   visibleGroup[0]=-1;var closedData=model instanceof ConstraintCubeClient.ConnectedModel connected?connected.connections(view,p,e.getValue(),ModelData.EMPTY):ModelData.EMPTY;for(var d:Direction.values())if(!cells.containsKey(p.relative(d)))for(var q:model.getQuads(e.getValue(),d,net.minecraft.util.RandomSource.create(42),closedData,RenderType.solid()))CLOSED.add(new Face(p,q));
-  }
- }
- // Match the saved V3 preview: surface face patches, edge strips and corner pieces.
- private static boolean surface(BlockPos p){return Math.max(Math.abs(p.getX()),Math.max(Math.abs(p.getY()),Math.abs(p.getZ())))==8;}
- private static int group(BlockPos p){
-  if(Math.abs(p.getX())<=1&&Math.abs(p.getY())<=1&&Math.abs(p.getZ())<=1)return 13;
-  return Integer.signum(p.getX())+1+(Integer.signum(p.getY())+1)*3+(Integer.signum(p.getZ())+1)*9;
- }
- @Override public void render(UnificationControllerEntity be,float partial,PoseStack pose,MultiBufferSource buffers,int light,int overlay){
-  if(!be.formed())return;prepare();double t=(be.getLevel().getGameTime()+partial)/20d,elapsed=t%34;
-  double mapped=elapsed<3?elapsed:elapsed<12?3+(elapsed-3)*4/9:elapsed<22?7+elapsed-12:elapsed<31?17+(elapsed-22)*4/9:21+elapsed-31;
-  double phase=mapped/24,spread=phase<.125?0:phase<.292?smooth((phase-.125)/.167)*5.8:phase<.708?5.8:phase<.875?(1-smooth((phase-.708)/.167))*5.8:0;
-  double unfold=smooth(spread/5.8);pose.pushPose();pose.translate(.5,20.5+Math.sin(t*.8)*.35,.5);pose.mulPose(Axis.YP.rotation((float)(t*.095)));
-  var tilt=new org.joml.Matrix3f().set(.7071068f,.5773503f,.4082483f,-.7071068f,.5773503f,.4082483f,0,.5773503f,-.8164966f);pose.mulPose(new org.joml.Quaternionf().setFromNormalized(tilt));
-  var type=RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS);var v=buffers.getBuffer(type);
-  if(unfold<.00001){for(var f:CLOSED){pose.pushPose();pose.translate(f.p.getX()-.5,f.p.getY()-.5,f.p.getZ()-.5);v.putBulkData(pose.last(),f.quad,1,1,1,1,LightTexture.FULL_BRIGHT,OverlayTexture.NO_OVERLAY);pose.popPose();}}
-  else for(int i=0;i<27;i++){
-   pose.pushPose();
-   if(i!=13){
-    int sx=i%3-1,sy=i/3%3-1,sz=i/9-1;
-    pose.translate(sx*spread,sy*spread,sz*spread);
-    pose.mulPose(Axis.YP.rotation((float)(spread*.07*sy)));
-   }
-   for(var f:GROUPS.get(i)){pose.pushPose();pose.translate(f.p.getX()-.5,f.p.getY()-.5,f.p.getZ()-.5);v.putBulkData(pose.last(),f.quad,1,1,1,1,LightTexture.FULL_BRIGHT,OverlayTexture.NO_OVERLAY);pose.popPose();}
-   pose.popPose();
-  }  var lines=buffers.getBuffer(RenderType.lines());for(int ring=0;ring<2;ring++){pose.pushPose();pose.mulPose(Axis.ZP.rotation(ring==0?.4f:-.55f));double r=14+ring*3+spread*.4;for(int j=0;j<128;j++){double a=t*(ring==0?.12:-.1)+j*Math.PI/64,b=a+Math.PI/64;line(lines,pose,r*Math.cos(a),0,r*Math.sin(a),r*Math.cos(b),0,r*Math.sin(b),100);}pose.popPose();}
-  double wave=t%16/2.56;if(wave<1){double r=3+wave*28;for(int j=0;j<96;j++){double a=j*Math.PI/48,b=a+Math.PI/48;line(lines,pose,r*Math.cos(a),-9,r*Math.sin(a),r*Math.cos(b),-9,r*Math.sin(b),(int)((1-wave)*150));}}
-  for(int j=0;j<28;j++){double a=j*2.39996+t*.16,r=10+j%7+spread*.5,x=Math.cos(a)*r,y=Math.sin(a)*r*.7,z=Math.sin(a*.7)*r;line(lines,pose,x-.08,y,z,x+.08,y,z,160);}
-  double r=.8+Math.sin(t*2.5)*.15;for(int j=0;j<3;j++){pose.pushPose();pose.mulPose(Axis.XP.rotation((float)(t*.4+j)));for(int k=0;k<32;k++){double a=k*Math.PI/16,b=a+Math.PI/16;line(lines,pose,r*Math.cos(a),0,r*Math.sin(a),r*Math.cos(b),0,r*Math.sin(b),210);}pose.popPose();}pose.popPose();
- }
- private static double smooth(double x){x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);}
- private static void line(VertexConsumer v,PoseStack p,double x,double y,double z,double a,double b,double c,int alpha){var n=new org.joml.Vector3f((float)(a-x),(float)(b-y),(float)(c-z)).normalize();v.addVertex(p.last().pose(),(float)x,(float)y,(float)z).setColor(155,205,240,alpha).setNormal(p.last(),n.x,n.y,n.z);v.addVertex(p.last().pose(),(float)a,(float)b,(float)c).setColor(155,205,240,alpha).setNormal(p.last(),n.x,n.y,n.z);}
- @Override public boolean shouldRenderOffScreen(UnificationControllerEntity be){return true;}
- @Override public int getViewDistance(){return 256;}
+    public UnificationControllerRenderer(BlockEntityRendererProvider.Context context) {}
+
+    @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(UnificationSquareControllerRegistration.ENTITY.get(), UnificationControllerRenderer::new);
+    }
+
+    private static float angle(double degrees) { return (float) Math.toRadians(degrees % 360); }
+    private static final Quaternionf MOUNT = new Quaternionf().rotateY(angle(80.54)).rotateX(angle(-25.21)).rotateZ(angle(1.77));
+
+    // AE2TS-Orrery motion, in local axes. The core follows the inner ring with a 13 s phase lead.
+    private record Band(double spin, double roll, Vector3f normal, Vector3f axis, Quaternionf align) {
+        Band(double spin, double roll, float x, float y, float z, float rx, float ry, float rz) {
+            this(spin, roll, new Vector3f(x,y,z).normalize(), new Vector3f(rx,ry,rz).normalize(),
+                    new Quaternionf().rotationAxis((float)Math.atan2(Math.hypot(x,y), Math.abs(z)),
+                            new Vector3f(-Math.signum(z)*y, Math.signum(z)*x, 0).normalize()));
+        }
+        Quaternionf rotation(double t) {
+            return new Quaternionf(MOUNT).rotateAxis(angle(roll*t), axis).rotateAxis(angle(spin*t), normal).mul(align);
+        }
+    }
+    private static final Band[] BANDS = {
+            new Band(6,4.5,-.003f,.650f,-.760f,.866f,.350f,.358f),
+            new Band(-11,-7.5,.004f,.986f,-.168f,-.420f,.280f,.863f),
+            new Band(17,12,-.254f,.864f,.435f,.280f,-.880f,-.383f)
+    };
+
+    private static Object token;
+    private static List<Mesh> parts;
+
+    public static Object modelToken() {
+        return Minecraft.getInstance().getBlockRenderer().getBlockModel(
+                UnificationSquareControllerRegistration.BLOCK.get().defaultBlockState());
+    }
+
+    private record Face(BakedQuad quad, float shade) {}
+
+    /** Cache only exposed faces. Every group has an independent connected-texture neighborhood. */
+    public static final class Mesh {
+        private final List<Face> faces = new ArrayList<>();
+
+        public Mesh(Collection<UnificationStructure.Cell> cells) {
+            var states = new HashMap<BlockPos, BlockState>();
+            for (var cell : cells) states.put(cell.pos(), cell.block().defaultBlockState());
+            var view = new BlockGetter() {
+                @Override public BlockState getBlockState(BlockPos p) { return states.getOrDefault(p, Blocks.AIR.defaultBlockState()); }
+                @Override public FluidState getFluidState(BlockPos p) { return getBlockState(p).getFluidState(); }
+                @Override public BlockEntity getBlockEntity(BlockPos p) { return null; }
+                @Override public int getMinBuildHeight() { return -64; }
+                @Override public int getHeight() { return 128; }
+            };
+            var random = RandomSource.create(42);
+            var renderer = Minecraft.getInstance().getBlockRenderer();
+            for (var cell : cells) {
+                var pos = cell.pos();
+                var state = states.get(pos);
+                var model = renderer.getBlockModel(state);
+                var data = model instanceof ConstraintCubeClient.ConnectedModel connected
+                        ? connected.connections(view, pos, state, ModelData.EMPTY) : ModelData.EMPTY;
+                for (var dir : Direction.values()) {
+                    if (states.containsKey(pos.relative(dir))) continue;
+                    float shade = dir == Direction.UP ? 1 : dir == Direction.DOWN ? .62f : dir.getAxis() == Direction.Axis.X ? .88f : .76f;
+                    random.setSeed(42);
+                    for (var quad : model.getQuads(state, dir, random, data, RenderType.solid())) add(pos, quad, shade);
+                }
+                random.setSeed(42);
+                for (var quad : model.getQuads(state, null, random, data, RenderType.solid())) add(pos, quad, 1);
+            }
+        }
+
+        // Bake the translation once. Model quads are shared by the atlas and must never be modified.
+        private void add(BlockPos pos, BakedQuad quad, float shade) {
+            var data = quad.getVertices().clone();
+            int stride = data.length / 4;
+            for (int i = 0; i < data.length; i += stride) {
+                data[i] = Float.floatToRawIntBits(Float.intBitsToFloat(data[i]) + pos.getX() - .5f);
+                data[i+1] = Float.floatToRawIntBits(Float.intBitsToFloat(data[i+1]) + pos.getY() - .5f);
+                data[i+2] = Float.floatToRawIntBits(Float.intBitsToFloat(data[i+2]) + pos.getZ() - .5f);
+            }
+            faces.add(new Face(new BakedQuad(data, quad.getTintIndex(), quad.getDirection(), quad.getSprite(),
+                    quad.isShade(), quad.hasAmbientOcclusion()), shade));
+        }
+
+        public void draw(PoseStack pose, MultiBufferSource buffers) {
+            var vertices = buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
+            var transform = pose.last();
+            for (var face : faces)
+                vertices.putBulkData(transform, face.quad, face.shade, face.shade, face.shade, 1,
+                        LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+        }
+    }
+
+    /** Called with the origin at the controller's center in both the world and JEI. */
+    public static void drawParts(PoseStack poses, MultiBufferSource buffers, double seconds) {
+        var current = modelToken();
+        if (current != token || parts == null) {
+            parts = UnificationStructure.movingParts().stream().map(group -> new Mesh(group.cells())).toList();
+            token = current;
+        }
+        for (int i = 0; i < parts.size(); i++) {
+            double t = (seconds + 116.6 + (i == 3 ? 13 : 0)) % 720;
+            poses.pushPose();
+            poses.translate(0, UnificationStructure.CENTER_Y, 0);
+            poses.mulPose(BANDS[Math.min(i, 2)].rotation(t));
+            poses.scale(.5f, .5f, .5f);
+            parts.get(i).draw(poses, buffers);
+            poses.popPose();
+        }
+    }
+
+    @Override public void render(UnificationControllerEntity be, float partial, PoseStack poses,
+                                 MultiBufferSource buffers, int light, int overlay) {
+        if (be.getLevel() == null || !be.formed()) return;
+        poses.pushPose();
+        poses.translate(.5, .5, .5);
+        drawParts(poses, buffers, (be.getLevel().getGameTime() % 14400 + partial) / 20d);
+        poses.popPose();
+    }
+
+    @Override public AABB getRenderBoundingBox(UnificationControllerEntity be) {
+        return new AABB(be.getBlockPos().above(UnificationStructure.CENTER_Y)).inflate(20);
+    }
+    @Override public boolean shouldRenderOffScreen(UnificationControllerEntity be) { return true; }
+    @Override public int getViewDistance() { return 256; }
 }

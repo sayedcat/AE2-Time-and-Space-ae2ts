@@ -14,7 +14,33 @@ import org.ae2ts.ae2ts.equipment.gravity.GravityBlackHole;
 
 public final class TimeCollapsePortalStructure {
     public static final int CENTER_INDEX = 21;
-    public static final List<BlockPos> OFFSETS = List.of(
+    public static final List<BlockPos> OFFSETS = loadOffsets();
+
+    private static List<BlockPos> loadOffsets() {
+        try (var in = TimeCollapsePortalStructure.class.getResourceAsStream("/ae2ts/blueprints/time_collapse_portal.json")) {
+            var json = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(
+                    java.util.Objects.requireNonNull(in), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            var offsets = new java.util.ArrayList<BlockPos>();
+            for (var entry : json.getAsJsonArray("offsets")) {
+                var row = entry.getAsJsonArray();
+                var pos = new BlockPos(row.get(0).getAsInt(), row.get(1).getAsInt(), row.get(2).getAsInt());
+                if (Math.abs(pos.getX()) > 3 || Math.abs(pos.getY()) > 3 || Math.abs(pos.getZ()) > 3 || offsets.contains(pos)) {
+                    throw new IllegalStateException("Invalid collapse offset " + pos);
+                }
+                offsets.add(pos);
+            }
+            if (offsets.size() != 43 || json.get("center_index").getAsInt() != CENTER_INDEX
+                    || !offsets.get(CENTER_INDEX).equals(BlockPos.ZERO)) {
+                throw new IllegalStateException("Invalid collapse blueprint");
+            }
+            return List.copyOf(offsets);
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("Cannot load collapse blueprint", e);
+        }
+    }
+
+    // The persisted consumption mask is indexed by the original construction order.
+    static final List<BlockPos> LEGACY_OFFSETS = List.of(
             new BlockPos(-3, -1, 0),
             new BlockPos(-3, 0, -1),
             new BlockPos(-3, 0, 0),

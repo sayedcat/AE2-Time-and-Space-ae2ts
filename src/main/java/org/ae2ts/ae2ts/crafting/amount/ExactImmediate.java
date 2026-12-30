@@ -17,6 +17,66 @@ public final class ExactImmediate {
             java.util.function.BiPredicate<IPatternDetails,KeyCounter[]> paidQueue){
         return pending(logic,pattern,true,paidQueue);
     }
+    /** User-selected direct settlement: encoded pattern is the equation, real CPU stock pays it. */
+    public static boolean direct(Object logic,IPatternDetails pattern){
+        if(!org.ae2ts.ae2ts.crafting.ImmediateExecutionAccess.allowed(ExactCpuJob.cpu(logic)))return false;
+        var job=ExactCpuJob.get(logic);
+        if(job==null||!job.internallyReady()||(boolean)MachineReflection.call(logic,"isJobSuspended"))return false;
+        if(job.ordered()&&(!job.waiting.isEmpty()||!pattern.equals(job.orderedPattern())))return false;
+        var times=job.tasks.getOrDefault(pattern,ExactCount.ZERO);if(job.ordered())times=times.min(job.orderedCount());
+        if(times.isZero())return false;
+        var grid=ExactCpuJob.grid(logic);if(grid==null)return false;
+        var storage=grid.getStorageService().getInventory();var source=ExactCpuJob.source(logic);
+        var scratch=new ListCraftingInventory(k->{});job.inventory.forEach((k,n)->scratch.list.set(k,ExactCpuJob.display(n)));
+        var live=new java.util.HashSet<AEKey>();
+        for(var key:job.infinite)if(storage.extract(key,Long.MAX_VALUE,Actionable.SIMULATE,source)==Long.MAX_VALUE){live.add(key);scratch.list.set(key,Long.MAX_VALUE);}
+        var outputs=new KeyCounter();var containers=new KeyCounter();
+        var slots=CraftingCpuHelper.extractPatternInputs(pattern,scratch,ExactCpuJob.level(logic),outputs,containers);
+        if(slots==null)return false;
+        var inputs=new KeyCounter();for(var slot:slots)inputs.addAll(slot);if(inputs.isEmpty())return false;
+        if(org.ae2ts.ae2ts.crafting.ServerInstantRecipes.finalStep(job,pattern)){
+            if(pattern instanceof appeng.blockentity.crafting.IMolecularAssemblerSupportedPattern){
+                var verified=org.ae2ts.ae2ts.spatial.EquivalentMatter.prepare(pattern,job.inventory,live,ExactCpuJob.level(logic));
+                if(verified==null)return false;
+                inputs=verified.inputs();outputs=verified.products();containers.clear();
+            }else{
+                if(org.ae2ts.ae2ts.crafting.ServerInstantRecipes.match(ExactCpuJob.level(logic),pattern).kind()!=org.ae2ts.ae2ts.crafting.ServerInstantRecipes.Kind.INTERNAL
+                        ||!org.ae2ts.ae2ts.crafting.ServerInstantRecipes.samePatternInputs(pattern,inputs))return false;
+            }
+        }
+        outputs.addAll(containers);if(outputs.isEmpty())return false;
+        for(var in:inputs){
+            if(in.getLongValue()<=0)return false;
+            if(job.infinite.contains(in.getKey())&&!live.contains(in.getKey()))return false;
+            if(!live.contains(in.getKey())){
+                var held=job.inventory.getOrDefault(in.getKey(),ExactCount.ZERO);if(held.compareTo(ExactCount.of(in.getLongValue()))<0)return false;
+                long net=in.getLongValue()-outputs.get(in.getKey());
+                if(net>0)times=times.min(held.subtract(in.getLongValue()).divideFloor(net).add(1));
+            }else times=times.min(ExactCount.of(Long.MAX_VALUE/in.getLongValue()));
+        }
+        if(times.isZero())return false;
+        var inventory=new LinkedHashMap<>(job.inventory);var keys=new java.util.LinkedHashSet<>(inputs.keySet());keys.addAll(outputs.keySet());
+        for(var key:keys){
+            var cost=times.multiply(inputs.get(key));
+            if(live.contains(key))cost=cost.min(job.inventory.getOrDefault(key,ExactCount.ZERO));
+            ExactCpuJob.add(inventory,key,times.multiply(outputs.get(key)).subtract(cost));
+        }
+        var remaining=job.remaining;
+        for(var out:outputs){if(out.getLongValue()<=0)return false;if(!job.ordered()&&out.getKey().equals(job.output))remaining=remaining.subtract(times.multiply(out.getLongValue()).min(remaining));}
+        var drawn=new KeyCounter();
+        for(var key:live)if(inputs.get(key)>0){
+            long needed=times.multiply(inputs.get(key)).transferAmount(Long.MAX_VALUE);
+            long held=job.inventory.getOrDefault(key,ExactCount.ZERO).transferAmount(needed);long amount=needed-held;
+            long got=amount==0?0:storage.extract(key,amount,Actionable.MODULATE,source);
+            if(got>0)drawn.add(key,got);
+            if(got!=amount){refund(job,storage,source,drawn);return false;}
+        }
+        job.inventory.clear();job.inventory.putAll(inventory);ExactCpuJob.add(job.tasks,pattern,times.multiply(-1));
+        if(job.ordered())job.orderedDispatched(times);job.remaining=remaining;job.revision++;
+        for(var key:keys)ExactCpuJob.changed(logic,key);
+        if(!remaining.isZero())ExactCpuJob.updateOutput(logic,new GenericStack(job.output,ExactCpuJob.display(remaining)));
+        ExactCpuJob.dirty(logic);return true;
+    }
     private static boolean pending(Object logic,IPatternDetails pattern,boolean internal,
             java.util.function.BiPredicate<IPatternDetails,KeyCounter[]> paidQueue){
         if(!internal&&pattern instanceof appeng.blockentity.crafting.IMolecularAssemblerSupportedPattern)return false;
@@ -61,18 +121,37 @@ public final class ExactImmediate {
         if(times.isZero())return false;
         outputs.addAll(containers);
         // Paid nucleus/cube equations move into a CPU-owned native ledger; they retain all fees.
-        if(internal&&paidQueue!=null&&org.ae2ts.ae2ts.crafting.InternalCpuSettlement.paidPattern(logic,pattern)){
+        if(internal&&paidQueue!=null&&!(pattern instanceof appeng.blockentity.crafting.IMolecularAssemblerSupportedPattern)){
+            if(!org.ae2ts.ae2ts.crafting.ServerInstantRecipes.samePatternInputs(pattern,inputs))return false;
             long copies=times.transferAmount(Long.MAX_VALUE);
             for(var in:inputs)copies=Math.min(copies,Long.MAX_VALUE/in.getLongValue());
             if(copies<=0)return false;
             var actual=new KeyCounter();for(var in:inputs)actual.add(in.getKey(),Math.multiplyExact(copies,in.getLongValue()));
-            if(!paidQueue.test(pattern,new KeyCounter[]{actual}))return false;
+            // A simulated infinite source is availability, never ownership. Draw real stock
+            // before transferring this batch, refund a short extraction without committing.
+            var drawn=new KeyCounter();boolean enough=true;
+            for(var in:actual)if(validInfinite.contains(in.getKey())){
+                long held=job.inventory.getOrDefault(in.getKey(),ExactCount.ZERO).transferAmount(in.getLongValue());
+                long need=in.getLongValue()-held;
+                long got=need==0?0:storage.extract(in.getKey(),need,Actionable.MODULATE,source);
+                if(got>0)drawn.add(in.getKey(),got);if(got!=need){enough=false;break;}
+            }
+            if(!enough){refund(job,storage,source,drawn);return false;}
+            if(!paidQueue.test(pattern,new KeyCounter[]{actual})){
+                refund(job,storage,source,drawn);
+                return false;
+            }else{
             var count=ExactCount.of(copies);
-            for(var in:inputs)if(!validInfinite.contains(in.getKey()))ExactCpuJob.add(job.inventory,in.getKey(),count.multiply(-in.getLongValue()));
+            for(var in:inputs){var debit=count.multiply(in.getLongValue()).subtract(drawn.get(in.getKey()));if(!debit.isZero())ExactCpuJob.add(job.inventory,in.getKey(),debit.multiply(-1));}
             ExactCpuJob.add(job.tasks,pattern,count.multiply(-1));if(ordered)job.orderedDispatched(count);
             for(var out:pattern.getOutputs())ExactCpuJob.add(job.waiting,out.what(),count.multiply(out.amount()));
             job.revision++;ExactCpuJob.dirty(logic);return true;
+            }
         }
+        // Native crafting was validated by EquivalentMatter.prepare above. Paid machine queues
+        // validate their own recipe in accept(). All other processing needs real recipe proof.
+        if(!(internal&&pattern instanceof appeng.blockentity.crafting.IMolecularAssemblerSupportedPattern)
+                &&!org.ae2ts.ae2ts.crafting.ImmediateExecution.validInternalProcessing(grid,pattern))return false;
         var inventory=new LinkedHashMap<>(job.inventory);
         var keys=new java.util.LinkedHashSet<>(inputs.keySet());keys.addAll(outputs.keySet());
         for(var key:keys){long cost=validInfinite.contains(key)?0:inputs.get(key);ExactCpuJob.add(inventory,key,times.multiply(outputs.get(key)-cost));}
@@ -92,6 +171,9 @@ public final class ExactImmediate {
         for(var out:outputs)ExactCpuJob.changed(logic,out.getKey());
         if(!remaining.isZero())MachineReflection.call(ExactCpuJob.cpu(logic),"updateOutput",new GenericStack(job.output,ExactCpuJob.display(remaining)));
         ExactCpuJob.dirty(logic);return true;
+    }
+    private static void refund(ExactCpuJob job,appeng.api.storage.MEStorage storage,appeng.api.networking.security.IActionSource source,KeyCounter drawn){
+        for(var e:drawn){long back=storage.insert(e.getKey(),e.getLongValue(),Actionable.MODULATE,source);if(back<e.getLongValue())ExactCpuJob.add(job.inventory,e.getKey(),ExactCount.of(e.getLongValue()-back));}
     }
     public static void finishIfComplete(Object logic){
         var job=ExactCpuJob.get(logic);

@@ -35,7 +35,10 @@ final class ImmediateMachine {
         if (block == null || block.isRemoved()) return List.of();
         String id = BuiltInRegistries.BLOCK.getKey(block.getBlockState().getBlock()).toString();
         var result = new ArrayList<ImmediateMachine>();
-        if (block instanceof TimeInjectorBlockEntity machine) {
+        if(block instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity furnace){
+            var raw=(net.minecraft.world.Container)furnace;
+            result.add(new ImmediateMachine(block,block,List.of(Slot.container(raw,0)),List.of(Slot.container(raw,2)),"minecraft:smelting",()->{}));
+        }else if (block instanceof TimeInjectorBlockEntity machine) {
             result.add(handler(block, machine.inventory(), "ae2ts:time_injection", machine::resetImmediateProcessing));
         } else if (block instanceof TimeEngraverBlockEntity machine) {
             result.add(handler(block, machine.inventory(), "ae2ts:time_engraving", machine::resetImmediateProcessing));
@@ -206,6 +209,9 @@ final class ImmediateMachine {
     private interface Slot {
         ItemStack get();
         void set(ItemStack stack);
+        static Slot container(net.minecraft.world.Container inventory,int slot){
+            return new Slot(){public ItemStack get(){return inventory.getItem(slot);}public void set(ItemStack stack){inventory.setItem(slot,stack);}};
+        }
         static Slot internal(InternalInventory inv, int slot) {
             return new Slot() {
                 public ItemStack get() { return inv.getStackInSlot(slot); }

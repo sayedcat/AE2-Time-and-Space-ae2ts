@@ -66,6 +66,10 @@ public final class TimeTechInterfaceLogic extends InterfaceLogic {
     public appeng.api.networking.security.IActionSource source() { return interfaceRequestSource; }
     public boolean hasPendingStockWork() { return hasWorkToDo(); }
 
+    public static boolean isUnlimitedStock(appeng.api.behaviors.GenericInternalInventory inventory, int slot) {
+        return inventory instanceof TimeInterfaceStockInventory stock && stock.virtual(slot);
+    }
+
     public static long restoreTransferRemainder(appeng.api.behaviors.GenericInternalInventory inventory,
                                                int slot, AEKey key, long amount) {
         if (inventory instanceof TimeInterfaceStockInventory stock) return stock.restoreTransferRemainder(slot, key, amount);

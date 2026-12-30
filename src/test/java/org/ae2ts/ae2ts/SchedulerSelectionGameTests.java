@@ -24,7 +24,7 @@ public final class SchedulerSelectionGameTests {
  }
  @GameTest(template="empty",timeoutTicks=100)
  public static void selectionBoundsMaterialsAndBuild(GameTestHelper h){
-  var entries=SchedulerCatalog.entries();h.assertTrue(entries.size()==11&&entries.stream().noneMatch(e->e.name().endsWith("核心组件")),"Only eleven machine structures, no core component entries");
+  var entries=SchedulerCatalog.entries();h.assertTrue(entries.size()==11+LaserProcessingCenterStructure.MAX_LENGTH-LaserProcessingCenterStructure.MIN_LENGTH+1&&entries.stream().noneMatch(e->e.name().endsWith("核心组件")),"All structure entries including the laser lengths, no core component entries");
   for(var e:entries){var unique=new java.util.HashSet<BlockPos>();var b=e.bounds();for(var c:e.cells()){h.assertTrue(unique.add(c.pos()),"No duplicate material accounting");h.assertTrue(b.contains(c.pos().getCenter()),"Bounds contain every cell");}for(var f:Direction.values()){var points=new java.util.HashSet<BlockPos>();for(var c:e.cells())h.assertTrue(points.add(SchedulerCatalog.orient(c.pos(),f)),"Six transforms preserve cells");}}
   var player=GameTestPlayers.create(h);player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);player.getInventory().clearContent();
   var stack=new ItemStack(ModItem.STRUCTURE_SCHEDULER.get());player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,stack);

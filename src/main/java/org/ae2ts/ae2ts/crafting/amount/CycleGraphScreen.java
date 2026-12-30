@@ -68,20 +68,9 @@ public final class CycleGraphScreen extends AESubScreen<CraftConfirmMenu,CraftCo
     @Override public List<net.minecraft.client.renderer.Rect2i> getExclusionZones(){return List.of(new net.minecraft.client.renderer.Rect2i(0,0,graphWidth(),height));}
     private void arrange(){
         if(!positions.isEmpty())return;
-        int n=graph.materials().size();
-        double radius=radius();
-        int shared=sharedProduct();
-        if(shared>=0){
-            positions.put(shared,new double[]{0,0});int placed=0;
-            for(int i=0;i<n;i++)if(i!=shared){double a=2*Math.PI*placed++/Math.max(1,n-1)-Math.PI/2;positions.put(i,new double[]{Math.cos(a)*radius,Math.sin(a)*radius});}
-            return;
-        }
-        for(int i=0;i<n;i++){double a=2*Math.PI*i/Math.max(1,n)-Math.PI/2;positions.put(i,new double[]{Math.cos(a)*radius,Math.sin(a)*radius});}
-    }
-    private int sharedProduct(){
-        var counts=new HashMap<Integer,Integer>();
-        for(var r:graph.recipes())for(var out:r.outputs())if(counts.merge(out.material(),1,Integer::sum)>1)return out.material();
-        return -1;
+        var links=new ArrayList<int[]>();
+        for(var edge:edges())links.add(new int[]{edge.input.material(),edge.output.material()});
+        positions.putAll(RelationshipLayout.arrange(graph.materials().size(),links));
     }
     private int canvasWidth(){return graphWidth();}
     void closeEditor(){editing=false;PlanningPatternClient.select(getParent(),null);}
@@ -110,25 +99,39 @@ public final class CycleGraphScreen extends AESubScreen<CraftConfirmMenu,CraftCo
     private void edge(GuiGraphics g,int from,int to,String amount,String tooltip,boolean dashed,PlanCycleGraph.Recipe recipe,PlanCycleGraph.Link output,double lane){
         var a=positions.get(from);var b=positions.get(to);if(a==null||b==null)return;
         double x1=sx(a[0]),y1=sy(a[1]),x2=sx(b[0]),y2=sy(b[1]);double dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy);if(len<1)return;
-        // Straight material-to-product edges end at the existing item cards.
-        double halfWidth=Math.max(16,(int)(112*zoom))/2.0,halfHeight=Math.max(12,(int)(50*zoom))/2.0;
-        lane=Math.clamp(lane,-Math.max(0,Math.min(halfWidth,halfHeight)-3),Math.max(0,Math.min(halfWidth,halfHeight)-3));
-        double source=Math.min(halfWidth/Math.max(.001,Math.abs(dx)/len),halfHeight/Math.max(.001,Math.abs(dy)/len));
-        double target=source;
-        x1+=-dy/len*lane;y1+=dx/len*lane;x2+=-dy/len*lane;y2+=dx/len*lane;
-        x1+=dx/len*(source+2);y1+=dy/len*(source+2);x2-=dx/len*(target+2);y2-=dy/len*(target+2);
-        double tx=x2-x1,ty=y2-y1,tl=Math.hypot(tx,ty);if(tl<4||tx*dx+ty*dy<=0)return;tx/=tl;ty/=tl;
-        if(Math.max(x1,x2)<0||Math.min(x1,x2)>width||Math.max(y1,y2)<54||Math.min(y1,y2)>height-24)return;
-        int steps=Math.min(256,Math.max(1,(int)(len/4)));int color=recipe.executions().equals("0")?0xc0788e9f:0xff47869f;
+        double halfWidth=Math.max(16,(int)(112*zoom))/2.0;
+        boolean focused=hover>=0&&(from==hover||to==hover);
+        boolean subdued=graph.materials().size()>20&&!focused;
+        double sign=dx>=0?1:-1;
+        x1+=sign*(halfWidth+2);x2-=sign*(halfWidth+2);
+        y1+=Math.clamp(lane,-8,8);y2+=Math.clamp(lane,-8,8);
+        double tx=sign,ty=0;
+        int color=subdued?0x2647869f:recipe.executions().equals("0")?0x90788e9f:0xff47869f;
         g.flush();com.mojang.blaze3d.systems.RenderSystem.enableBlend();com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();com.mojang.blaze3d.systems.RenderSystem.disableCull();
         com.mojang.blaze3d.systems.RenderSystem.setShader(net.minecraft.client.renderer.GameRenderer::getPositionColorShader);
         var builder=com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(com.mojang.blaze3d.vertex.VertexFormat.Mode.TRIANGLES,com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR);
-        var pose=g.pose().last().pose();double px=x1,py=y1;
-        for(int i=1;i<=steps;i++){double t=i/(double)steps,x=x1+(x2-x1)*t,y=y1+(y2-y1)*t;
-            if(!dashed||i%3!=0)segment(builder,pose,px,py,x,y,.35,color);px=x;py=y;}
+        var pose=g.pose().last().pose();
+        double bend=(x1+x2)/2+lane*zoom;
+        double[][] points;
+        if(dx>0&&Math.abs(a[0]-b[0])<=310){
+            points=new double[][]{{x1,y1},{bend,y1},{bend,y2},{x2,y2}};
+        }else{
+            double outer=positions.values().stream().mapToDouble(p->p[1]).min().orElse(0)-70-(Math.floorMod(from*31+to,12))*10;
+            double rail=sy(outer),exit=x1+sign*18,enter=x2-sign*18;
+            points=new double[][]{{x1,y1},{exit,y1},{exit,rail},{enter,rail},{enter,y2},{x2,y2}};
+        }
+        for(int part=1;part<points.length;part++){
+            var start=points[part-1];var end=points[part];
+            int steps=Math.max(1,Math.min(512,(int)(Math.hypot(end[0]-start[0],end[1]-start[1])/5)));
+            for(int i=0;i<steps;i++)if(!dashed||i%3!=0){double t=i/(double)steps,u=(i+1)/(double)steps;
+                segment(builder,pose,start[0]+(end[0]-start[0])*t,start[1]+(end[1]-start[1])*t,start[0]+(end[0]-start[0])*u,start[1]+(end[1]-start[1])*u,focused?.65:.3,color);
+            }
+        }
         for(int side:new int[]{-1,1})segment(builder,pose,x2,y2,x2-tx*7-ty*side*3.5,y2-ty*7+tx*side*3.5,.35,color);
         com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(builder.buildOrThrow());com.mojang.blaze3d.systems.RenderSystem.enableCull();com.mojang.blaze3d.systems.RenderSystem.disableBlend();
-        if(zoom>.12){
+        // Labels are interactive controls: their visibility and hitboxes must not depend
+        // on hovering an endpoint, otherwise they disappear while moving to click them.
+        if(zoom>=.12){
             int labelWidth=Math.min(180,(int)(font.width(amount)*.75)+8);
             int lx=(int)((x1+x2)/2)+4,ly=(int)((y1+y2)/2)-10;
             for(var old:amountLabels)if(lx<old.x+old.width&&lx+labelWidth>old.x&&Math.abs(ly-old.y)<14)ly=old.y+15;
@@ -147,6 +150,8 @@ public final class CycleGraphScreen extends AESubScreen<CraftConfirmMenu,CraftCo
         for(int x=ox;x<width;x+=spacing)for(int y=54+oy;y<height-24;y+=spacing)g.fill(x,y,x+1,y+1,0xffd4e2ed);
         g.enableScissor(0,54,canvasWidth(),height-24);
         int n=graph.materials().size();
+        // Resolve hover before drawing edges, so related paths highlight without a frame delay.
+        for(int i=0;i<n;i++){var p=positions.get(i);double x=sx(p[0]),y=sy(p[1]);if(Math.abs(mx-x)<=56*zoom&&Math.abs(my-y)<=25*zoom&&my>=54&&my<height-24)hover=i;}
         int drawn=0;
         for(var edge:edges()){
             var r=edge.recipe;var in=edge.input;var out=edge.output;var text=amounts(in,out,r);
@@ -206,9 +211,15 @@ public final class CycleGraphScreen extends AESubScreen<CraftConfirmMenu,CraftCo
     @Override public boolean mouseDragged(double x,double y,int button,double dx,double dy){if(button==0&&dragging){panX+=dx;panY+=dy;return true;}return false;}
     @Override public boolean mouseReleased(double x,double y,int button){if(button==0){dragging=false;return true;}return false;}
     @Override public boolean mouseScrolled(double x,double y,double dx,double dy){if(x>=graphWidth())return false;if(recipes!=null&&recipes.scroll(x,y,dy))return true;if(editing&&editor.scroll(x,y,dy))return true;double old=zoom;zoom=Math.clamp(zoom*Math.pow(1.12,dy),.12,2.5);panX=(panX-(x-canvasWidth()/2.0))*(zoom/old)+(x-canvasWidth()/2.0);panY=(panY-(y-(height+54)/2.0))*(zoom/old)+(y-(height+54)/2.0);return true;}
-    private double radius(){return Math.max(sharedProduct()>=0?300:160,Math.min(4000,Math.max(graph.materials().size(),graph.recipes().size())*45));}
     @Override public void resize(net.minecraft.client.Minecraft client,int width,int height){super.resize(client,width,height);fit();}
-    private void fit(){panX=panY=0;double radius=radius();zoom=Math.clamp(Math.min((canvasWidth()-30)/(2*radius+120),(height-100)/(2*radius+60)),.04,1);}
+    private void fit(){
+        arrange();panX=panY=0;if(positions.isEmpty()){zoom=1;return;}
+        double minX=Double.POSITIVE_INFINITY,minY=minX,maxX=Double.NEGATIVE_INFINITY,maxY=maxX;
+        for(var p:positions.values()){minX=Math.min(minX,p[0]);maxX=Math.max(maxX,p[0]);minY=Math.min(minY,p[1]);maxY=Math.max(maxY,p[1]);}
+        // Keep cards readable; large graphs use the existing pan/zoom instead of shrinking to dots.
+        zoom=Math.clamp(Math.min((canvasWidth()-40)/(maxX-minX+140),(height-110)/(maxY-minY+80)),.65,1);
+        panX=-(minX+maxX)/2*zoom;panY=-(minY+maxY)/2*zoom;
+    }
     @Override public void onClose(){if(editing)PlanningPatternClient.select(getParent(),null);returnToParent();}
     public double panX(){return panX;}public double panY(){return panY;}
 }

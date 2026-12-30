@@ -41,6 +41,46 @@ public final class VideoPlanningGameTests {
         public boolean pushPattern(IPatternDetails p,KeyCounter[] inputs){return false;}
     };}
     private static int finish(ExactCraftingPlanner.Snapshot snapshot){int steps=0;while(!snapshot.step()){if(++steps>100_000)throw new AssertionError("Unbounded snapshot");}return steps+1;}
+    @GameTest(template="empty",batch="catalog_mid_scan",timeoutTicks=100)
+    public static void providerChangesDuringTimeSnapshot(GameTestHelper h){ready(h,f->{
+        var service=f.grid.getCraftingService();
+        var old=provider(List.of(processing(h,IRON,GOLD),processing(h,IRON,AEItemKey.of(Items.COAL))));
+        service.addGlobalCraftingProvider(old);
+        var diamond=AEItemKey.of(Items.DIAMOND);
+        var scan=ExactCraftingPlanner.snapshot(f.grid,IActionSource.empty(),h.getLevel(),diamond,true);
+        h.assertFalse(scan.step(),"Cold scan spans steps");
+        service.removeGlobalCraftingProvider(old);
+        var current=provider(List.of(processing(h,GOLD,diamond)));
+        service.addGlobalCraftingProvider(current);
+        f.stock.add(GOLD,4);
+        finish(scan);
+        var plan=new ExactCraftingPlanner(scan,true).plan(diamond,ExactCount.of(4));
+        h.assertTrue(!plan.simulation()&&ExactCount.of(4).compareTo(plan.used().get(GOLD))==0,"New output must be found after mid-scan provider replacement");
+        var inFlight=ExactCraftingPlanner.snapshot(f.grid,IActionSource.empty(),h.getLevel(),diamond,true);
+        h.assertFalse(inFlight.step(),"Warm snapshot has pending ingredients");
+        service.removeGlobalCraftingProvider(current);
+        service.addGlobalCraftingProvider(provider(List.of(processing(h,IRON,diamond))));
+        finish(inFlight);
+        var changed=new ExactCraftingPlanner(inFlight,true).plan(diamond,ExactCount.of(4));
+        h.assertTrue(changed.simulation()&&changed.missing().containsKey(IRON)&&!changed.used().containsKey(GOLD),"Material scan cannot retain a removed pattern");
+        h.assertTrue(f.stock.get(GOLD)==4,"Planning preserved all materials");
+        h.succeed();
+    });}
+    @GameTest(template="empty",batch="planner_cancel_queue",timeoutTicks=160)
+    public static void cancelledOrdersReleaseCapacityInSameTick(GameTestHelper h){ready(h,f->{
+        f.grid.getCraftingService().addGlobalCraftingProvider(provider(List.of(processing(h,IRON,GOLD))));
+        f.stock.add(IRON,10);
+        for(int i=0;i<16;i++){
+            var pending=TimePlanning.submitExact(f.grid,IActionSource.empty(),h.getLevel(),GOLD,ExactCount.ONE);
+            h.assertTrue(pending.cancel(true),"Pending job cancellable");
+        }
+        var active=TimePlanning.submitExact(f.grid,IActionSource.empty(),h.getLevel(),GOLD,ExactCount.of(10));
+        h.succeedWhen(()->{
+            h.assertTrue(active.isDone(),"Live request completed after cancellation burst");
+            try{h.assertTrue(!active.get().simulation()&&f.stock.get(IRON)==10,"Live request plans without withdrawal");}
+            catch(Exception e){h.fail("Unexpected rejection after cancelled orders: "+e);}
+        });
+    });}
     @GameTest(template="empty",batch="video_catalog",timeoutTicks=60)
     public static void largeCatalogReuseAndSameTickProviderInvalidation(GameTestHelper h){ready(h,f->{
         var patterns=new ArrayList<IPatternDetails>();

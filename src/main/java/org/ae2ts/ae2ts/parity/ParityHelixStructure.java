@@ -41,13 +41,19 @@ public final class ParityHelixStructure {
         }catch(java.io.IOException e){throw new IllegalStateException(e);}
     }
     public static Map<Block,Integer> materials(){cells();return materials;}
+    public static BlockPos hubObstruction(Level level, BlockPos origin) {
+        for (var pos : BlockPos.betweenClosed(origin.offset(-1,-1,-1), origin.offset(1,1,1))) {
+            if (!pos.equals(origin) && !level.getBlockState(pos).isAir()) return pos.immutable();
+        }
+        return null;
+    }
     public static boolean loaded(Level level,BlockPos origin){
         for(int x=(origin.getX()-70)>>4;x<=(origin.getX()+70)>>4;x++)for(int z=(origin.getZ()-70)>>4;z<=(origin.getZ()+70)>>4;z++)if(!level.hasChunk(x,z))return false;
         return true;
     }
     public static Inspection inspect(Level level,BlockPos origin){
         if(!loaded(level,origin))return new Inspection(false,false,0,cells().size(),null);
-        int matched=0;BlockPos first=null;
+        int matched=0;BlockPos first=hubObstruction(level,origin);
         boolean controller=level.getBlockState(origin).is(ParityLeftHelixHubRegistration.BLOCK.get());
         for(var cell:cells()){
             var pos=origin.offset(cell.offset());

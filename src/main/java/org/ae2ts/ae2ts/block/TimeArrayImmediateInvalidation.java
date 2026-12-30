@@ -14,12 +14,13 @@ public final class TimeArrayImmediateInvalidation {
     private static Set<BlockPos> offsets;
     private static final Map<BlockPos,RecursiveTimeEntropyBlueprint.Cell> CELLS=new HashMap<>();
     private static BlockPos minimum,maximum;
+    private static final int SPAWN_PROTECTION_MARGIN = 30;
     public static boolean preventsMonsterSpawn(Level level,BlockPos pos){
         var ports=PORTS.get(level);if(ports==null)return false;
         if(minimum==null){
             var cells=offsets();
-            minimum=new BlockPos(cells.stream().mapToInt(BlockPos::getX).min().orElse(0)-10,cells.stream().mapToInt(BlockPos::getY).min().orElse(0)-10,cells.stream().mapToInt(BlockPos::getZ).min().orElse(0)-10);
-            maximum=new BlockPos(cells.stream().mapToInt(BlockPos::getX).max().orElse(0)+10,cells.stream().mapToInt(BlockPos::getY).max().orElse(0)+10,cells.stream().mapToInt(BlockPos::getZ).max().orElse(0)+10);
+            minimum=new BlockPos(cells.stream().mapToInt(BlockPos::getX).min().orElse(0)-SPAWN_PROTECTION_MARGIN,cells.stream().mapToInt(BlockPos::getY).min().orElse(0)-SPAWN_PROTECTION_MARGIN,cells.stream().mapToInt(BlockPos::getZ).min().orElse(0)-SPAWN_PROTECTION_MARGIN);
+            maximum=new BlockPos(cells.stream().mapToInt(BlockPos::getX).max().orElse(0)+SPAWN_PROTECTION_MARGIN,cells.stream().mapToInt(BlockPos::getY).max().orElse(0)+SPAWN_PROTECTION_MARGIN,cells.stream().mapToInt(BlockPos::getZ).max().orElse(0)+SPAWN_PROTECTION_MARGIN);
         }
         for(var port:ports){
             var relative=pos.subtract(port.getBlockPos());

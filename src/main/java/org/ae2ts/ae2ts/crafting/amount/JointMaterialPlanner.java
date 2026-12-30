@@ -21,6 +21,10 @@ final class JointMaterialPlanner {
     private int blockedCount;
     private BigInteger blockedOperations=BigInteger.ZERO;
     private Set<Integer> blockedRecipes=Set.of();
+    String diagnostics() {
+        return "jointRecipes=" + recipes.size() + " jointBlocked=" + blockedCount
+                + " blockedRecipes=" + blockedRecipes.size() + " blockedOperations=" + blockedOperations;
+    }
     JointMaterialPlanner(ExactCraftingPlanner.Source source,Runnable check,long deadline){this.source=source;this.check=check;this.deadline=deadline;}
     Result plan(AEKey root,BigInteger amount){
         var index=new LinkedHashMap<AEKey,List<IPatternDetails>>();

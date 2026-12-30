@@ -107,10 +107,10 @@ public final class SpatialContinuityGameTests {
             try{
                 var field=job.getClass().getDeclaredField("tasks");field.setAccessible(true);field.set(job,ordered);
                 cpu.craftingLogic.setJobSuspended(true);
-                org.ae2ts.ae2ts.spatial.SpatialBatchDispatch.nativeTick(cpu.craftingLogic,(CraftingService)f.grid().getCraftingService());
+                cpu.craftingLogic.tickCraftingLogic(f.grid().getEnergyService(),(CraftingService)f.grid().getCraftingService());
                 h.assertTrue(f.port().spatial().activeCrafts()==0&&cpu.craftingLogic.getInventory().list.get(iron)==1000,"Paused job never batches or consumes inputs");
                 cpu.craftingLogic.setJobSuspended(false);
-                for(int i=0;i<2;i++)org.ae2ts.ae2ts.spatial.SpatialBatchDispatch.nativeTick(cpu.craftingLogic,(CraftingService)f.grid().getCraftingService());
+                for(int i=0;i<2;i++)cpu.craftingLogic.tickCraftingLogic(f.grid().getEnergyService(),(CraftingService)f.grid().getCraftingService());
                 h.assertTrue(f.port().spatial().activeCrafts()==1000&&cpu.craftingLogic.getInventory().list.get(iron)==0,"Ready task behind 69 waits gets one real batch within two bounded scans; active="+f.port().spatial().activeCrafts());
                 cpu.craftingLogic.setJobSuspended(true);
                 h.runAfterDelay(15,()->{

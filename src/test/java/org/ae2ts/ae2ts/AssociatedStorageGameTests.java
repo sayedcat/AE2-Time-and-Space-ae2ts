@@ -44,6 +44,140 @@ public final class AssociatedStorageGameTests {
   h.runAtTickTime(20,()->appeng.api.networking.GridHelper.createConnection(seed.terminal().getActionableNode(),bus.getGridNode()));
   return new Subnet(seed,bus,drive,h.absolutePos(new BlockPos(5,1,3)));
  }
+ @GameTest(template="empty",timeoutTicks=190)
+ public static void visibleSubnetTrafficIsCountedExactlyOnce(GameTestHelper h){
+  var s=subnet(h);
+  h.runAfterDelay(65,()->{
+   var f=open(h,s.seed());
+   var main=f.terminal().getMainNode().getGrid().getStorageService().getInventory();
+   var sub=s.drive().getActionableNode().getGrid().getStorageService().getInventory();
+   var iron=AEItemKey.of(Items.IRON_INGOT);
+   var from=IActionSource.ofMachine(s.drive());
+   var ledger=f.terminal().flows();
+   h.assertTrue(main!=sub&&main.getAvailableStacks().get(iron)==107&&ledger.rows.isEmpty(),"Mounted stock is not new production");
+   sub.insert(iron,60,Actionable.SIMULATE,from);
+   h.assertTrue(ledger.rows.isEmpty(),"No subnet simulation traffic");
+   h.assertTrue(sub.insert(iron,19,Actionable.MODULATE,from)==19&&sub.extract(iron,4,Actionable.MODULATE,from)==4,"Child input and output");
+   h.assertTrue(ledger.input.total.longValueExact()==19&&ledger.output.total.longValueExact()==4
+       &&ledger.rows.values().stream().anyMatch(r->r.source.icon().equals("ae2:drive")),"Child source and simultaneous transfers reach parent");
+   h.assertTrue(main.insert(iron,8,Actionable.MODULATE,from)==8&&main.extract(iron,2,Actionable.MODULATE,from)==2,"Parent reaches child");
+   h.assertTrue(ledger.input.total.longValueExact()==27&&ledger.output.total.longValueExact()==6,"Parent transfers are not doubled");
+   var disk=s.drive().getCellInventory(0);
+   disk.insert(iron,3,Actionable.MODULATE,from);
+   disk.extract(iron,1,Actionable.MODULATE,from);
+   h.assertTrue(ledger.input.total.longValueExact()==30&&ledger.output.total.longValueExact()==7,"Directly operated mounted cell");
+   h.runAfterDelay(6,()->{
+    f.menu().broadcastChanges();
+    var face=f.terminal().faceDisplay();
+    h.assertTrue(face.stock().equals("130")&&face.netRate().equals("+23")&&f.menu().inputRate.equals("30")
+        &&f.menu().outputRate.equals("7"),"World and menu show real stock and net growth: "+face);
+    h.assertTrue(TerminalFlowTracker.recent(f.terminal()).stream().anyMatch(row->row.key.equals(iron)
+        &&row.ledger.input.total.longValueExact()==30),"All-items history includes the child once");
+    s.bus().getConfig().setStack(0,new appeng.api.stacks.GenericStack(AEItemKey.of(Items.GOLD_INGOT),1));
+    h.runAfterDelay(24,()->{
+     sub.insert(iron,9,Actionable.MODULATE,from);
+     h.assertTrue(main.getAvailableStacks().get(iron)==0&&ledger.input.total.longValueExact()==30
+         &&ledger.output.total.longValueExact()==7&&f.terminal().faceDisplay().netRate().equals("0"),"A filter hides transfers and never produces a negative spike");
+     s.bus().getConfig().setStack(0,null);
+     h.runAfterDelay(12,()->{
+      sub.insert(iron,3,Actionable.MODULATE,from);
+      h.assertTrue(ledger.input.total.longValueExact()==33,"Removing filter restores tracking without replay");
+      h.getLevel().removeBlock(s.iface(),false);
+      h.runAfterDelay(12,()->{
+       s.drive().getActionableNode().getGrid().getStorageService().getInventory().insert(iron,11,Actionable.MODULATE,from);
+       h.assertTrue(ledger.input.total.longValueExact()==33,"Disconnected network is no longer tracked");
+       done(h,f);
+      });
+     });
+    });
+   });
+  });
+ }
+
+ @GameTest(template="empty",timeoutTicks=150)
+ public static void twoStorageBusesShareOneFlowHistory(GameTestHelper h){
+  var s=subnet(h);
+  var p=h.absolutePos(new BlockPos(4,2,3));
+  PartHelper.setPart(h.getLevel(),p,null,null,AEParts.GLASS_CABLE.item(AEColor.TRANSPARENT));
+  var other=PartHelper.setPart(h.getLevel(),p,Direction.EAST,null,AEParts.STORAGE_BUS.get());
+  h.setBlock(5,2,3,AEBlocks.INTERFACE.block());
+  PartHelper.setPart(h.getLevel(),h.absolutePos(new BlockPos(6,2,3)),null,null,AEParts.GLASS_CABLE.item(AEColor.TRANSPARENT));
+  h.runAfterDelay(65,()->{
+   var t=s.seed().terminal();
+   var sub=s.drive().getActionableNode().getGrid().getStorageService().getInventory();
+   var main=t.getMainNode().getGrid().getStorageService().getInventory();
+   var logs=AEItemKey.of(Items.OAK_LOG);
+   var source=IActionSource.ofMachine(s.drive());
+   h.assertTrue(main!=sub&&s.bus().getInternalHandler()==sub&&other.getInternalHandler()==sub
+       &&other.getGridNode().getGrid()==t.getMainNode().getGrid(),"Both live storage buses expose the same child network");
+   t.marker().setItemDirect(0,logs.toStack());
+   sub.insert(logs,21,Actionable.MODULATE,source);
+   main.insert(logs,9,Actionable.MODULATE,source);
+   main.extract(logs,3,Actionable.MODULATE,source);
+   h.assertTrue(t.flows().input.total.longValueExact()==30&&t.flows().output.total.longValueExact()==3,
+       "Parallel routes neither double-credit nor suppress parent and child oak log transfers");
+   h.getLevel().removeBlock(s.iface(),false);
+   h.runAfterDelay(16,()->{
+    var current=s.drive().getActionableNode().getGrid().getStorageService().getInventory();
+    current.insert(logs,4,Actionable.MODULATE,source);
+    h.assertTrue(t.flows().input.total.longValueExact()==34,"Remaining bus continues to report oak log input");
+    h.succeed();
+   });
+  });
+ }
+
+ @SuppressWarnings("unchecked")
+ @GameTest(template="empty",timeoutTicks=170)
+ public static void extendedAeVoidCellGeneratesInsideSubnet(GameTestHelper h) throws ReflectiveOperationException {
+  if(!net.neoforged.fml.ModList.get().isLoaded("extendedae")){h.succeed();return;}
+  var s=subnet(h);
+  var item=net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse("extendedae:void_cell"));
+  var cell=new ItemStack(item);
+  var mode=Class.forName("com.glodblock.github.extendedae.api.VoidMode").getField("MATTER_BALLS").get(null);
+  var component=Class.forName("com.glodblock.github.extendedae.common.EAESingletons").getField("VOID_MODE").get(null);
+  cell.set((net.minecraft.core.component.DataComponentType<Object>)component,mode);
+  long cost=(int)mode.getClass().getMethod("getPower").invoke(mode);
+  var logs=AEItemKey.of(Items.OAK_LOG);
+  var balls=AEItemKey.of(AEItems.MATTER_BALL.asItem());
+  ((appeng.api.storage.cells.ICellWorkbenchItem)item).getConfigInventory(cell).setStack(0,new appeng.api.stacks.GenericStack(logs,1));
+  s.drive().getInternalInventory().setItemDirect(0,cell);
+  var terminal=s.seed().terminal();
+  terminal.marker().setItemDirect(0,balls.toStack());
+  var position=h.absolutePos(new BlockPos(6,2,3));
+  PartHelper.setPart(h.getLevel(),position,null,null,AEParts.GLASS_CABLE.item(AEColor.TRANSPARENT));
+  var local=PartHelper.setPart(h.getLevel(),position,Direction.NORTH,null,SpacetimeInventoryTerminalRegistration.ITEM.get());
+  local.marker().setItemDirect(0,balls.toStack());
+  h.runAfterDelay(65,()->{
+   var net=s.drive().getActionableNode().getGrid().getStorageService().getInventory();
+   var main=terminal.getMainNode().getGrid().getStorageService().getInventory();
+   var source=IActionSource.ofMachine(s.drive());
+   var ledger=terminal.flows();
+   h.assertTrue(cost>1&&net.insert(logs,cost,Actionable.SIMULATE,source)==cost&&ledger.rows.isEmpty(),"EAE simulation does not generate");
+   net.insert(logs,cost-1,Actionable.MODULATE,source);
+   h.assertTrue(ledger.rows.isEmpty(),"Partial void energy is not a product");
+   net.insert(logs,2*cost+1,Actionable.MODULATE,source);
+   h.assertTrue(ledger.input.total.longValueExact()==3&&ledger.rows.containsKey("extendedae:void_cell"),"Three real EAE matter balls credited at the source");
+   main.insert(logs,cost*2,Actionable.MODULATE,source);
+   h.assertTrue(main.extract(balls,2,Actionable.MODULATE,source)==2,"Immediate extraction of converted product");
+   h.assertTrue(ledger.input.total.longValueExact()==5&&ledger.output.total.longValueExact()==2,"Production and extraction counted separately once");
+   h.assertTrue(local.getMainNode().getGrid().getStorageService().getInventory()==net
+       &&local.flows().input.total.longValueExact()==5&&local.flows().output.total.longValueExact()==2,
+       "Terminal on void cell's own network independently records the same amounts");
+   h.assertTrue(TerminalFlowTracker.recent(terminal).stream().anyMatch(r->r.key.equals(logs)&&r.ledger.input.total.longValueExact()==cost*5),
+       "Original voided oak logs tracked once, independently of product");
+   h.runAfterDelay(6,()->{
+    var face=terminal.faceDisplay();
+    h.assertTrue(face.stock().equals("3")&&face.netRate().equals("+3"),"Real EAE stock and rate: "+face);
+    var removed=s.drive().getCellInventory(0);
+    s.drive().getInternalInventory().setItemDirect(0,ItemStack.EMPTY);
+    h.runAfterDelay(8,()->{
+     removed.insert(logs,cost,Actionable.MODULATE,source);
+     h.assertTrue(ledger.input.total.longValueExact()==5,"Removed cell stops reporting immediately");
+     h.succeed();
+    });
+   });
+  });
+ }
  @GameTest(template="empty",timeoutTicks=160)
  public static void tracesRealDiskThroughInterfaceAndRejectsDisconnectedPath(GameTestHelper h){
   var s=subnet(h);h.runAfterDelay(65,()->{var f=open(h,s.seed());

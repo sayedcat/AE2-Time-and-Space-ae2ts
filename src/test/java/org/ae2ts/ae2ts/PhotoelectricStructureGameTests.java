@@ -12,7 +12,7 @@ public final class PhotoelectricStructureGameTests {
     public static void fourDirectionsShellAndInterior(GameTestHelper h) {
         var level=h.getLevel();var origin=h.absolutePos(new BlockPos(8,6,8));
         var counts=PhotoelectricStructure.materials();
-        h.assertTrue(counts.get(ConstraintCubeRegistration.TIME.get())==68&&counts.get(PolishedCrystalRegistration.GLASS_BLOCK.get())==149&&counts.get(Ae2ts.PHOTOELECTRIC_IRRADIATION_CONTROLLER.get())==1,"Exact approved materials");
+        h.assertTrue(counts.get(ConstraintCubeRegistration.TIME.get())==64&&counts.get(PolishedCrystalRegistration.GLASS_BLOCK.get())==116&&counts.get(Ae2ts.PHOTOELECTRIC_IRRADIATION_CONTROLLER.get())==1&&PhotoelectricStructure.cells().size()==210,"Exact approved materials");
         for(var facing:Direction.Plane.HORIZONTAL) {
             for(int x=-3;x<=3;x++)for(int y=-3;y<=3;y++)for(int d=0;d<=6;d++)level.setBlock(PhotoelectricStructure.position(origin,facing,x,y,d),Blocks.AIR.defaultBlockState(),3);
             for(var c:PhotoelectricStructure.cells())level.setBlock(c.at(origin,facing),c.block().defaultBlockState(),3);
@@ -24,9 +24,9 @@ public final class PhotoelectricStructureGameTests {
             level.setBlock(interior,Blocks.AIR.defaultBlockState(),3);
             var corner=PhotoelectricStructure.position(origin,facing,-3,-3,0);
             level.setBlock(corner,PolishedCrystalRegistration.GLASS_BLOCK.get().defaultBlockState(),3);
-            h.assertTrue(!PhotoelectricStructure.matches(level,origin,facing),"Glass cannot replace frame");
-            level.setBlock(corner,ConstraintCubeRegistration.TIME.get().defaultBlockState(),3);
-            h.assertTrue(PhotoelectricStructure.matches(level,origin,facing),"Restoring frame reforms");
+            h.assertTrue(!PhotoelectricStructure.matches(level,origin,facing),"Corner cutouts must remain clear");
+            level.setBlock(corner,Blocks.AIR.defaultBlockState(),3);
+            h.assertTrue(PhotoelectricStructure.matches(level,origin,facing),"Restoring cutout reforms");
             for(var c:PhotoelectricStructure.cells())level.setBlock(c.at(origin,facing),Blocks.AIR.defaultBlockState(),3);
         }
         h.succeed();

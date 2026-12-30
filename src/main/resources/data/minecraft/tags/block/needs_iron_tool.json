@@ -2,6 +2,8 @@
   "replace": false,
   "values": [
     "ae2ts:spacetime_logic_gate",
+    "ae2ts:cesium_ore",
+    "ae2ts:deepslate_cesium_ore",
     "ae2ts:time_crystal_block",
     "ae2ts:time_injector",
     "ae2ts:time_injected_crystal_block",

@@ -104,7 +104,7 @@ public final class AccessPortBlockEntity extends BlockEntity implements net.mine
     @Override public void onChunkUnloaded() { stopping = true; TimeArrayImmediateInvalidation.remove(this); detachCraftingCpu(); stopSpatialNode(); node.destroy(); super.onChunkUnloaded(); }
     public final TimeArrayModules modules=new TimeArrayModules(this);
     public void modulesChanged(){
-        // Inventory callbacks must not scan 19,584 world cells or send nested BE updates.
+        // Inventory callbacks must not scan the full array or send nested BE updates.
         storedCapacity=TimeCubeCapacity.Snapshot.EMPTY;
         craftingCpu().capacityChanged();
     }
@@ -122,7 +122,7 @@ public final class AccessPortBlockEntity extends BlockEntity implements net.mine
         super(AccessPortRegistration.ENTITY.get(), pos, state);
         if(isSpatialPort()){
             node.setFlags(appeng.api.networking.GridFlags.REQUIRE_CHANNEL,appeng.api.networking.GridFlags.DENSE_CAPACITY);
-            spatial=new org.ae2ts.ae2ts.spatial.SpatialCraftingEngine(this);
+            spatial=org.ae2ts.ae2ts.spatial.SpatialCraftingEngine.create(this);
         }
     }
     @Override public net.minecraft.network.chat.Component getDisplayName() {

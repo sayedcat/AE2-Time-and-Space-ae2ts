@@ -10,9 +10,9 @@
     },
     {
       "ingredient": {
-        "item": "ae2:pattern_provider"
+        "item": "ae2ts:mechanical_chip"
       },
-      "count": 1
+      "count": 16
     },
     {
       "ingredient": {

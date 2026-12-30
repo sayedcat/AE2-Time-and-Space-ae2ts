@@ -12,9 +12,9 @@ import org.ae2ts.ae2ts.mixin.CraftingServiceAccessor;
 final class PlanningCatalog {
     private static final Map<NetworkCraftingProviders,PlanningCatalog> CACHE=new WeakHashMap<>();
     private final long version;
-    private final Iterator<AEKey> keys;
-    private final Map<AEKey,LinkedHashSet<IPatternDetails>> building=new LinkedHashMap<>();
-    private Map<AEKey,List<IPatternDetails>> ready;
+    private Iterator<AEKey> keys;
+    // Most outputs have one producer. Allocate a deduplicating set only for alternatives.
+    private final Map<AEKey,Collection<IPatternDetails>> index=new HashMap<>();
     private int scanned;
     static PlanningCatalog open(ICraftingService service){
         if(service instanceof CraftingService nativeService){
@@ -29,17 +29,39 @@ final class PlanningCatalog {
     private PlanningCatalog(ICraftingService service,long version){
         this.version=version;keys=List.copyOf(service.getCraftables(k->true)).iterator();
     }
+    boolean current(ICraftingService service){
+        if(!(service instanceof CraftingService nativeService))return true;
+        var providers=((CraftingServiceAccessor)nativeService).ae2ts$getProviders();
+        return version==((PlanningCatalogVersion)providers).ae2ts$catalogVersion();
+    }
+    private void add(AEKey key,IPatternDetails pattern){
+        var existing=index.get(key);
+        if(existing==null){index.put(key,List.of(pattern));return;}
+        if(existing instanceof List<?>){
+            if(existing.contains(pattern))return;
+            existing=new LinkedHashSet<>(existing);
+            index.put(key,existing);
+        }
+        existing.add(pattern);
+    }
     boolean step(ICraftingService service,int maximumKeys){
-        if(ready!=null)return true;
+        if(keys==null)return true;
         if(keys.hasNext()){
             if(++scanned>maximumKeys)throw new ExactCraftingPlanner.BudgetExceeded("Time recipe catalog resource limit exceeded: "+maximumKeys);
             for(var pattern:service.getCraftingFor(keys.next()))for(var out:pattern.getOutputs())
-                building.computeIfAbsent(out.what(),k->new LinkedHashSet<>()).add(pattern);
+                add(out.what(),pattern);
             return false;
         }
-        var snapshot=new LinkedHashMap<AEKey,List<IPatternDetails>>();building.forEach((key,patterns)->snapshot.put(key,List.copyOf(patterns)));
-        ready=Map.copyOf(snapshot);building.clear();return true;
+        // Release the scan keys without copying every output on a single server tick.
+        keys=null;return true;
     }
-    List<IPatternDetails> patterns(AEKey key){return ready.getOrDefault(key,List.of());}
+    List<IPatternDetails> patterns(AEKey key){
+        var patterns=index.get(key);
+        if(patterns==null)return List.of();
+        if(patterns instanceof List<IPatternDetails> list)return list;
+        var frozen=List.copyOf(patterns);
+        index.put(key,frozen);
+        return frozen;
+    }
     int scanned(){return scanned;}
 }

@@ -12,6 +12,13 @@ public final class ParityHelixScheduler {
         var level=player.serverLevel();
         if(!level.getBlockState(origin).is(ParityLeftHelixHubRegistration.BLOCK.get())||!SpatialAccess.mayEdit(player,origin)||player.distanceToSqr(origin.getCenter())>64)return false;
         BuildObstructionNetwork.clear(player);
+        if (ParityHelixStructure.loaded(level, origin)) {
+            var obstruction = ParityHelixStructure.hubObstruction(level, origin);
+            if (obstruction != null) {
+                BuildObstructionNetwork.blocked(player, obstruction, net.minecraft.world.level.block.Blocks.AIR);
+                return false;
+            }
+        }
         var missing=new ArrayList<ParityHelixStructure.Cell>();var needs=new LinkedHashMap<Item,Integer>();
         for(var cell:ParityHelixStructure.cells()){
             var pos=origin.offset(cell.offset());String error=null;

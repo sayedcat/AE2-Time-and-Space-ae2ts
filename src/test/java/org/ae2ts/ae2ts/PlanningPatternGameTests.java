@@ -9,6 +9,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.world.item.*;
 import net.neoforged.neoforge.gametest.*;
+import org.ae2ts.ae2ts.block.*;
 import org.ae2ts.ae2ts.crafting.amount.*;
 import java.util.*;
 
@@ -93,25 +94,33 @@ public final class PlanningPatternGameTests {
     }
     @GameTest(template="empty",timeoutTicks=500,batch="planning_pattern_edit")
     public static void realPatternEditAutomaticallyReplansGraph(GameTestHelper h){
-        var level=h.getLevel();var origin=h.absolutePos(new BlockPos(100,4,100));
-        for(var cell:org.ae2ts.ae2ts.block.RecursiveTimeEntropyBlueprint.cells()){var at=origin.offset(cell.offset());level.setChunkForced(at.getX()>>4,at.getZ()>>4,true);level.getChunkAt(at);}
-        level.setBlock(origin,org.ae2ts.ae2ts.block.AccessPortRegistration.TIME_CUBE.block().get().defaultBlockState(),2);
-        for(var cell:org.ae2ts.ae2ts.block.RecursiveTimeEntropyBlueprint.cells())level.setBlock(origin.offset(cell.offset()),cell.block().defaultBlockState(),2);
-        var center=org.ae2ts.ae2ts.block.TimeCoreAssembly.center(origin);
-        for(int x=-3;x<=3;x++)for(int y=-3;y<=3;y++)for(int z=-3;z<=3;z++)level.setBlock(center.offset(x,y,z),org.ae2ts.ae2ts.block.TimeCubeAssembly.referenceBlock(x,y,z).defaultBlockState(),2);
-        level.setBlock(origin.east(),AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState(),3);
-        level.setBlock(origin.east(2),AEBlocks.PATTERN_PROVIDER.block().defaultBlockState(),3);
-        level.setBlock(origin.east(3),AEBlocks.INTERFACE.block().defaultBlockState(),3);
+        var level=h.getLevel();var origin=h.absolutePos(new BlockPos(100,160,100));
+        var state=AccessPortRegistration.TIME_CUBE.block().get().defaultBlockState()
+                .setValue(AccessPortBlock.FACING,net.minecraft.core.Direction.UP);
+        var chunks=new HashSet<net.minecraft.world.level.ChunkPos>();
+        for(var cell:RecursiveTimeEntropyBlueprint.cells(state)){
+            var chunk=new net.minecraft.world.level.ChunkPos(origin.offset(cell.offset()));
+            if(chunks.add(chunk)){level.setChunkForced(chunk.x,chunk.z,true);level.getChunk(chunk.x,chunk.z);}
+        }
+        level.setBlock(origin,state,2);
+        for(var cell:RecursiveTimeEntropyBlueprint.cells(state))level.setBlock(origin.offset(cell.offset()),cell.block().defaultBlockState(),2);
+        var port=(AccessPortBlockEntity)level.getBlockEntity(origin);
+        var center=RecursiveTimeEntropyBlueprint.rear(port);
+        level.setBlock(center,TimeCoreRegistration.REVERSAL.block().get().defaultBlockState(),3);
+        port.modules.setItem(0,new ItemStack(TimeUnitRegistration.MEMORY.item().get(),12));
+        port.modules.setItem(1,new ItemStack(TimeUnitRegistration.PARALLEL.item().get(),10));
+        port.modules.setItem(3,new ItemStack(TimeUnitRegistration.ENTROPY_REDUCTION.item().get(),50));
+        port.setSwitchedOn(true);
+        var terminal=center.below();
+        level.setBlock(terminal,AEBlocks.INTERFACE.block().defaultBlockState(),3);
+        level.setBlock(terminal.below(),AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState(),3);
+        level.setBlock(terminal.east(),AEBlocks.PATTERN_PROVIDER.block().defaultBlockState(),3);
         h.runAtTickTime(100,()->{
-            var port=(org.ae2ts.ae2ts.block.AccessPortBlockEntity)level.getBlockEntity(origin);
-            if(!port.mainNode().isReady())port.mainNode().create(level,origin);
-            var energy=(appeng.api.networking.IInWorldGridNodeHost)level.getBlockEntity(origin.east());
-            if(port.mainNode().getNode().getConnections().isEmpty())appeng.api.networking.GridHelper.createConnection(port.mainNode().getNode(),energy.getGridNode(net.minecraft.core.Direction.WEST));
             port.refreshCubeAnimation();port.craftingCpu().refresh();
             h.assertTrue(org.ae2ts.ae2ts.block.TimeArrayCraftingCpu.presentOn(port.mainNode().getGrid()),"Actual online time array");
-            var provider=(PatternProviderBlockEntity)level.getBlockEntity(origin.east(2));var inv=provider.getLogic().getPatternInv();inv.setItemDirect(0,pattern(GOLD,IRON));
-            var host=(appeng.blockentity.misc.InterfaceBlockEntity)level.getBlockEntity(origin.east(3));
-            var player=GameTestPlayers.create(h);player.teleportTo(origin.getX()+3.5,origin.getY(),origin.getZ()+.5);
+            var provider=(PatternProviderBlockEntity)level.getBlockEntity(terminal.east());var inv=provider.getLogic().getPatternInv();inv.setItemDirect(0,pattern(GOLD,IRON));
+            var host=(appeng.blockentity.misc.InterfaceBlockEntity)level.getBlockEntity(terminal);
+            var player=GameTestPlayers.create(h);player.teleportTo(terminal.getX()+.5,terminal.getY(),terminal.getZ()+1.5);
             var menu=new CraftConfirmMenu(74,player.getInventory(),host);player.containerMenu=menu;
             var exact=(ExactOrderConfirmation)menu;exact.ae2ts$planExact(IRON,ExactCount.of(10),"10");
             int[] stage={0};Object[] old={null};
@@ -142,6 +151,7 @@ public final class PlanningPatternGameTests {
                 h.assertTrue(replacement.amount().asLong().orElseThrow()==10&&replacement.tasks().values().iterator().next().asLong().orElseThrow()==4,"Changed output3->6 preserves branch target21 rounded to24 in4 batches");
                 h.assertTrue(replacement.missing().get(DIAMOND).asLong().orElseThrow()==8&&replacement.surplus().get(IRON).asLong().orElseThrow()==14,"Replacement branch consumes8 diamonds and retains14 surplus");
                 player.containerMenu=player.inventoryMenu;level.getServer().getPlayerList().remove(player);
+                for(var chunk:chunks)level.setChunkForced(chunk.x,chunk.z,false);
             });
         });
     }

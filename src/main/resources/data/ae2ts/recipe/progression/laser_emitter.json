@@ -1,0 +1,16 @@
+{
+  "type": "ae2ts:batch",
+  "machine": "engraver",
+  "inputs": [
+    { "ingredient": { "item": "minecraft:dispenser" }, "count": 2 },
+    { "ingredient": { "item": "ae2ts:triangular_prism" }, "count": 2 },
+    { "ingredient": { "item": "ae2ts:shimmering_block" }, "count": 2 },
+    { "ingredient": { "item": "ae2ts:time_ingot" }, "count": 16 },
+    { "ingredient": { "item": "ae2:engineering_processor" }, "count": 8 },
+    { "ingredient": { "item": "ae2ts:time_processor" }, "count": 8 }
+  ],
+  "result": { "item": { "id": "ae2ts:laser_emitter" }, "count": 2 },
+  "ticks": 320,
+  "energy": 327680,
+  "time_mb": 0
+}

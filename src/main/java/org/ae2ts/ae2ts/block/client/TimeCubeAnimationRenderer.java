@@ -53,7 +53,7 @@ public final class TimeCubeAnimationRenderer implements BlockEntityRenderer<Acce
     private final org.joml.Matrix4f ringView=new org.joml.Matrix4f();
     private static long frameEpoch;
     private long lastPrepareFrame=Long.MIN_VALUE;
-    public static void beginFrame(){frameEpoch++;}
+    public static void beginFrame(){frameEpoch++; TimeArrayV6Renderer.beginFrame();}
     public TimeCubeAnimationRenderer(BlockEntityRendererProvider.Context context){}
     // Both shells span many sections: the controller section must not gate the whole structure.
     // NeoForge still frustum-culls global block entities using getRenderBoundingBox below.
@@ -64,7 +64,7 @@ public final class TimeCubeAnimationRenderer implements BlockEntityRenderer<Acce
     @Override public int getViewDistance(){return 160;}
     @Override public AABB getRenderBoundingBox(AccessPortBlockEntity port){
         if(port.isSpatialPort())return SpatialStructureRenderer.bounds(port);
-        var p=port.getBlockPos();return new AABB(p).inflate(65);
+        var p=port.getBlockPos();return new AABB(p).inflate(visible(port) ? 134 : 65);
     }
     public static boolean visible(AccessPortBlockEntity port){return port.getLevel()!=null&&port.cubeAnimationFormed(); }
     @Override public void render(AccessPortBlockEntity port,float partial,PoseStack poses,MultiBufferSource buffers,int light,int overlay){

@@ -51,7 +51,7 @@ public final class RecursiveTimeEntropyJeiPlugin implements IModPlugin {
             var inputs = builder.addInvisibleIngredients(RecipeIngredientRole.INPUT);
             inputs.addItemStack(new ItemStack(ModItem.STRUCTURE_SCHEDULER.get()));
 
-            org.ae2ts.ae2ts.block.TimeCoreAssembly.CORES.forEach(e->inputs.addItemStack(new ItemStack(e.item().get())));
+            org.ae2ts.ae2ts.block.TimeCoreAssembly.CORES.stream().filter(e->e!=org.ae2ts.ae2ts.block.TimeCoreRegistration.STABILITY).forEach(e->inputs.addItemStack(new ItemStack(e.item().get())));
             org.ae2ts.ae2ts.block.TimeUnitRegistration.ALL.forEach(e->inputs.addItemStack(new ItemStack(e.item().get())));
             inputs.addItemStack(new ItemStack(org.ae2ts.ae2ts.block.AeUnitRegistration.INSTANT_EXECUTION.item().get()));
             RecursiveTimeEntropyBlueprint.materials().forEach((block,count) -> inputs.addItemStack(new ItemStack(block)));

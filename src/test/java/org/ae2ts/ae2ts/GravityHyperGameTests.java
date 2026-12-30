@@ -20,6 +20,18 @@ import org.ae2ts.ae2ts.crafting.MachineReflection;
 
 @GameTestHolder("ae2ts") @PrefixGameTestTemplate(false)
 public final class GravityHyperGameTests {
+    @GameTest(template="empty",batch="gravity_hyper_input",timeoutTicks=170)
+    public static void configuredInputAndCardRateUseNativeCapacityClamp(GameTestHelper h){ready(h,12347,true,(m,tick)->{
+        var buffer=MachineReflection.get(m,"energy");MachineReflection.set(buffer,"stored",0L);
+        MachineReflection.call(m,"drawPower");
+        long nativeInput=((Number)MachineReflection.call(m,"energyStored")).longValue();
+        h.assertTrue(nativeInput>0&&nativeInput<=((Number)MachineReflection.call(m,"energyCapacity")).longValue(),"Native input respects its buffer");
+        install(h,m);MachineReflection.set(buffer,"stored",0L);MachineReflection.call(m,"drawPower");
+        long capacity=((Number)MachineReflection.call(m,"energyCapacity")).longValue();
+        h.assertTrue(((Number)MachineReflection.call(m,"energyStored")).longValue()==Math.min(capacity,(long)Integer.MAX_VALUE*((Number)MachineReflection.call(m,"parallel")).longValue()),"Card raises input rate on configurable GVT without bypassing capacity");
+        MachineReflection.set(buffer,"stored",capacity-1);MachineReflection.call(m,"drawPower");
+        h.assertTrue(((Number)MachineReflection.call(m,"energyStored")).longValue()==capacity,"Last free FE clamps actual network extraction");h.succeed();
+    });}
     @GameTest(template="empty",batch="gravity_hyper_costs",timeoutTicks=170)
     public static void networkFeesRemainMandatoryAndChargedOnce(GameTestHelper h){ready(h,12347,true,(m,tick)->{
         install(h,m);var managed=(appeng.api.networking.IManagedGridNode)MachineReflection.call(m,"getMainNode");
@@ -33,9 +45,14 @@ public final class GravityHyperGameTests {
         tick.run();h.assertTrue(in.getAmount(0)==2&&out.isEmpty(),"Missing network fee retains actual inputs: "+((net.minecraft.world.level.block.entity.BlockEntity)m).saveWithoutMetadata(h.getLevel().registryAccess()));
         try{
             var keyClass=Class.forName("com.lumina.ae2_gvt.graviton.GravitonKey");var gravity=(AEKey)keyClass.getField("GRAVITON").get(null);var anti=(AEKey)keyClass.getField("ANTIGRAVITON").get(null);
-            stock.set(gravity,3);stock.set(anti,5);stock.set(AEItemKey.of(Items.REDSTONE),6);MachineReflection.set(m,"recheck",true);tick.run();
+            boolean localCosts=org.ae2ts.ae2ts.crafting.MachineReflection.get(m,"payment")!=null
+                    &&net.neoforged.fml.ModList.get().getModContainerById("ae2_gvt").orElseThrow().getModInfo().getVersion().compareTo(new org.apache.maven.artifact.versioning.DefaultArtifactVersion("21.0.0.7-beta"))>=0;
+            stock.set(gravity,3);stock.set(anti,5);
+            if(localCosts)in.setStack(1,new GenericStack(AEItemKey.of(Items.REDSTONE),6));else stock.set(AEItemKey.of(Items.REDSTONE),6);
+            MachineReflection.set(m,"recheck",true);tick.run();
             h.assertTrue(in.getAmount(0)==2&&out.isEmpty()&&stock.get(gravity)==3&&stock.get(anti)==5,"Short network fee cannot charge other resources");
-            stock.set(AEItemKey.of(Items.REDSTONE),7);MachineReflection.set(m,"recheck",true);tick.run();
+            if(localCosts)in.setStack(1,new GenericStack(AEItemKey.of(Items.REDSTONE),7));else stock.set(AEItemKey.of(Items.REDSTONE),7);
+            MachineReflection.set(m,"recheck",true);tick.run();
             h.assertTrue(in.isEmpty()&&out.getAmount(0)==1&&stock.get(gravity)==0&&stock.get(anti)==0&&stock.get(AEItemKey.of(Items.REDSTONE))==0,"Full native graviton/antigraviton/redstone fees paid exactly once");h.succeed();
         }catch(ReflectiveOperationException e){throw new IllegalStateException(e);}
     });}

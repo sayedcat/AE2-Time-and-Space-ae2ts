@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["GLG", "LCL", "GLG"],
+  "key": {
+    "G": { "item": "ae2:quartz_glass" },
+    "L": { "item": "ae2ts:lux_crystal" },
+    "C": { "item": "minecraft:glowstone" }
+  },
+  "result": { "id": "ae2ts:shimmering_block", "count": 4 }
+}

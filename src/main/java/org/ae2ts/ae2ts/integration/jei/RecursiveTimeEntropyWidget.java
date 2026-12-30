@@ -1,6 +1,5 @@
 package org.ae2ts.ae2ts.integration.jei;
 
-import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -28,9 +27,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.ae2ts.ae2ts.block.AccessPortRegistration;
-import org.ae2ts.ae2ts.block.TimeCubeAssembly;
-import org.ae2ts.ae2ts.block.TimeCoreAssembly;
-import org.ae2ts.ae2ts.block.FieldFoundationRegistration;
+import org.ae2ts.ae2ts.block.AccessPortBlock;
+import org.ae2ts.ae2ts.block.TimeCoreRegistration;
 import org.ae2ts.ae2ts.block.RecursiveTimeEntropyBlueprint;
 import com.mojang.math.Axis;
 
@@ -38,10 +36,12 @@ public final class RecursiveTimeEntropyWidget implements IRecipeWidget, IJeiGuiE
     public static final int WIDTH=360, HEIGHT=238;
     private static final int VX=8, VY=62, VW=222, VH=143, RX=238;
     private record Face(BlockPos pos, BakedQuad quad, float shade) {}
+    private static final int ROW_TOP=76, ROW_HEIGHT=19;
     private final List<Map.Entry<Block,Integer>> materials = new ArrayList<>(RecursiveTimeEntropyBlueprint.materials().entrySet());
+    private final Map<BlockPos,Block> cells = new HashMap<>();
     private List<Face> faces;
-    private float yaw=35, pitch=18, zoom=1, panX, panY;
-    private boolean rotating, showCore=false, layers;
+    private float yaw=15, pitch=10, zoom=1, panX, panY;
+    private boolean rotating, layers;
     private int layer=0;
     private int layerCount(){return 121;}
     private float centerY(){return 0;}
@@ -77,66 +77,77 @@ public final class RecursiveTimeEntropyWidget implements IRecipeWidget, IJeiGuiE
         g.fill(0,0,3,24,VIOLET);
         g.drawString(font,"AE2TS / ",10,6,VIOLET,false);
         g.drawString(font,text("title"),59,6,INK,false);
-        g.drawString(font,"121 × 121 × 16",WIDTH-font.width("121 × "+layerCount()+" × 121")-8,7,MUTED,false);
+        g.drawString(font,"121 × 121 × 16",WIDTH-font.width("121 × 121 × 16")-8,7,MUTED,false);
         g.fill(8,22,WIDTH-8,23,0xFF39445E);
         g.fill(8,28,WIDTH-8,56,0xFF202C40);
         g.fill(8,28,10,56,CYAN);
         g.renderItem(new ItemStack(AccessPortRegistration.TIME_CUBE.block().get()),15,33);
-        g.drawString(font,text("main_core"),37,31,CYAN,false);
+        g.drawString(font,text("main_count"),37,31,CYAN,false);
         g.drawString(font,new ItemStack(AccessPortRegistration.TIME_CUBE.block().get()).getHoverName(),37,43,INK,false);
+        g.drawString(font,text("height_line"),RX+3,37,MUTED,false);
         g.fill(VX,VY,VX+VW,VY+VH,0xFF0B1120);
         // Quiet crystalline corner marks instead of a vanilla framed panel.
         for(int x: new int[]{VX,VX+VW-9}) {
             g.fill(x,VY,x+9,VY+1,VIOLET);g.fill(x,VY+VH-1,x+9,VY+VH,VIOLET);
         }
         g.fill(VX,VY,VX+1,VY+8,VIOLET);g.fill(VX+VW-1,VY,VX+VW,VY+8,VIOLET);
-        g.fill(RX,79,WIDTH-8,224,0xFF192235);
+        g.fill(RX,ROW_TOP,WIDTH-8,ROW_TOP+ROW_HEIGHT*materials.size(),0xFF192235);
         drawStructure(g);
-        g.fill(VX,191,VX+VW,205,0xFF0B1120);
-        g.drawString(font,Component.translatable("jei.ae2ts.array.new_extent"),8,194,CYAN,false);
-        g.drawString(font,text("materials"),RX+4,65,CYAN,false);
-        g.fill(RX,76,WIDTH-8,77,0xFF45516C);
+        if(selected==null){
+            g.fill(VX,191,VX+VW,205,0xFF0B1120);
+            g.drawString(font,text("new_extent"),8,194,CYAN,false);
+        }
+        g.drawString(font,text("materials"),RX+4,63,CYAN,false);
+        g.fill(RX,73,WIDTH-8,74,0xFF45516C);
         drawMaterials(g,mx,my);
         for(var control:controls())button(g,control);
         g.drawString(font,text("controls"),8,229,MUTED,false);
     }
 
-    private List<Map.Entry<Block,Integer>> materialRows() {
-        List<Map.Entry<Block,Integer>> rows=new ArrayList<>();
-        rows.add(Map.entry(AccessPortRegistration.TIME_CUBE.block().get(),1));
-        rows.addAll(materials);return rows;
-    }
     private void drawMaterials(GuiGraphics g,double mx,double my) {
-        var font=Minecraft.getInstance().font;int y=80;
-        for(var row:materialRows()) {
+        var font=Minecraft.getInstance().font;
+        int y=ROW_TOP;
+        for(var row:materials) {
             var stack=new ItemStack(row.getKey());
-            boolean main=row.getKey()==AccessPortRegistration.TIME_CUBE.block().get();
-            boolean hit=mx>=RX && mx<WIDTH-8 && my>=y && my<y+17;
-            g.fill(RX+2,y,WIDTH-10,y+16,hit?0xFF35415F:main?0xFF273D50:0xFF202B41);
+            boolean core=row.getKey()==TimeCoreRegistration.STABILITY.block().get();
+            boolean hit=mx>=RX && mx<WIDTH-8 && my>=y && my<y+ROW_HEIGHT;
+            g.fill(RX+2,y,WIDTH-10,y+ROW_HEIGHT-1,hit?0xFF35415F:core?0xFF273D50:0xFF202B41);
             g.renderItem(stack,RX+4,y+1);
-            g.drawString(font,font.plainSubstrByWidth(stack.getHoverName().getString(),86),RX+23,y+1,main?CYAN:INK,false);
-            g.drawString(font,main?text("main_count"):Component.literal("× "+row.getValue()),RX+23,y+10,main?GOLD:MUTED,false);
-            y+=17;
+            g.drawString(font,font.plainSubstrByWidth(stack.getHoverName().getString(),86),RX+23,y,core?CYAN:INK,false);
+            g.drawString(font,Component.literal("× "+row.getValue()),RX+23,y+10,core?GOLD:MUTED,false);
+            y+=ROW_HEIGHT;
         }
-        
     }
     private void prepareFaces() {
         if(faces!=null)return;
         faces=new ArrayList<>();
-        Map<BlockPos,Block> cells=new HashMap<>();
-        for(var cell:RecursiveTimeEntropyBlueprint.cells(AccessPortRegistration.TIME_CUBE.block().get().defaultBlockState())) if(!layers||cell.offset().getY()==layer-60) cells.put(cell.offset(),cell.block());
+        cells.clear();
+        selected=null;
+        var port=AccessPortRegistration.TIME_CUBE.block().get().defaultBlockState().setValue(AccessPortBlock.FACING,Direction.SOUTH);
+        for(var cell:RecursiveTimeEntropyBlueprint.cells(port)) if(!layers||cell.offset().getY()==layer-60) cells.put(cell.offset(),cell.block());
         if(!layers||layer==60)cells.put(BlockPos.ZERO,AccessPortRegistration.TIME_CUBE.block().get());
+        var view=new net.minecraft.world.level.BlockGetter(){
+            @Override public net.minecraft.world.level.block.state.BlockState getBlockState(BlockPos p){
+                return p.equals(BlockPos.ZERO)&&cells.containsKey(p)?port:cells.getOrDefault(p,Blocks.AIR).defaultBlockState();
+            }
+            @Override public net.minecraft.world.level.material.FluidState getFluidState(BlockPos p){return getBlockState(p).getFluidState();}
+            @Override public net.minecraft.world.level.block.entity.BlockEntity getBlockEntity(BlockPos p){return null;}
+            @Override public int getMinBuildHeight(){return -60;}
+            @Override public int getHeight(){return 121;}
+        };
         var mc=Minecraft.getInstance();
-        for(var entry:cells.entrySet()) {
-            var pos=entry.getKey();var state=entry.getValue().defaultBlockState();
+        for(var pos:cells.keySet()) {
+            var state=view.getBlockState(pos);
             var model=mc.getBlockRenderer().getBlockModel(state);
+            var data=model instanceof org.ae2ts.ae2ts.block.client.ConstraintCubeClient.ConnectedModel connected
+                    ?connected.connections(view,pos,state,ModelData.EMPTY):ModelData.EMPTY;
             for(Direction direction:Direction.values()) {
                 if(cells.containsKey(pos.relative(direction)))continue;
                 float shade=direction==Direction.UP?1:direction==Direction.DOWN?.65f:direction.getAxis()==Direction.Axis.X?.88f:.76f;
-                for(var quad:model.getQuads(state,direction,RandomSource.create(42),ModelData.EMPTY,RenderType.solid()))
+                for(var quad:model.getQuads(state,direction,RandomSource.create(42),data,RenderType.solid()))
                     faces.add(new Face(pos,quad,shade));
             }
-            for(var quad:model.getQuads(state,null,RandomSource.create(42),ModelData.EMPTY,RenderType.solid())) faces.add(new Face(pos,quad,1));
+            for(var quad:model.getQuads(state,null,RandomSource.create(42),data,RenderType.solid())) faces.add(new Face(pos,quad,1));
         }
     }
     private void drawStructure(GuiGraphics g) {
@@ -158,8 +169,8 @@ public final class RecursiveTimeEntropyWidget implements IRecipeWidget, IJeiGuiE
         com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart(1000000);
         com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(1000001);
         var poses=g.pose();poses.pushPose();
-        poses.translate(VX+VW*.5+panX,VY+VH*.5+panY,250);
-        float scale=.72f*zoom;
+        poses.translate(VX+VW*.5+panX,VY+64+panY,250);
+        float scale=.97f*zoom;
         poses.scale(scale,-scale,scale);
         poses.mulPose(Axis.XP.rotationDegrees(pitch));
         poses.mulPose(Axis.YP.rotationDegrees(yaw));
@@ -168,7 +179,7 @@ public final class RecursiveTimeEntropyWidget implements IRecipeWidget, IJeiGuiE
 
         // Input delivered by JEI is relative to the widget; remove the outer
         // layout translation before inverting the model-view matrix for picking.
-        inverseView=new org.joml.Matrix4f().translation((float)(VX+VW*.5+panX),(float)(VY+VH*.5+panY),250)
+        inverseView=new org.joml.Matrix4f().translation((float)(VX+VW*.5+panX),(float)(VY+64+panY),250)
                 .scale(scale,-scale,scale).rotateX((float)Math.toRadians(pitch)).rotateY((float)Math.toRadians(yaw))
                 .translate(0,layers?-(layer-60):-centerY(),0).invert();
         var type=RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS);
@@ -180,7 +191,6 @@ public final class RecursiveTimeEntropyWidget implements IRecipeWidget, IJeiGuiE
             poses.popPose();
         }
         g.bufferSource().endBatch();
-        // The upper cube is a reference overlay. The time access port is the main controller.
 
         poses.popPose();
         g.bufferSource().endBatch();
@@ -202,22 +212,20 @@ public final class RecursiveTimeEntropyWidget implements IRecipeWidget, IJeiGuiE
         }
         g.disableScissor();
         if(layers)g.drawString(Minecraft.getInstance().font,"Y "+(layer+1)+" / "+layerCount(),VX+6,VY+6,0xFFE5EEF4,false);
-        if(selected!=null){
-            var block=RecursiveTimeEntropyBlueprint.cells().stream().filter(c->c.offset().equals(selected)).map(RecursiveTimeEntropyBlueprint.Cell::block)
-                    .findFirst().orElseGet(()->Math.abs(selected.getX())<=3&&Math.abs(selected.getY()-TimeCoreAssembly.CENTER_Y)<=3&&Math.abs(selected.getZ())<=3
-                            ?TimeCubeAssembly.referenceBlock(selected.getX(),selected.getY()-TimeCoreAssembly.CENTER_Y,selected.getZ())
-                            :AccessPortRegistration.TIME_CUBE.block().get());
+        if(selected!=null&&cells.containsKey(selected)){
+            g.fill(VX,191,VX+VW,205,0xFF0B1120);
+            var block=cells.get(selected);
             var label=new ItemStack(block).getHoverName().getString()+" ("+selected.toShortString()+")";
             g.drawString(Minecraft.getInstance().font,Minecraft.getInstance().font.plainSubstrByWidth(label,VW-12),VX+6,VY+VH-13,0xFFE5EEF4,false);
         }
     }
     @Override public void getTooltip(ITooltipBuilder tooltip,double mx,double my) {
-        if(mx>=RX&&mx<WIDTH-8&&my>=80&&my<216) {
-            int index=(int)(my-80)/17;
-            if(index<0||index>=materialRows().size())return;
-            var row=materialRows().get(index);
+        if(mx>=RX&&mx<WIDTH-8&&my>=ROW_TOP&&my<ROW_TOP+ROW_HEIGHT*materials.size()) {
+            int index=(int)(my-ROW_TOP)/ROW_HEIGHT;
+            var row=materials.get(index);
             tooltip.add(new ItemStack(row.getKey()).getHoverName());
-            tooltip.add(index==0?text("main_core"):Component.literal("× "+row.getValue()));
+            if(row.getKey()==TimeCoreRegistration.STABILITY.block().get())tooltip.add(text("core_note"));
+            tooltip.add(Component.literal("× "+row.getValue()));
         }
         
         if(mx>=235&&my>=28&&my<56)tooltip.add(text("distance"));
@@ -229,7 +237,7 @@ public final class RecursiveTimeEntropyWidget implements IRecipeWidget, IJeiGuiE
             var c=buttons.get(i);
             if(x<c.x||x>=c.x+c.width||y<c.y||y>=c.y+15)continue;
             switch(i) {
-                case 0 -> {yaw=35;pitch=18;zoom=1;panX=panY=0;selected=null;}
+                case 0 -> {yaw=15;pitch=10;zoom=1;panX=panY=0;selected=null;}
                 case 1 -> rotating=!rotating;
                 case 2 -> {return true;}
                 case 3 -> {layers=!layers;faces=null;}
@@ -249,7 +257,7 @@ public final class RecursiveTimeEntropyWidget implements IRecipeWidget, IJeiGuiE
         var a=new net.minecraft.world.phys.Vec3(start.x,start.y,start.z);
         var b=new net.minecraft.world.phys.Vec3(end.x,end.y,end.z);
         double nearest=Double.MAX_VALUE;selected=null;
-        for(var pos:faces.stream().map(Face::pos).distinct().toList()){
+        for(var pos:cells.keySet()){
             var hit=new net.minecraft.world.phys.AABB(pos).clip(a,b);
             if(hit.isPresent()&&hit.get().distanceToSqr(a)<nearest){nearest=hit.get().distanceToSqr(a);selected=pos;}
         }

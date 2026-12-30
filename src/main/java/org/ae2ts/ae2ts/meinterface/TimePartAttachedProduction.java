@@ -155,9 +155,7 @@ public final class TimePartAttachedProduction {
 
     public static boolean requiresMarker(BlockState state) {
         var id=net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock());
-        return id.getNamespace().equals("ae2_gvt") && Set.of("black_hole","white_hole",
-                "almost_flawless_budding_paradox","flawed_budding_paradox",
-                "chipped_budding_paradox","damaged_budding_paradox").contains(id.getPath());
+        return id.getNamespace().equals("ae2_gvt") && Set.of("black_hole","white_hole").contains(id.getPath());
     }
 
     private void produceMarkedMother(List<AEItemKey> products,InterfaceProductionRecipe recipe) {

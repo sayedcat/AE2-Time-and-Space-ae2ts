@@ -55,12 +55,13 @@ public final class LensBlockEntity extends BlockEntity {
             lens.powers[index]=power;lens.lengths[index]=length;lens.relays[index]=relay;
             input=Math.max(input,power);
         }
+        input=Math.min(15,input);
         var primary=LensBeam.output(s);lens.length=lens.length(primary);lens.relay=lens.relay(primary);
         if(s.getValue(GravitationalLensBlock.LIGHT)!=input){l.setBlock(p,s.setValue(GravitationalLensBlock.LIGHT,input),3);changed=true;}
         if(changed){lens.setChanged();l.sendBlockUpdated(p,l.getBlockState(p),l.getBlockState(p),2);}
     }
     @Override protected void saveAdditional(CompoundTag t,HolderLookup.Provider r){super.saveAdditional(t,r);t.putInt("BeamLength",length);t.putBoolean("Relay",relay);t.putIntArray("Powers",powers);t.putIntArray("Lengths",lengths);int bits=0;for(int i=0;i<6;i++)if(relays[i])bits|=1<<i;t.putInt("Relays",bits);}
-    @Override protected void loadAdditional(CompoundTag t,HolderLookup.Provider r){super.loadAdditional(t,r);length=Math.clamp(t.getInt("BeamLength"),0,10);relay=t.getBoolean("Relay");var power=t.getIntArray("Powers");var len=t.getIntArray("Lengths");for(int i=0;i<6;i++){powers[i]=power.length==6?Math.clamp(power[i],0,15):0;lengths[i]=len.length==6?Math.clamp(len[i],0,10):0;relays[i]=(t.getInt("Relays")&(1<<i))!=0;}}
+    @Override protected void loadAdditional(CompoundTag t,HolderLookup.Provider r){super.loadAdditional(t,r);length=Math.clamp(t.getInt("BeamLength"),0,LensBeam.RANGE);relay=t.getBoolean("Relay");var power=t.getIntArray("Powers");var len=t.getIntArray("Lengths");for(int i=0;i<6;i++){powers[i]=power.length==6?Math.clamp(power[i],0,LensBeam.INITIAL_STRENGTH):0;lengths[i]=len.length==6?Math.clamp(len[i],0,LensBeam.RANGE):0;relays[i]=(t.getInt("Relays")&(1<<i))!=0;}}
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider r){return saveWithoutMetadata(r);}
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket(){return ClientboundBlockEntityDataPacket.create(this);}
 }

@@ -42,9 +42,13 @@ public final class YggdrasilOriginClientSmoke {
             if(started&&System.nanoTime()>deadline)throw new AssertionError("Timeout stage "+stage);
             if(mc.level==null||mc.player==null||mc.getOverlay()!=null)return;
             if(work!=null){if(!work.isDone())return;work.join();work=null;frames=0;}
-            if(++frames<(stage==1?240:100))return;frames=0;
+            // The two captures after seek must land inside the transition even at low frame rates.
+            if(++frames<(stage==1?240:stage>=7?2:100))return;frames=0;
             if(stage==0){
-                check(YggdrasilOriginMaterial.shader()!=null,"Actual GPU shader compiled and linked");
+                var shader=YggdrasilOriginMaterial.shader();
+                check(shader!=null,"Actual GPU shader compiled and linked");
+                check(shader.getUniform("DrawInfo")!=null&&shader.getUniform("OrbitClock")!=null
+                        &&shader.getUniform("FlowClock")!=null,"Projection and animation uniforms are active");
                 mc.setScreen(null);mc.options.hideGui=true;
                 server(p->{
                     var l=p.serverLevel();p.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);p.setNoGravity(true);
@@ -72,7 +76,8 @@ public final class YggdrasilOriginClientSmoke {
                 check(YggdrasilOriginRenderer.uploads()==uploads,"Many frames reuse immutable GPU mesh with zero reuploads");
                 check(heart.animationSeconds(0)>firstTime,"Animation continuously advances in actual world");
                 capture("origin-moving");
-                server(p->camera(p,150,170,150));stage=3;return;
+                // Beyond the detail cutoff but still inside the normal 12-chunk fog distance.
+                server(p->camera(p,105,170,95));stage=3;return;
             }
             if(stage==3){
                 check(YggdrasilOriginRenderer.vertices(1)>0&&YggdrasilOriginRenderer.vertices(1)<YggdrasilOriginRenderer.vertices(0),"Far view uses smaller shared LOD");
@@ -91,7 +96,11 @@ public final class YggdrasilOriginClientSmoke {
                 check(YggdrasilOriginMaterial.shader()!=null&&YggdrasilOriginRenderer.vertices(0)>0,"Resource reload rebuilds valid shared mesh and shader");
                 capture("origin-reloaded");seek(heart,24.8);stage=7;return;
             }
-            if(stage==7){capture("origin-morphing");seek(heart,52);stage=8;return;}
+            if(stage==7){
+                double seconds=heart.animationSeconds(0);
+                check(seconds>=24&&seconds<26,"Capture during first moving transition");
+                capture("origin-morphing");seek(heart,55);stage=8;return;
+            }
             capture("origin-saturn");check(heart.animationSeconds(0)>=52,"GPU receives third star group including Saturn ring");
             report.append("High LOD vertices=").append(YggdrasilOriginRenderer.vertices(0)).append("; low=").append(lowVertices).append("; uploads=").append(YggdrasilOriginRenderer.uploads()).append('\n');
             Files.writeString(Path.of("origin-results.txt"),"PASSED\n"+report);done=true;mc.stop();

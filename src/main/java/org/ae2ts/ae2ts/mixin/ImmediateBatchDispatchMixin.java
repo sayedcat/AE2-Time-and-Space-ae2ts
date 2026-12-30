@@ -40,8 +40,11 @@ public abstract class ImmediateBatchDispatchMixin {
             // An unknown addon version must keep its ordinary dispatch behavior.
             return original.call(provider, pattern, inputs, copies, view);
         }
-        long leftover = org.ae2ts.ae2ts.crafting.ImmediateOrderContext.dispatch(job,
+        long leftover = org.ae2ts.ae2ts.crafting.ImmediateOrderContext.dispatch(job, provider, pattern, copy, copies,
                 () -> original.call(provider, pattern, inputs, copies, view));
+        if (leftover >= 0 && leftover <= copies)
+            org.ae2ts.ae2ts.crafting.amount.PlannerDebug.route(job,provider,pattern,copies,copies-leftover,
+                    leftover==0?"批量接收":leftover==copies?"供应器拒收":"部分接收");
         if (leftover >= 0 && leftover < copies)
             ImmediateExecution.afterBatch(job, pattern, copy, copies - leftover, before);
         return leftover;

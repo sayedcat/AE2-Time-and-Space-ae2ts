@@ -39,6 +39,8 @@ public final class OrderAmountNetwork {
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
     public static void register(RegisterPayloadHandlersEvent event) {
+        PlannerDebugNetwork.register(event);
+        org.ae2ts.ae2ts.crafting.memory.MemoryNetwork.register(event);
         PlanningPatternNetwork.register(event);
         ExactCpuListNetwork.register(event);
         event.registrar("1").playToClient(PlanningState.TYPE,PlanningState.CODEC,
@@ -50,6 +52,9 @@ public final class OrderAmountNetwork {
                 (payload,context) -> org.ae2ts.ae2ts.crafting.amount.OrderAmountClient.restore(payload));
     }
     public static void handle(ServerPlayer player, Request request) {
+        PlannerDebug.next(player,request,()->process(player,request));
+    }
+    private static void process(ServerPlayer player, Request request) {
         if (!(player.containerMenu instanceof CraftAmountMenu menu) || menu.containerId != request.containerId()
                 || !menu.isValidMenu() || !menu.stillValid(player)) return;
         long tick = player.serverLevel().getGameTime();
@@ -78,9 +83,18 @@ public final class OrderAmountNetwork {
         }
         if (value.isZero()) { menu.getHost().returnToMainMenu(player, menu); return; }
         var small = value.asLong();
+        if(small.isPresent()&&org.ae2ts.ae2ts.crafting.memory.MemoryCrafting.start(player,menu,small.getAsLong()))return;
         if (small.isPresent() && small.getAsLong() <= Integer.MAX_VALUE) {
             menu.confirm((int)small.getAsLong(),false,request.autoStart());
             return;
+        }
+        if (small.isEmpty()) {
+            var node = menu.getTarget() instanceof appeng.api.networking.security.IActionHost host
+                    ? host.getActionableNode() : null;
+            if (node == null || !node.isActive() || !TimePlanning.available(node.getGrid())) {
+                player.sendSystemMessage(Component.translatable("gui.ae2ts.order.requires_cpu"));
+                return;
+            }
         }
         if(org.ae2ts.ae2ts.spatial.EquivalentMatter.amount(menu,value,false,request.expression()))return;
         var locator = menu.getLocator();

@@ -31,7 +31,7 @@ public final class ArrayDispatchWork {
     public static boolean available(TimeArrayCraftingCpu host){
         var s=state(host);if(s==null)return true;
         var first=s.first.get();
-        if(first!=null&&first!=host&&!first.cluster.craftingLogic.isJobSuspended()&&first.operationBudget()>0)return false;
+        if(first!=null&&first!=host&&first.hasDispatchWork()&&first.operationBudget()>0)return false;
         long current=s.depth==0?0:System.nanoTime()-s.start;
         boolean available=s.spent+current<NANOS_PER_TICK
                 &&s.children.getOrDefault(host,0L)+(s.active==host?current:0)<host.dispatchTimeAllowance();

@@ -64,7 +64,8 @@ public final class OptionalImmediateCpus {
             org.slf4j.LoggerFactory.getLogger(OptionalImmediateCpus.class)
                     .debug("Unable to track ordinary optional CPU dispatch", unsupported);
         }
-        boolean pushed = push.getAsBoolean();
+        boolean pushed = org.ae2ts.ae2ts.crafting.amount.PlannerDelivery.observe(
+                job, provider, pattern, inputs, 1, push::getAsBoolean);
         if (pushed && job != null && copy != null) ImmediateExecution.afterBatch(job, pattern, copy, 1, before);
         return pushed;
     }

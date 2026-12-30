@@ -72,12 +72,21 @@ public final class ConjugatePatternProviderRegistration {
 
     private static void capabilities(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, ENTITY.get(), (be, side) -> be);
+        event.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK,
+                ENTITY.get(), (be, side) -> reverseInput(be));
+        event.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK,
+                EXTENDED_ENTITY.get(), (be, side) -> reverseInput(be));
         // AE2 adapts its generic return inventory for both item and fluid automation.
         event.registerBlockEntity(AECapabilities.GENERIC_INTERNAL_INV, ENTITY.get(),
                 (be, side) -> ((ConjugatePatternProviderLogic)be.getLogic()).refreshFactoryMode()?null:be.getLogic().getReturnInv());
         event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, EXTENDED_ENTITY.get(), (be, side) -> be);
         event.registerBlockEntity(AECapabilities.GENERIC_INTERNAL_INV, EXTENDED_ENTITY.get(),
                 (be, side) -> ((ConjugatePatternProviderLogic)be.getLogic()).refreshFactoryMode()?null:be.getLogic().getReturnInv());
+    }
+
+    private static net.neoforged.neoforge.items.IItemHandler reverseInput(PatternProviderBlockEntity provider) {
+        var cube = org.ae2ts.ae2ts.hollow.HollowStructure.owner(provider);
+        return cube != null && cube.unweaver().enabled() ? cube.unweaver().inlet(provider) : null;
     }
 
     private ConjugatePatternProviderRegistration() {}

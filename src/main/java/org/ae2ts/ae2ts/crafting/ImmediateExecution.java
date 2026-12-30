@@ -70,6 +70,7 @@ public final class ImmediateExecution {
 
     public static void afterBatch(UUID id, IPatternDetails pattern, KeyCounter[] inputs, long operations,
             List<Snapshot> snapshots) {
+        org.ae2ts.ae2ts.crafting.amount.PlannerDebug.dispatch(id,pattern,operations);
         for(var snapshot:snapshots)if(!snapshot.paid.isEmpty())try {
             PaidImmediateWork.accepted(id,snapshot.paid);
         } catch (RuntimeException | LinkageError unsupported) {
@@ -204,7 +205,9 @@ public final class ImmediateExecution {
                 })
                 .thenComparingLong(logic::stored).reversed().thenComparing(key -> key.getId().toString()));
         // Client entries only supply ordering. Materials, counts and recipe authority stay server-side.
-        for (var key : preferredOrder) if (all.get(key) > 0) keys.add(key);
+        // A displayed row may finish between the click and packet delivery. Keep its
+        // position: this list controls presentation only, never materials or task admission.
+        for (var key : preferredOrder) if(key!=null&&keys.size()<ImmediateExecutionNetwork.MAX_ORDER_KEYS) keys.add(key);
         keys.addAll(fallback);
         var patterns = new ArrayList<>(logic.exact()!=null ? logic.exact().tasks.keySet() : logic.tasks(logic.job()).keySet());
         var providers = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<ICraftingProvider,Boolean>());
@@ -221,6 +224,7 @@ public final class ImmediateExecution {
             org.slf4j.LoggerFactory.getLogger(ImmediateExecution.class).debug("Unsupported immediate execution route",unsupported);
         }
         var schedule = new Schedule(id,new ArrayList<>(keys),chambers,patterns);
+        org.ae2ts.ae2ts.crafting.amount.PlannerDebug.immediate(id);
         schedule.requester = requester;
         var saved = RESTORED.remove(logic.logic);
         if (saved != null && saved.hasUUID("job") && id.equals(saved.getUUID("job"))) {
@@ -282,6 +286,12 @@ public final class ImmediateExecution {
             var in=decompose(input,claim.work.stream().map(Work::inputs).toList());
             var out=decompose(output,claim.work.stream().map(Work::outputs).toList());
             if(in==null||out==null)continue;
+            // Unverified final work must remain physically dispatched; recalling it
+            // and using the encoded equation would bypass the final-step audit.
+            boolean unverifiedFinal=false;
+            for(int i=0;i<in.length;i++)if(in[i]>0&&ServerInstantRecipes.finalStep(exact,claim.work.get(i).pattern)
+                    &&ServerInstantRecipes.match(logic.level(),claim.work.get(i).pattern).kind()!=ServerInstantRecipes.Kind.INTERNAL){unverifiedFinal=true;break;}
+            if(unverifiedFinal)continue;
             boolean valid=true;var expected=new KeyCounter();
             for(int i=0;i<in.length;i++){
                 if(in[i]+out[i]<0||in[i]>claim.work.get(i).maximumOperations-out[i]){valid=false;break;}
@@ -298,13 +308,7 @@ public final class ImmediateExecution {
             // The physical witness already advanced. Validate then settle the recovered
             // equation inside the CPU without advancing that witness a second time.
             for(int i=0;i<in.length;i++)if(in[i]>0){
-                if(!ImmediateRecipeCheck.matches(machine,claim.work.get(i).pattern,machine.block.getLevel())){valid=false;break;}
                 var consumed=claim.work.get(i).inputs;var products=claim.work.get(i).outputs;
-                if(machine.recipeKind.equals("minecraft:crafting")){
-                    var step=org.ae2ts.ae2ts.spatial.EquivalentMatter.prepare(claim.work.get(i).pattern,inventory,java.util.Set.of(),logic.level());
-                    if(step==null||!same(step.inputs(),consumed)){valid=false;break;}
-                    consumed=step.inputs();products=step.products();
-                }
                 var changedKeys=new java.util.LinkedHashSet<>(consumed.keySet());changedKeys.addAll(products.keySet());
                 for(var key:changedKeys)org.ae2ts.ae2ts.crafting.amount.ExactCpuJob.add(inventory,key,
                         org.ae2ts.ae2ts.crafting.amount.ExactCount.of(in[i]).multiply(products.get(key)-consumed.get(key)));
@@ -500,6 +504,19 @@ public final class ImmediateExecution {
         logic.storeIfFinished();
     }
 
+    /** Processing-pattern declarations are not recipe authority. Unknown routes fail closed. */
+    public static boolean validInternalProcessing(appeng.api.networking.IGrid grid,IPatternDetails pattern){
+        if(grid==null)return false;
+        for(var provider:((CraftingService)grid.getCraftingService()).getProviders(pattern)){
+            try{
+                for(var machine:machines(provider))
+                    if(ImmediateRecipeCheck.matches(machine,pattern,machine.block.getLevel()))return true;
+            }catch(RuntimeException|LinkageError unsupported){
+                org.slf4j.LoggerFactory.getLogger(ImmediateExecution.class).debug("Internal instant recipe could not be verified",unsupported);
+            }
+        }
+        return false;
+    }
     private static List<ImmediateMachine> machines(ICraftingProvider provider) {
         var result = new ArrayList<ImmediateMachine>();
         if (!(provider instanceof PatternProviderLogic patternProvider)) return result;

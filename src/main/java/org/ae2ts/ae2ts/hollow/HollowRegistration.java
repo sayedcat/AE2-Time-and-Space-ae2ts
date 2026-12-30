@@ -18,6 +18,10 @@ public final class HollowRegistration {
     public static final DeferredHolder<MenuType<?>,MenuType<HollowMenu>> MENU=MENUS.register("hollow_dimension",()->net.neoforged.neoforge.common.extensions.IMenuTypeExtension.create(HollowMenu::new));
     public static final DeferredHolder<RecipeType<?>,RecipeType<HollowRecipe>> TYPE=TYPES.register("hollow_dimension",()->new RecipeType<>(){@Override public String toString(){return "ae2ts:hollow_dimension";}});
     public static final DeferredHolder<RecipeSerializer<?>,HollowRecipe.Serializer> SERIALIZER=SERIALIZERS.register("hollow_dimension",HollowRecipe.Serializer::new);
-    public static void register(IEventBus bus){ENTITIES.register(bus);MENUS.register(bus);TYPES.register(bus);SERIALIZERS.register(bus);}
+    public static void register(IEventBus bus){ENTITIES.register(bus);MENUS.register(bus);TYPES.register(bus);SERIALIZERS.register(bus);bus.addListener(HollowRegistration::capabilities);}
+    private static void capabilities(net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent event) {
+        event.registerBlockEntity(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, ENTITY.get(),
+                (be, side) -> be.unweaver().enabled() ? be.unweaver().inlet(null) : null);
+    }
     private HollowRegistration(){}
 }

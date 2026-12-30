@@ -1,5 +1,7 @@
 package org.ae2ts.ae2ts.provider;
 
+import org.ae2ts.ae2ts.crafting.amount.PlannerDelivery;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -65,6 +67,7 @@ public class ConjugatePatternProviderLogic extends PatternProviderLogic implemen
         // which must not block independent recipes from the same CPU order.
         if(!refreshFactoryMode()||!node.isActive()||getCraftingLockedReason()!=LockCraftingMode.NONE
                 ||!super.getAvailablePatterns().contains(pattern)||pattern.getClass()!=appeng.crafting.pattern.AEProcessingPattern.class)return 0;
+        if (reverse != null && (!reverse.supports(pattern) || reverse.busy())) return 0;
         long copies=Long.MAX_VALUE;
         try{
             var amounts=new KeyCounter();
@@ -72,37 +75,39 @@ public class ConjugatePatternProviderLogic extends PatternProviderLogic implemen
                 var candidate=input.getPossibleInputs()[0];long n=Math.multiplyExact(candidate.amount(),input.getMultiplier());
                 if(n<=0)return 0;amounts.set(candidate.what(),Math.addExact(amounts.get(candidate.what()),n));
             }
-            for(var e:amounts)copies=Math.min(copies,Long.MAX_VALUE/e.getLongValue());
+            long limit = reverse == null ? Long.MAX_VALUE : org.ae2ts.ae2ts.hollow.MolecularUnweaver.CAPACITY;
+            for(var e:amounts)copies=Math.min(copies,limit/e.getLongValue());
             for(var output:pattern.getOutputs()){if(output.amount()<=0)return 0;copies=Math.min(copies,Long.MAX_VALUE/output.amount());}
         }catch(ArithmeticException invalid){return 0;}
         return copies;
     }
     @Override public long pushCopies(IPatternDetails pattern,KeyCounter[] template,long copies){
-        if(copies<=0||copies>capacity(pattern))return copies;
+        if(copies<=0||template==null||template.length!=pattern.getInputs().length||copies>capacity(pattern))return copies;
         var scaled=new KeyCounter[template.length];
         List<GenericStack> outputs;
         try{
-            var actual=new KeyCounter();var declared=new KeyCounter();
-            for(var input:pattern.getInputs()){
-                var candidate=input.getPossibleInputs()[0];long n=Math.multiplyExact(candidate.amount(),input.getMultiplier());
-                declared.set(candidate.what(),Math.addExact(declared.get(candidate.what()),n));
-            }
+            // AEProcessingPattern has exactly one concrete key per condensed slot.
             for(int i=0;i<template.length;i++){
+                if(template[i]==null||template[i].size()!=1)return copies;
+                var input=pattern.getInputs()[i];
+                var expected=input.getPossibleInputs()[0];
+                long amount=Math.multiplyExact(expected.amount(),input.getMultiplier());
+                if(amount<=0||template[i].get(expected.what())!=amount)return copies;
                 scaled[i]=new KeyCounter();
-                for(var e:template[i]){
-                    if(e.getLongValue()<=0)return copies;actual.set(e.getKey(),Math.addExact(actual.get(e.getKey()),e.getLongValue()));
-                    scaled[i].set(e.getKey(),Math.multiplyExact(e.getLongValue(),copies));
-                }
+                scaled[i].set(expected.what(),Math.multiplyExact(amount,copies));
             }
-            if(!actual.keySet().equals(declared.keySet())||actual.keySet().stream().anyMatch(k->actual.get(k)!=declared.get(k)))return copies;
             outputs=pattern.getOutputs().stream().map(s->new GenericStack(s.what(),Math.multiplyExact(s.amount(),copies))).toList();
         }catch(ArithmeticException overflow){return copies;}
         var provider=(appeng.blockentity.crafting.PatternProviderBlockEntity)host.getBlockEntity();
         var nucleus=org.ae2ts.ae2ts.factory.FactoryStructure.owner(provider);
-        boolean accepted;
-        if(nucleus!=null)accepted=nucleus.acceptOrder(provider,pattern,scaled);
-        else {var cube=org.ae2ts.ae2ts.hollow.HollowStructure.owner(provider);accepted=cube!=null&&cube.acceptOrder(provider,pattern,scaled);}
-        if(!accepted)return copies;
+        if(nucleus!=null){
+            if(!nucleus.acceptOrder(provider,pattern,scaled))return copies;
+            PlannerDelivery.machine(this,nucleus,null);
+        }else{
+            var cube=org.ae2ts.ae2ts.hollow.HollowStructure.owner(provider);
+            if(cube==null||!cube.acceptOrder(provider,pattern,scaled))return copies;
+            PlannerDelivery.machine(this,cube,null);
+        }
         // Native lock/third-party output trackers must see the whole accepted batch.
         IPatternDetails notification=new IPatternDetails(){
             public appeng.api.stacks.AEItemKey getDefinition(){return pattern.getDefinition();}
@@ -144,16 +149,26 @@ public class ConjugatePatternProviderLogic extends PatternProviderLogic implemen
     private int nextMachine;
     private boolean networkBridge;
     private boolean factoryMode;
+    public boolean factoryMode() { return factoryMode; }
+    private org.ae2ts.ae2ts.hollow.MolecularUnweaver reverse;
 
     public boolean refreshFactoryMode(){
         if(host!=null&&host.getBlockEntity().getLevel() instanceof ServerLevel server&&!server.getServer().isRunning())return false;
         int shell=0;
+        org.ae2ts.ae2ts.hollow.MolecularUnweaver nextReverse = null;
         if(host!=null&&host.getBlockEntity() instanceof appeng.blockentity.crafting.PatternProviderBlockEntity provider){
             if(org.ae2ts.ae2ts.factory.FactoryStructure.owner(provider)!=null)shell=1;
-            else if(org.ae2ts.ae2ts.hollow.HollowStructure.owner(provider)!=null)shell=2;
+            else {
+                var cube = org.ae2ts.ae2ts.hollow.HollowStructure.owner(provider);
+                if (cube != null) {
+                    shell = 2;
+                    if (cube.unweaver().enabled()) nextReverse = cube.unweaver();
+                }
+            }
         }
         boolean active=shell!=0;
-        if(factoryMode!=active){
+        if(factoryMode!=active || reverse != nextReverse){
+            reverse = nextReverse;
             factoryMode=active;
             if(productKeys!=null){
                 productKeys.clear();for(var pattern:super.getAvailablePatterns())for(var output:pattern.getOutputs())productKeys.add(output.what());
@@ -171,11 +186,15 @@ public class ConjugatePatternProviderLogic extends PatternProviderLogic implemen
         }
         return active;
     }
-    @Override public List<IPatternDetails> getAvailablePatterns(){refreshFactoryMode();return super.getAvailablePatterns();}
+    @Override public List<IPatternDetails> getAvailablePatterns(){
+        refreshFactoryMode();
+        var all = super.getAvailablePatterns();
+        return reverse == null ? all : all.stream().filter(reverse::supports).toList();
+    }
 
     public record RemoteTarget(BlockEntity block, Direction face) {}
     private record Delivery(ResourceKey<Level> dimension, BlockPos pos, Block type, Direction face,
-            KeyCounter contents) {}
+            KeyCounter contents, PlannerDelivery.Pending trace) {}
     private record Planned(RemoteTarget target, KeyCounter[] inputs) {}
 
     public ConjugatePatternProviderLogic(IManagedGridNode node, PatternProviderLogicHost host, int size) {
@@ -423,15 +442,24 @@ public class ConjugatePatternProviderLogic extends PatternProviderLogic implemen
 
     @Override public boolean pushPattern(IPatternDetails pattern, KeyCounter[] inputs) {
         if(refreshFactoryMode()){
-            if(!node.isActive()||isBusy()||getCraftingLockedReason()!=LockCraftingMode.NONE||!super.getAvailablePatterns().contains(pattern)
-                    ||!pattern.supportsPushInputsToExternalInventory())return false;
+            if(!node.isActive()||isBusy()||getCraftingLockedReason()!=LockCraftingMode.NONE)return false;
+            var installed=super.getAvailablePatterns();
+            if(!installed.contains(pattern)){
+                var batch=org.ae2ts.ae2ts.crafting.ScaledPatternInputs.resolve(installed,pattern,inputs);
+                if(batch==null||pushCopies(batch.base(),batch.unit(),batch.copies())!=0)return false;
+                for(var slot:inputs)slot.clear();
+                return true;
+            }
+            if(!pattern.supportsPushInputsToExternalInventory())return false;
             var nucleus=org.ae2ts.ae2ts.factory.FactoryStructure.owner((appeng.blockentity.crafting.PatternProviderBlockEntity)host.getBlockEntity());
             if(nucleus!=null){
                 if(!nucleus.acceptOrder((appeng.blockentity.crafting.PatternProviderBlockEntity)host.getBlockEntity(),pattern,inputs))return false;
+                PlannerDelivery.machine(this,nucleus,null);
                 access().ae2ts$onPushPatternSuccess(pattern);wakeAndSave();return true;
             }
             var cube=org.ae2ts.ae2ts.hollow.HollowStructure.owner((appeng.blockentity.crafting.PatternProviderBlockEntity)host.getBlockEntity());
             if(cube==null||!cube.acceptOrder((appeng.blockentity.crafting.PatternProviderBlockEntity)host.getBlockEntity(),pattern,inputs))return false;
+            PlannerDelivery.machine(this,cube,null);
             access().ae2ts$onPushPatternSuccess(pattern);wakeAndSave();return true;
         }
         if (!networkBridge) return pending.isEmpty() && super.pushPattern(pattern, inputs);
@@ -452,6 +480,7 @@ public class ConjugatePatternProviderLogic extends PatternProviderLogic implemen
                 var machine = ICraftingMachine.of(be, face);
                 if (operations <= 1 && machine != null && machine.acceptsPlans()
                         && RemoteAssemblerOutput.dispatch(() -> machine.pushPattern(pattern, copy(inputs), face))) {
+                    PlannerDelivery.machine(this,be,face);
                     nextMachine = start + i + 1;
                     access().ae2ts$onPushPatternSuccess(pattern);
                     return true;
@@ -508,8 +537,10 @@ public class ConjugatePatternProviderLogic extends PatternProviderLogic implemen
             plan.add(new Planned(targets.get(i), portion(inputs, allocation[i], operations)));
         for (var part : plan) {
             var be = part.target.block();
+            var contents = flatten(pattern, part.inputs);
             pending.add(new Delivery(be.getLevel().dimension(), be.getBlockPos().immutable(),
-                    be.getBlockState().getBlock(), part.target.face(), flatten(pattern, part.inputs)));
+                    be.getBlockState().getBlock(), part.target.face(), contents,
+                    PlannerDelivery.queued(this, be, part.target.face(), contents)));
         }
         nextMachine = start + Math.max(1, plan.size());
         flushPending();
@@ -541,6 +572,7 @@ public class ConjugatePatternProviderLogic extends PatternProviderLogic implemen
             if (target == null) continue;
             for (var stack : copyCounter(delivery.contents)) {
                 long sent = target.insert(stack.getKey(), stack.getLongValue(), Actionable.MODULATE);
+                if (delivery.trace != null) delivery.trace.sent(stack.getKey(), sent);
                 if (sent > 0) { delivery.contents.remove(stack.getKey(), sent); changed = true; }
             }
             delivery.contents.removeZeros();
@@ -658,7 +690,7 @@ public class ConjugatePatternProviderLogic extends PatternProviderLogic implemen
             }
             pending.add(new Delivery(ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(entry.getString("dimension"))),
                     BlockPos.of(entry.getLong("pos")), BuiltInRegistries.BLOCK.get(ResourceLocation.parse(entry.getString("block"))),
-                    Direction.from3DDataValue(entry.getInt("face")), contents));
+                    Direction.from3DDataValue(entry.getInt("face")), contents, null));
         }
     }
     @Override public void addDrops(List<ItemStack> drops) {

@@ -10,4 +10,9 @@ public final class UnificationControllerBlock extends BaseEntityBlock {
  @Override protected MapCodec<? extends BaseEntityBlock> codec(){return CODEC;}
  @Override protected RenderShape getRenderShape(BlockState s){return RenderShape.MODEL;}
  @Override public BlockEntity newBlockEntity(BlockPos p,BlockState s){return new UnificationControllerEntity(p,s);}
+ @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(net.minecraft.world.level.Level level,
+         BlockState state, BlockEntityType<T> type) {
+     return level.isClientSide ? null : createTickerHelper(type, UnificationSquareControllerRegistration.ENTITY.get(),
+             UnificationControllerEntity::tick);
+ }
 }

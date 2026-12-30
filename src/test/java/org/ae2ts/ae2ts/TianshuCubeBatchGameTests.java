@@ -37,9 +37,7 @@ public final class TianshuCubeBatchGameTests {
     @GameTest(template="hollow_empty",batch="tianshu_cube_branches",timeoutTicks=250)
     public static void twoBranchesDispatchTogetherAndJoin(GameTestHelper h){
         var level=h.getLevel();var origin=h.absolutePos(new BlockPos(56,3,56));
-        for(int x=(origin.getX()-32)>>4;x<=(origin.getX()+32)>>4;x++)
-            for(int z=(origin.getZ()-8)>>4;z<=(origin.getZ()+56)>>4;z++)
-                level.getChunkSource().updateChunkForced(new net.minecraft.world.level.ChunkPos(x,z),true);
+        AddonFeedingGameTests.loadMachineChunks(h,origin,true);
         for(var c:HollowStructure.cells())level.setBlock(c.at(origin,Direction.NORTH),c.block().defaultBlockState(),3);
         var cube=(HollowBlockEntity)level.getBlockEntity(origin);var provider=cube.provider();
         level.setBlock(provider.getBlockPos().north(),AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState(),3);
@@ -50,12 +48,14 @@ public final class TianshuCubeBatchGameTests {
                 pattern(List.of(new GenericStack(gold,1),new GenericStack(diamond,1)),emerald));
         for(int i=0;i<encoded.size();i++)provider.getLogic().getPatternInv().setItemDirect(i,encoded.get(i));
         var recipes=new ArrayList<RecipeHolder<?>>(level.getRecipeManager().getRecipes());
-        recipes.removeIf(r->r.id().getNamespace().equals("tianshu_cube"));
+        // The ordered test uses the same input/output pairs with a different time cost.
+        recipes.removeIf(r->Set.of("tianshu_cube","ordered_machine").contains(r.id().getNamespace()));
         recipes.add(recipe("gold",List.of(new ItemsInput(Items.IRON_INGOT,1)),Items.GOLD_INGOT));
         recipes.add(recipe("diamond",List.of(new ItemsInput(Items.COPPER_INGOT,1)),Items.DIAMOND));
         recipes.add(recipe("join",List.of(new ItemsInput(Items.GOLD_INGOT,1),new ItemsInput(Items.DIAMOND,1)),Items.EMERALD));
         level.getRecipeManager().replaceRecipes(recipes);provider.getLogic().updatePatterns();
         h.runAtTickTime(70,()->{
+            h.assertTrue(level.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.asLong(origin)),"Machine chunk ticking");
             var fixture=AddonFeedingGameTests.pool(h,"wheel",origin,provider);var grid=provider.getMainNode().getGrid();
             MachineReflection.call(fixture.pool(),"reconfigure",1_048_576L,65535,Long.MAX_VALUE,true);
             var stock=new KeyCounter();stock.set(iron,4196);stock.set(copper,4196);

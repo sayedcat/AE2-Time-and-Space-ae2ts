@@ -8,6 +8,20 @@ public final class ParityWatchRandomTicks {
     public static void tick(ServerLevel level,LevelChunk chunk,int speed){
         if(speed<=0)return;
         var control=ParityWatchAreas.get(level);var dim=level.dimension().location();
+        // Targeted sampling stays separate from section-wide random acceleration.
+        // Match vanilla's speed/4096 chance per block, without ticking unloaded chunks.
+        for(var target:control.targets(dim,chunk.getPos()).entrySet()){
+            var pos=target.getKey();if(level.getBlockEntity(pos)!=null)continue;
+            int covered=control.randomRate(level,pos);
+            for(int pass=covered;pass<target.getValue();pass++)for(int i=0;i<speed;i++){
+                if(level.random.nextInt(4096)!=0)continue;
+                var state=level.getBlockState(pos);
+                if(state.isRandomlyTicking()){
+                    if(state.getBlock() instanceof org.ae2ts.ae2ts.crystal.SpatialMotherRockBlock)org.ae2ts.ae2ts.crystal.SpatialMotherRockBlock.naturalTick(level,pos,()->state.randomTick(level,pos,level.random));
+                    else state.randomTick(level,pos,level.random);
+                }
+            }
+        }
         int globalRate=ParityWatchAreas.RANDOM_RATES[control.randomPreset()];
         var areas=control.areas(dim);if(globalRate==1&&areas.isEmpty())return;
         int x=chunk.getPos().getMinBlockX(),z=chunk.getPos().getMinBlockZ();

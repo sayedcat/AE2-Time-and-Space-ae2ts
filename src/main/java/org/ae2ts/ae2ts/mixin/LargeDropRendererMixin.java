@@ -18,8 +18,11 @@ public abstract class LargeDropRendererMixin extends EntityRenderer<ItemEntity> 
         if(!org.ae2ts.ae2ts.ClientConfig.SHOW_DROPPED_ITEM_INFO.get())return;
         if(this.entityRenderDispatcher.distanceToSqr(entity)>4096)return;
         long count=((LargeDrop)entity).ae2ts$count();
+        if(count<=LargeDrop.VANILLA_LIMIT)return;
         renderNameTag(entity,Component.literal("x("+count+")"),pose,buffers,light,partial);
     }
     @com.llamalad7.mixinextras.injector.ModifyExpressionValue(method="render(Lnet/minecraft/world/entity/item/ItemEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",at=@At(value="INVOKE",target="Lnet/minecraft/world/entity/item/ItemEntity;getItem()Lnet/minecraft/world/item/ItemStack;"))
-    private net.minecraft.world.item.ItemStack icon(net.minecraft.world.item.ItemStack stack){return stack.isEmpty()?stack:stack.copyWithCount(1);}
+    private net.minecraft.world.item.ItemStack icon(net.minecraft.world.item.ItemStack stack,ItemEntity entity){
+        return ((LargeDrop)entity).ae2ts$count()>LargeDrop.VANILLA_LIMIT?stack.copyWithCount(1):stack;
+    }
 }

@@ -35,7 +35,7 @@ public final class TimeCollapsePortalGameTests {
             var marker=new CompoundTag();marker.putString("pair","retained");stack.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,net.minecraft.world.item.component.CustomData.of(marker));
             var item=drop(level,Vec3.atCenterOf(center).add(3.4,0,0),stack);
             var extra=drop(level,Vec3.atCenterOf(center),appeng.core.definitions.AEItems.QUANTUM_ENTANGLED_SINGULARITY.stack(2));
-            var player=h.makeMockServerPlayerInLevel();player.teleportTo(center.getX()+.5,center.getY(),center.getZ()+.5);
+            var player=GameTestPlayers.create(h);player.teleportTo(center.getX()+.5,center.getY(),center.getZ()+.5);
             portal.setExcited(true);
             TimeCollapsePortalBlockEntity.tick(level,center,portal.getBlockState(),portal);
             h.assertTrue(level.isEmptyBlock(center)&&portal.isRemoved(),"Sphere surface accepts closure and removes actual portal anchor");
@@ -95,7 +95,7 @@ public final class TimeCollapsePortalGameTests {
         build(h,center);
         var extra=center.offset(2,1,1);
         level.setBlockAndUpdate(extra,Blocks.DIAMOND_BLOCK.defaultBlockState());
-        var player=h.makeMockServerPlayerInLevel();
+        var player=GameTestPlayers.create(h);
         player.setGameMode(GameType.CREATIVE);
         player.teleportTo(center.getX()+10,center.getY()+8,center.getZ()+10);
         h.assertTrue(TimeCollapsePortalStructure.matches(level, center), "Saved structure matches before core impact");
@@ -143,7 +143,7 @@ public final class TimeCollapsePortalGameTests {
     @GameTest(template = "empty")
     public static void incompleteStructureAndOuterImpactNeverActivate(GameTestHelper h) {
         var level=h.getLevel();BlockPos center=h.absolutePos(new BlockPos(64,200,0));build(h,center);
-        var player=h.makeMockServerPlayerInLevel();player.setGameMode(GameType.CREATIVE);
+        var player=GameTestPlayers.create(h);player.setGameMode(GameType.CREATIVE);
         player.teleportTo(center.getX()+12,center.getY()+8,center.getZ()+12);
         level.removeBlock(center.offset(TimeCollapsePortalStructure.OFFSETS.getFirst()),false);
         var shot=impact(h,player,center);
@@ -151,13 +151,40 @@ public final class TimeCollapsePortalGameTests {
                 && shot.bloomTicks()==0,"Missing outer member prevents activation and retains normal impact");shot.discard();
         build(h,center);
         shot=GravitySlingshotRegistration.BLACK_HOLE.get().create(level);shot.setOwner(player);
-        shot.setPos(Vec3.atCenterOf(center).add(0,0,8));shot.setDeltaMovement(0,0,-8);
+        // The knot leaves the centerline open. Aim at its front strand.
+        shot.setPos(Vec3.atCenterOf(center).add(-1,0,8));shot.setDeltaMovement(0,0,-8);
         level.addFreshEntity(shot);shot.tick();
         h.assertTrue(shot.bloomTicks()==0 && !(level.getBlockEntity(center) instanceof TimeCollapsePortalBlockEntity),"Outer member impact does not activate");shot.discard();
         var remote=GravitySlingshotRegistration.BLACK_HOLE.get().create(level);remote.setOwner(player);remote.setPos(Vec3.atCenterOf(center).add(8,8,8));
         h.assertTrue(!TimeCollapsePortalStructure.activateFromImpact(remote,center),"A shot away from the core cannot activate");
         for(BlockPos p:TimeCollapsePortalStructure.OFFSETS) level.removeBlock(center.offset(p),false);
         level.getServer().getPlayerList().remove(player);h.succeed();
+    }
+    @GameTest(template="empty",batch="legacy_portal_mask")
+    public static void unfinishedLegacyFieldRetainsOriginalConsumptionOrder(GameTestHelper h) {
+        var level=h.getLevel();
+        var center=h.absolutePos(new BlockPos(1,100,1));
+        var anchor=TimeCollapsePortalRegistration.BLOCK.get().defaultBlockState();
+        level.setBlock(center,anchor,3);
+        var field=(TimeCollapsePortalBlockEntity)level.getBlockEntity(center);
+        var legacy=new CompoundTag();
+        legacy.putInt("FormationTicks",159);
+        legacy.putLongArray("Consumed",new long[]{((1L<<43)-1) & ~(1L<<20) & ~(1L<<22)});
+        field.loadWithComponents(legacy,level.registryAccess());
+        var material=Ae2ts.TIME_INJECTED_CRYSTAL_BLOCK.get().defaultBlockState();
+        for(int side:new int[]{-1,1}) {
+            level.setBlock(center.offset(0,0,3*side),material,2);
+            level.setBlock(center.offset(0,-2*side,3*side),material,2);
+        }
+        TimeCollapsePortalBlockEntity.tick(level,center,anchor,field);
+        h.assertTrue(field.isFormed()&&field.consumedCount()==43,"Old mask completes after reload");
+        for(int side:new int[]{-1,1}) {
+            h.assertTrue(level.isEmptyBlock(center.offset(0,0,3*side)),"Consume original axis block");
+            h.assertTrue(level.getBlockState(center.offset(0,-2*side,3*side)).equals(material),"Leave knot-only position untouched");
+            level.removeBlock(center.offset(0,-2*side,3*side),false);
+        }
+        level.removeBlock(center,false);
+        h.succeed();
     }
     @GameTest(template="empty")
     public static void rippleBoundsSurfaceDistanceSpeedAndRemovedTool(GameTestHelper h) {

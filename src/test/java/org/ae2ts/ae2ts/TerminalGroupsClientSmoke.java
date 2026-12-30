@@ -85,9 +85,15 @@ public final class TerminalGroupsClientSmoke {
                 new GridInventoryEntry(99,AEItemKey.of(Items.WOODEN_SWORD),0,0,true),entry(2,sword(Items.WOODEN_SWORD,6),1)));
         check(repo.get(0) instanceof TerminalGroups.Header,"Real craftable and stored variants can share a presentation group");
         ((GroupedTerminalRepo)repo).ae2ts$toggleGroup(repo.get(0));check(repo.isCraftable(AEItemKey.of(Items.WOODEN_SWORD)),"Real crafting lookup survives folding");
+        check(repo.get(1).getSerial()==1&&repo.get(2).getSerial()==2&&repo.get(3).getSerial()==99,
+                "Descending children put zero-stock craftables after stored variants");
+        sort.dir=SortDir.ASCENDING;repo.updateView();
+        check(repo.get(1).getSerial()==99,"Ascending children put zero stock first");
+        sort.by=SortOrder.NAME;sort.dir=SortDir.DESCENDING;repo.updateView();
         check(repo.get(1).isCraftable()&&repo.get(1).getSerial()==99,"Craftable variant is the first child even when its server serial is highest");
         check(repo.get(2).getSerial()==1&&repo.get(3).getSerial()==2,"Noncraftable variants keep stable serial order after craftable child");
         sort.dir=SortDir.ASCENDING;repo.updateView();check(repo.get(1).isCraftable(),"Craftable child stays first regardless of terminal sort direction");
+        amountChecks();
         repo.clear();repo.handleUpdate(true,List.of(entry(1,AEItemKey.of(Items.IRON_INGOT),3)));check(repo.size()==1,"Full resync removes stale headers");
         // Arbitrary energy-like data and genuine enchantment components, without assuming a mod's NBT schema.
         var a=new ItemStack(Items.WOODEN_SWORD);var b=new ItemStack(Items.WOODEN_SWORD);
@@ -104,6 +110,44 @@ public final class TerminalGroupsClientSmoke {
         repo.setPartitionList(null);repo.setPaused(true);repo.handleUpdate(false,List.of(new GridInventoryEntry(10,null,0,0,false),new GridInventoryEntry(11,null,0,0,false)));repo.updateView();
         check(repo.get(0) instanceof TerminalGroups.Header h&&h.variants==0,"Removed frozen header remains inert and never exposes a synthetic actionable serial");repo.setPaused(false);
         check(repo.size()==0,"Unfreezing clears removed group");
+    }
+    private static void amountChecks(){
+        var sort=new Sort();
+        var repo=new Repo(()->0,sort);
+        sort.by=SortOrder.AMOUNT;sort.dir=SortDir.DESCENDING;
+        var data=List.of(
+                new GridInventoryEntry(1,AEItemKey.of(Items.GOLD_INGOT),Integer.MAX_VALUE,0,true),
+                entry(2,AEItemKey.of(Items.IRON_INGOT),Long.MAX_VALUE-1),
+                new GridInventoryEntry(3,AEItemKey.of(Items.GLASS),0,0,true),
+                entry(4,AEItemKey.of(Items.DIAMOND),Long.MAX_VALUE),
+                entry(5,AEItemKey.of(Items.STONE),Integer.MAX_VALUE),
+                entry(6,AEFluidKey.of(net.minecraft.world.level.material.Fluids.WATER),1500),
+                entry(7,AEItemKey.of(Items.COBBLESTONE),2),
+                entry(8,sword(Items.WOODEN_SWORD,2),1),
+                new GridInventoryEntry(9,AEItemKey.of(Items.WOODEN_SWORD),0,0,true));
+        repo.handleUpdate(true,data);
+        check(repo.size()==8&&repo.get(0).getSerial()==4&&repo.get(1).getSerial()==2
+                &&repo.get(2).getSerial()==1&&repo.get(3).getSerial()==5,
+                "9.22E and MAX-1 precede 2.1G craftables, craftability breaks equal quantities only");
+        check(repo.get(4).getSerial()==7&&repo.get(5).getSerial()==6&&repo.get(6) instanceof TerminalGroups.Header
+                &&repo.get(6).getStoredAmount()==1&&repo.get(7).getSerial()==3,
+                "2 items > 1.5 buckets > 1 grouped item > craft-only");
+        sort.dir=SortDir.ASCENDING;repo.updateView();
+        check(repo.get(0).getSerial()==3&&repo.get(1) instanceof TerminalGroups.Header
+                &&repo.get(2).getSerial()==6&&repo.get(3).getSerial()==7&&repo.get(4).getSerial()==1
+                &&repo.get(5).getSerial()==5&&repo.get(6).getSerial()==2&&repo.get(7).getSerial()==4,
+                "Ascending amounts are global, with craftable ties first");
+        sort.dir=SortDir.DESCENDING;repo.setPaused(true);
+        repo.handleUpdate(false,List.of(new GridInventoryEntry(3,null,Long.MAX_VALUE,0,true)));
+        check(repo.get(0).getSerial()==3&&repo.get(7).getSerial()==4,"Shift freezes occupied slots");
+        repo.setPaused(false);
+        check(repo.get(0).getSerial()==3&&repo.get(1).getSerial()==4&&repo.get(2).getSerial()==2,
+                "Release reorders live updates by quantity, then craftability");
+        for(var by:List.of(SortOrder.NAME,SortOrder.MOD)){
+            sort.by=by;repo.updateView();
+            for(int i=0;i<3;i++)check(repo.get(i).isCraftable()||repo.get(i) instanceof TerminalGroups.Header h&&h.containsCraftable,
+                    "Craftables stay on top in "+by+" mode");
+        }
     }
     private static void server(java.util.function.Consumer<ServerPlayer> action){
         var mc=Minecraft.getInstance();var uuid=mc.player.getUUID();work=new CompletableFuture<>();

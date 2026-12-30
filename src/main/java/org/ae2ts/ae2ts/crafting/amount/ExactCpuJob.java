@@ -2,6 +2,7 @@ package org.ae2ts.ae2ts.crafting.amount;
 
 import java.util.*;
 import appeng.api.config.Actionable;
+import org.ae2ts.ae2ts.storage.TimeCraftingAccess;
 import appeng.api.config.PowerMultiplier;
 import appeng.api.crafting.*;
 import appeng.api.networking.IGrid;
@@ -146,7 +147,7 @@ public final class ExactCpuJob {
         var used=new KeyCounter();
         job.inventory.forEach((key,n) -> used.set(key,n.asLong().orElseThrow(
                 () -> new IllegalArgumentException("Finite source cannot reserve this quantity"))));
-        for(var key:job.infinite) if(grid.getStorageService().getInventory().extract(key,Long.MAX_VALUE,Actionable.SIMULATE,source)!=Long.MAX_VALUE)
+        for(var key:job.infinite) if(TimeCraftingAccess.call(key,source,()->grid.getStorageService().getInventory().extract(key,Long.MAX_VALUE,Actionable.SIMULATE,source))!=Long.MAX_VALUE)
             return appeng.crafting.execution.CraftingSubmitResult.missingIngredient(new GenericStack(key,1));
         // Native shell owns the actual UUID, busy flag, suspension, cancellation and CPU selection.
         // The value 1 is a liveness token only; all order quantities are stored in this ledger.
@@ -267,46 +268,53 @@ public final class ExactCpuJob {
         int budget=(int)Math.min(Integer.MAX_VALUE,Math.max(1L,(long)cpu(logic).getCoProcessors()+1));
         var array=cpu(logic) instanceof org.ae2ts.ae2ts.block.TimeArrayCpuBridge b?b.ae2ts$arrayHost():null;
         if(array!=null)budget=Math.min(budget,array.operationBudget());
-        budget=Math.min(budget,maximum);int pushed=0;
-        var list=new ArrayList<>(tasks.keySet());
+        else if(cpu(logic) instanceof org.ae2ts.ae2ts.crafting.spacetime.SpacetimeCpu unit&&unit.ae2ts$hasSpacetimeUnit())
+            budget=Math.min(budget,256);
+        budget=Math.min(budget,maximum);
+        long deadline=System.nanoTime()+2_000_000L;
+        int used=dispatchPass(logic,grid,array,budget,deadline);
+        PlannerDebug.budget(link.getCraftingID(),budget,used,used<budget&&!tasks.isEmpty()&&
+                (System.nanoTime()>=deadline||array!=null&&!org.ae2ts.ae2ts.crafting.ArrayDispatchWork.available(array)));
+        return used;
+    }
+    private int dispatchPass(Object logic,IGrid grid,org.ae2ts.ae2ts.block.TimeArrayCraftingCpu array,int budget,long deadline){
+        int pushed=0;
         if(ordered()){
             int count=0;
-            long orderedDeadline=System.nanoTime()+2_000_000L;
-            while(budget>0&&copyAllowance>0&&!dispatchFailed&&System.nanoTime()<orderedDeadline&&(array==null||org.ae2ts.ae2ts.crafting.ArrayDispatchWork.available(array))){
-                budget--;
+            while(budget>0&&copyAllowance>0&&!dispatchFailed&&System.nanoTime()<deadline
+                    &&(array==null||org.ae2ts.ae2ts.crafting.ArrayDispatchWork.available(array))){
                 var pattern=schedule.pattern();if(pattern==null)break;
-                boolean advanced=false,attempted=false;var window=schedule.window(64);
+                boolean advanced=false;
+                var window=schedule.window(64);
                 for(int index=0;index<window.size();index++){
-                    if(array!=null&&!org.ae2ts.ae2ts.crafting.ArrayDispatchWork.available(array))break;
                     var part=window.get(index);
                     var reserved=index==0?Map.<AEKey,ExactCount>of():orderedDispatch.reservations(window,index);
                     if(reserved==null)continue;
-                    // dispatch configuration, while the loop still shares its
-                    // per-tick operation budget fairly with other branches.
-                    var batch=part.count();
-                    long accepted=org.ae2ts.ae2ts.crafting.EulerBatchDispatch.integrated(logic,this,part.pattern(),batch,reserved);
-                    if(accepted>=0){
-                        attempted=true;
-                        count++;if(array!=null)array.usedOperations(1);
-                        if(accepted>0){schedule.dispatched(index,ExactCount.of(accepted));copied(accepted);advanced=true;}
-                        // A refused branch may leave independent later steps ready.
-                        // Each physical attempt still spends one operation.
-                        if(accepted==0&&!dispatchFailed&&budget>0&&index+1<window.size()){
-                            budget--;continue;
-                        }
-                        break;
+                    // A refused route is blocked until next tick. Look for another receiver
+                    // of this exact step before probing independent branches.
+                    while(true){
+                        if(budget==0||dispatchFailed||System.nanoTime()>=deadline
+                                ||array!=null&&!org.ae2ts.ae2ts.crafting.ArrayDispatchWork.available(array))return count;
+                        long accepted=org.ae2ts.ae2ts.crafting.EulerBatchDispatch.integrated(
+                                logic,this,part.pattern(),part.count(),reserved);
+                        if(accepted<0)break;
+                        budget--;count++;if(array!=null)array.usedOperations(1);
+                        if(accepted==0)continue;
+                        schedule.dispatched(index,ExactCount.of(accepted));copied(accepted);
+                        advanced=true;break;
                     }
+                    if(advanced)break;
                 }
                 if(advanced)continue;
-                if(attempted)break;
-                if(dispatchFailed)break;
-                if(!waiting.isEmpty()||!push(logic,grid,pattern))break;
-                schedule.dispatched();copied(1);count++;if(array!=null)array.usedOperations(1);
+                if(!waiting.isEmpty()||System.nanoTime()>=deadline
+                        ||array!=null&&!org.ae2ts.ae2ts.crafting.ArrayDispatchWork.available(array)
+                        ||!push(logic,grid,pattern))break;
+                schedule.dispatched();copied(1);budget--;count++;if(array!=null)array.usedOperations(1);
             }
             return count;
         }
+        var list=new ArrayList<>(tasks.keySet());
         long probes=(long)Math.max(0,budget)*Math.max(1,list.size());
-        long deadline=System.nanoTime()+2_000_000L;
         int stalled=0;
         for(long probe=0;probe<probes && budget>0 && copyAllowance>0 && !dispatchFailed && !list.isEmpty()&&stalled<list.size()
                 &&System.nanoTime()<deadline
@@ -318,7 +326,8 @@ public final class ExactCpuJob {
             long accepted=org.ae2ts.ae2ts.crafting.EulerBatchDispatch.integrated(logic,this,pattern,batch,Map.of());
             if(accepted>=0){
                 budget--;pushed++;copied(accepted);if(array!=null)array.usedOperations(1);
-                if(accepted>0)stalled=0;else stalled++;
+                // A real refusal used a call, but another provider may still accept.
+                if(accepted>0)stalled=0;
             }else if(push(logic,grid,pattern)){
                 copied(before.subtract(tasks.getOrDefault(pattern,ExactCount.ZERO)).transferAmount(copyAllowance));
                 budget--;pushed++;stalled=0;if(array!=null)array.usedOperations(1);
@@ -327,17 +336,34 @@ public final class ExactCpuJob {
         return pushed;
     }
     private boolean push(Object logic,IGrid grid,IPatternDetails pattern) {
+        return push(logic,grid,pattern,false);
+    }
+    /** Native-machine fallback keeps the internal ledger, ownership and waiting accounting. */
+    public boolean dispatchInternalExternal(Object logic,IPatternDetails pattern){
+        if(!internallyReady()||dispatching||tasks.getOrDefault(pattern,ExactCount.ZERO).isZero())return false;
+        if(ordered()&&(!waiting.isEmpty()||!pattern.equals(orderedPattern())))return false;
+        var grid=grid(logic);if(grid==null||!active(logic)||(boolean)MachineReflection.call(logic,"isJobSuspended"))return false;
+        var array=cpu(logic) instanceof org.ae2ts.ae2ts.block.TimeArrayCpuBridge b?b.ae2ts$arrayHost():null;
+        if(array!=null&&(!org.ae2ts.ae2ts.crafting.ArrayDispatchWork.available(array)||array.operationBudget()<1))return false;
+        dispatching=true;
+        try(var scope=array==null?null:org.ae2ts.ae2ts.crafting.ArrayDispatchWork.enter(array)){
+            boolean accepted=push(logic,grid,pattern,true);
+            if(accepted){if(ordered())orderedDispatched(ExactCount.ONE);if(array!=null)array.usedOperations(1);revision++;}
+            return accepted;
+        }finally{dispatching=false;}
+    }
+    private boolean push(Object logic,IGrid grid,IPatternDetails pattern,boolean physicalFallback) {
         var dynamicOutputs=org.ae2ts.ae2ts.compat.UselessDynamicOutputs.describe(pattern);
         if(!uselessOutputs.canRegister(dynamicOutputs))return false;
-        if(!ordered()&&logic instanceof appeng.crafting.execution.CraftingCpuLogic nativeLogic
-                &&org.ae2ts.ae2ts.crafting.EulerBatchDispatch.exact(nativeLogic,this,pattern))return true;
-        if(!ordered()&&org.ae2ts.ae2ts.spatial.SpatialBatchDispatch.exactPush(logic,this,grid,pattern))return true;
+        if(!physicalFallback&&!ordered()&&org.ae2ts.ae2ts.spatial.SpatialBatchDispatch.exactPush(logic,this,grid,pattern))return true;
         var scratch=new ListCraftingInventory(key -> {});
-        inventory.forEach((key,n) -> scratch.list.set(key,display(n)));
+        org.ae2ts.ae2ts.crafting.EulerBatchDispatch.inputStock(pattern,inventory)
+                .forEach((key,n) -> scratch.list.set(key,display(n)));
         var storage=grid.getStorageService().getInventory();
         var source=source(logic);
         for(var key:infinite) {
-            if(storage.extract(key,Long.MAX_VALUE,Actionable.SIMULATE,source)==Long.MAX_VALUE)
+            if(!org.ae2ts.ae2ts.crafting.EulerBatchDispatch.needs(pattern,key))continue;
+            if(TimeCraftingAccess.call(key,source,()->storage.extract(key,Long.MAX_VALUE,Actionable.SIMULATE,source))==Long.MAX_VALUE)
                 scratch.list.set(key,Long.MAX_VALUE);
         }
         var outputs=new KeyCounter();var containers=new KeyCounter();
@@ -346,22 +372,25 @@ public final class ExactCpuJob {
         var consumed=new KeyCounter();for(var slot:slots)consumed.addAll(slot);
         double power=CraftingCpuHelper.calculatePatternPower(slots);
         if(grid.getEnergyService().extractAEPower(power,Actionable.SIMULATE,PowerMultiplier.CONFIG)<power-0.01)return false;
+        var ownerLink=(ICraftingLink)MachineReflection.call(logic,"getLastLink");
+        var id=ownerLink==null?null:ownerLink.getCraftingID();
         for(var provider:com.google.common.collect.ImmutableList.copyOf(((appeng.me.service.CraftingService)grid.getCraftingService()).getProviders(pattern))) {
-            if(provider.isBusy())continue;
-            if(ImmediateExecution.holdExact(logic,pattern))continue;
+            if(provider.isBusy()){PlannerDebug.route(id,provider,pattern,0,0,"供应器忙");continue;}
+            if(org.ae2ts.ae2ts.crafting.AdaptiveBatchDispatch.blocked(cpu(logic),provider,pattern,level(logic).getGameTime()))continue;
+            if(!physicalFallback&&ImmediateExecution.holdExact(logic,pattern))continue;
             var copy=ImmediateExecution.copyInputs(slots);
             var before=ImmediateExecution.beforePush(provider);
             var drawn=new KeyCounter();boolean enough=true;
             for(var input:consumed) if(infinite.contains(input.getKey())) {
                 long held=inventory.getOrDefault(input.getKey(),ExactCount.ZERO).transferAmount(input.getLongValue());
                 long need=input.getLongValue()-held;
-                long n=need==0?0:storage.extract(input.getKey(),need,Actionable.MODULATE,source);
+                long n=need==0?0:TimeCraftingAccess.call(input.getKey(),source,()->storage.extract(input.getKey(),need,Actionable.MODULATE,source));
                 drawn.add(input.getKey(),n);if(n!=need)enough=false;
             }
             if(!enough) {refund(storage,source,drawn);return false;}
-            var ownerLink=(ICraftingLink)MachineReflection.call(logic,"getLastLink");
-            if(org.ae2ts.ae2ts.crafting.ImmediateOrderContext.dispatch(ownerLink==null?null:ownerLink.getCraftingID(),
+            if(org.ae2ts.ae2ts.crafting.ImmediateOrderContext.dispatch(id,provider,pattern,slots,1,
                     ()->provider.pushPattern(pattern,copy))) {
+                PlannerDebug.route(id,provider,pattern,1,1,"单份接收");
                 grid.getEnergyService().extractAEPower(power,Actionable.MODULATE,PowerMultiplier.CONFIG);
                 for(var input:consumed) {
                     long held=input.getLongValue()-drawn.get(input.getKey());
@@ -376,12 +405,13 @@ public final class ExactCpuJob {
                 if(link!=null)ImmediateExecution.afterBatch(link.getCraftingID(),pattern,slots,1,before);
                 dirty(logic);return true;
             }
+            PlannerDebug.route(id,provider,pattern,1,0,"单份拒收");
             refund(storage,source,drawn);
         }
         return false;
     }
     private void refund(appeng.api.storage.MEStorage storage,IActionSource source,KeyCounter drawn){
-        for(var d:drawn){long returned=storage.insert(d.getKey(),d.getLongValue(),Actionable.MODULATE,source);
+        for(var d:drawn){long returned=TimeCraftingAccess.call(d.getKey(),source,()->storage.insert(d.getKey(),d.getLongValue(),Actionable.MODULATE,source));
             if(returned<d.getLongValue())add(inventory,d.getKey(),ExactCount.of(d.getLongValue()-returned));}
     }
     public long insert(Object logic,AEKey key,long amount,Actionable mode) {
@@ -401,7 +431,7 @@ public final class ExactCpuJob {
         if(accepted<=0)return 0;
         if(recovering)return 0;
         if(ordered()){
-            if(mode==Actionable.MODULATE){uselessOutputs.consume(expected,accepted);add(waiting,expected,ExactCount.of(-accepted));add(inventory,key,ExactCount.of(accepted));changed(logic,key);dirty(logic);}
+            if(mode==Actionable.MODULATE){uselessOutputs.consume(expected,accepted);add(waiting,expected,ExactCount.of(-accepted));add(inventory,key,ExactCount.of(accepted));changed(logic,key);dirty(logic);PlannerDebug.returned(logic,key,accepted);}
             return accepted;
         }
         boolean finalOutput=expected.equals(output)||key.equals(output)||InjectorPatternMatching.same(key,output);
@@ -411,6 +441,7 @@ public final class ExactCpuJob {
         if(mode==Actionable.MODULATE) {
             uselessOutputs.consume(expected,accepted);
             add(waiting,expected,ExactCount.of(-accepted));
+            PlannerDebug.returned(logic,key,accepted);
             if(finalOutput){
                 remaining=remaining.subtract(accepted);
                 if(owned&&accepted>delivered)add(inventory,key,ExactCount.of(accepted-delivered));
@@ -440,6 +471,7 @@ public final class ExactCpuJob {
         if(mode==Actionable.MODULATE&&accepted>0){
             uselessOutputs.consume(expected,accepted);
             add(waiting,expected,ExactCount.of(-accepted));add(inventory,actual,ExactCount.of(accepted));
+            PlannerDebug.returned(logic,actual,accepted);
             if(finalOutput)remaining=remaining.subtract(accepted);
             changed(logic,expected);if(!expected.equals(actual))changed(logic,actual);dirty(logic);
         }
@@ -469,14 +501,15 @@ public final class ExactCpuJob {
         var grid=grid(logic);if(grid==null)return;
         while(budget-->0&&get(logic)==this&&waiting.isEmpty()){
             var pattern=schedule.pattern();if(pattern==null){completeOrdered(logic);return;}
-            if(org.ae2ts.ae2ts.spatial.EquivalentMatter.route(grid,pattern)==null)return;
-            // Live external sources keep their transactional physical extraction path.
-            if(!infinite.isEmpty())return;
+            var engine=org.ae2ts.ae2ts.spatial.EquivalentMatter.route(grid,pattern);
+            if(engine==null)return;
+            // Only material already in this CPU may participate in an ordered local conversion.
             var step=org.ae2ts.ae2ts.spatial.EquivalentMatter.prepare(pattern,inventory,Set.of(),level(logic));if(step==null)return;
             var count=org.ae2ts.ae2ts.spatial.EquivalentMatter.copies(step,inventory,Set.of(),schedule.count().min(tasks.getOrDefault(pattern,ExactCount.ZERO)));
             if(count.isZero())return;
             var after=org.ae2ts.ae2ts.spatial.EquivalentMatter.apply(step,inventory,Set.of(),count);
             inventory.clear();inventory.putAll(after);add(tasks,pattern,count.multiply(-1));schedule.dispatched(count);revision++;dirty(logic);
+            PlannerDebug.spatial(link.getCraftingID(),engine,pattern,count,step.inputs());
             for(var key:step.inputs().keySet())changed(logic,key);
             for(var key:step.products().keySet())changed(logic,key);
         }

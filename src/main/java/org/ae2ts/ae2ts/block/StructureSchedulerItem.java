@@ -11,6 +11,8 @@ public final class StructureSchedulerItem extends Item {
     public StructureSchedulerItem(Properties properties) { super(properties); }
     @Override public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(net.minecraft.world.level.Level level,net.minecraft.world.entity.player.Player player,net.minecraft.world.InteractionHand hand){
         if(level.isClientSide&&!player.isShiftKeyDown())org.ae2ts.ae2ts.block.client.SchedulerScreen.open(hand);
+        if(player instanceof ServerPlayer server&&player.isShiftKeyDown())
+            SchedulerSelection.buildAt(server,player.getItemInHand(hand),null,null);
         return net.minecraft.world.InteractionResultHolder.sidedSuccess(player.getItemInHand(hand),level.isClientSide);
     }
     public static net.minecraft.core.GlobalPos connection(net.minecraft.world.item.ItemStack stack){
@@ -33,9 +35,8 @@ public final class StructureSchedulerItem extends Item {
             if(level.isClientSide)org.ae2ts.ae2ts.block.client.SchedulerScreen.open(context.getHand());
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
-        if(player instanceof ServerPlayer server&&SchedulerSelection.selected(context.getItemInHand())){
-            var origin=level.getBlockState(context.getClickedPos()).canBeReplaced()?context.getClickedPos():context.getClickedPos().relative(context.getClickedFace());
-            SchedulerCatalog.build(server,SchedulerSelection.entry(context.getItemInHand()),SchedulerSelection.facing(context.getItemInHand()),origin);
+        if(player instanceof ServerPlayer server){
+            SchedulerSelection.buildAt(server,context.getItemInHand(),context.getClickedPos(),context.getClickedFace());
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

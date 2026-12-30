@@ -15,6 +15,7 @@ import java.util.*;
 public abstract class ExactStatusTableMixin {
     private static List<Component> lines(ExactStatusEntry e,appeng.api.stacks.AmountFormat format){
         var r=new ArrayList<Component>();
+        if(e.completed){r.add(Component.translatable("gui.ae2ts.instant.completed"));return r;}
         if(!e.stored.isZero())r.add(GuiText.FromStorage.text(e.format(e.stored,format)));
         if(!e.active.isZero())r.add(GuiText.Crafting.text(e.format(e.active,format)));
         if(!e.pending.isZero())r.add(GuiText.Scheduled.text(e.format(e.pending,format)));return r;
@@ -27,8 +28,9 @@ public abstract class ExactStatusTableMixin {
     }
     @Inject(method="getEntryBackgroundColor(Lappeng/menu/me/crafting/CraftingStatusEntry;)I", at=@At("HEAD"), cancellable=true)
     private void ae2ts$activeRowsGreen(CraftingStatusEntry entry, CallbackInfoReturnable<Integer> cir) {
-        if (entry instanceof ExactStatusEntry e && e.fixedOrder && entry.getActiveAmount() > 0) {
-            cir.setReturnValue(AEColor.GREEN.blackVariant | 0x5A000000);
+        if (entry instanceof ExactStatusEntry e && e.fixedOrder) {
+            cir.setReturnValue(e.completed?AEColor.GREEN.blackVariant|0x5A000000
+                    :!e.pending.isZero()?AEColor.YELLOW.blackVariant|0x5A000000:0);
         }
     }
 

@@ -9,9 +9,8 @@
     {"name":"FogStart","type":"float","count":1,"values":[0]},
     {"name":"FogEnd","type":"float","count":1,"values":[1]},
     {"name":"FogColor","type":"float","count":4,"values":[0,0,0,0]},
-    {"name":"EffectTime","type":"float","count":1,"values":[0]},
-    {"name":"ViewRight","type":"float","count":3,"values":[1,0,0]},
-    {"name":"ViewUp","type":"float","count":3,"values":[0,1,0]},
-    {"name":"ViewForward","type":"float","count":3,"values":[0,0,1]}
+    {"name":"OrbitClock","type":"float","count":2,"values":[0,0]},
+    {"name":"FlowClock","type":"float","count":4,"values":[0,0,0,0]},
+    {"name":"DrawInfo","type":"float","count":3,"values":[1,0,1]}
   ]
 }

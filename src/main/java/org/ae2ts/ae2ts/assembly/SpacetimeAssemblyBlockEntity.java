@@ -20,7 +20,8 @@ import net.neoforged.neoforge.items.*;
 import java.util.EnumSet;
 
 public final class SpacetimeAssemblyBlockEntity extends BlockEntity implements MenuProvider, IInWorldGridNodeHost, org.ae2ts.ae2ts.machine.TimeMachineStatus {
-    public static final int INPUT_CAPACITY=1024,OUTPUT_CAPACITY=1024;
+    public static final int INPUT_CAPACITY = org.ae2ts.ae2ts.machine.MachineTier.ASSEMBLY_SLOT_CAPACITY;
+    public static final int OUTPUT_CAPACITY = INPUT_CAPACITY;
     public static final int INPUT_SLOTS=9, INVENTORY_SLOTS=14, INPUTS=9, OUTPUT=9, CARD_START=10, SLOTS=14, ENERGY_CAPACITY=100_000_000;
     // Keep the original input/output/card indices stable for existing worlds.
     public static int inputSlot(int index) { return index; }
@@ -40,10 +41,15 @@ public final class SpacetimeAssemblyBlockEntity extends BlockEntity implements M
     private boolean autoOutput;
     private int outputMask;
 
-    private final ItemStackHandler inventory = new ItemStackHandler(INVENTORY_SLOTS) {
+    // The client predicts clicks in a separate inventory with the same limits as the server.
+    static class AssemblyInventory extends ItemStackHandler {
+        AssemblyInventory() { super(INVENTORY_SLOTS); }
         @Override public int getSlotLimit(int slot) { return isInputSlot(slot) ? INPUT_CAPACITY : slot == 9 ? OUTPUT_CAPACITY : 1; }
         @Override protected int getStackLimit(int slot, ItemStack stack) { return isInputSlot(slot) || slot == 9 ? getSlotLimit(slot) : super.getStackLimit(slot, stack); }
         @Override public ItemStack extractItem(int slot,int amount,boolean simulate){return super.extractItem(slot,Math.min(amount,getStackInSlot(slot).getMaxStackSize()),simulate);}
+    }
+
+    private final ItemStackHandler inventory = new AssemblyInventory() {
         @Override public boolean isItemValid(int slot, ItemStack stack) {
             return isInputSlot(slot) ? !stack.isEmpty() : slot >= 10 && slot < 14 && org.ae2ts.ae2ts.upgrade.HyperspacetimeCard.localAccepts(this,slot,10,stack);
         }
@@ -120,7 +126,7 @@ public final class SpacetimeAssemblyBlockEntity extends BlockEntity implements M
         public ItemStack getStackInSlot(int i){check(i);return inventory.getStackInSlot(i);}
         public ItemStack insertItem(int i,ItemStack stack,boolean simulate){check(i);return i<9?inventory.insertItem(i,stack,simulate):stack;}
         public ItemStack extractItem(int i,int n,boolean simulate){check(i);return i==9&&(side==null?outputMask!=0:allowsOutput(side))?inventory.extractItem(i,n,simulate):ItemStack.EMPTY;}
-        public int getSlotLimit(int i){check(i);return i<9?INPUT_CAPACITY:OUTPUT_CAPACITY;}
+        public int getSlotLimit(int i){check(i);return inventory.getSlotLimit(i);}
         public boolean isItemValid(int i,ItemStack stack){check(i);return i<9&&inventory.isItemValid(i,stack);}
     };}
     public IManagedGridNode mainNode() { return node; }

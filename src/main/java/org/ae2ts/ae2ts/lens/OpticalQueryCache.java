@@ -33,7 +33,7 @@ public final class OpticalQueryCache {
         public int emitted(BlockPos p,Direction d,int budget){var powers=emitted.get(p.asLong());return powers==null?-1:powers[budget*6+d.ordinal()]-1;}
         public void emitted(BlockPos p,Direction d,int budget,int power){
             if(emitted.size()>=LIMIT)return;
-            emitted.computeIfAbsent(p.asLong(),key->new int[16*6])[budget*6+d.ordinal()]=power+1;
+            emitted.computeIfAbsent(p.asLong(),key->new int[(LensBeam.INITIAL_STRENGTH+1)*6])[budget*6+d.ordinal()]=power+1;
         }
         public int light(BlockPos p,boolean receiver){return (receiver?receivers:light).get(p.asLong());}
         public void light(BlockPos p,boolean receiver,int power){var values=receiver?receivers:light;if(values.size()<LIMIT)values.put(p.asLong(),power);}

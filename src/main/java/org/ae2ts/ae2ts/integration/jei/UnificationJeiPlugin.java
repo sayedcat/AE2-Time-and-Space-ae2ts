@@ -24,7 +24,7 @@ public final class UnificationJeiPlugin implements IModPlugin {
     @Override public void registerCategories(IRecipeCategoryRegistration r){r.addRecipeCategories(new Category(r.getJeiHelpers().getGuiHelper().createDrawableItemStack(org.ae2ts.ae2ts.block.UnificationSquareControllerRegistration.ITEM.toStack())));}
     @Override public void registerRecipes(IRecipeRegistration r){
         r.addRecipes(TYPE,List.of(new StructureRecipe()));
-        r.addIngredientInfo(org.ae2ts.ae2ts.block.UnificationSquareControllerRegistration.ITEM.toStack(),mezz.jei.api.constants.VanillaTypes.ITEM_STACK,Component.literal("控制器位于基座中央台面。地面Y=0时控制器Y=11，底部以上10层。顶部为整体旋转的17格立方模型。"));
+        r.addIngredientInfo(org.ae2ts.ae2ts.block.UnificationSquareControllerRegistration.ITEM.toStack(),mezz.jei.api.constants.VanillaTypes.ITEM_STACK,Component.translatable("jei.ae2ts.bond_breaker.info"));
     }
     @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration r){r.addRecipeCatalyst(org.ae2ts.ae2ts.block.UnificationSquareControllerRegistration.ITEM.toStack(),TYPE);r.addRecipeCatalyst(new ItemStack(ModItem.STRUCTURE_SCHEDULER.get()),TYPE);}
     @Override public void registerRecipeTransferHandlers(IRecipeTransferRegistration r){MultiblockPatternTransfer.register(r,TYPE,()->UnificationStructure.materials(),()->org.ae2ts.ae2ts.block.UnificationSquareControllerRegistration.ITEM.toStack());}
@@ -32,7 +32,7 @@ public final class UnificationJeiPlugin implements IModPlugin {
         private final IDrawable icon;
         Category(IDrawable icon){this.icon=icon;}
         @Override public RecipeType<StructureRecipe> getRecipeType(){return TYPE;}
-        @Override public Component getTitle(){return Component.literal("万物归一心方正结构");}
+        @Override public Component getTitle(){return Component.translatable("block.ae2ts.unification_square_controller");}
         @Override public IDrawable getIcon(){return icon;}
         @Override public int getWidth(){return UnificationStructureWidget.WIDTH;}
         @Override public int getHeight(){return UnificationStructureWidget.HEIGHT;}
