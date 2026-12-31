@@ -300,6 +300,7 @@
   "fluid.ae2ts.time": "时间",
   "substance.ae2ts.time": "时间",
   "block.ae2ts.time_cube_access_port": "时间立方访问端口",
+  "tooltip.ae2ts.time_array_returns": "含 %s 种待退回的资源。放置后接入有可用存储的 ME 网络并开机。",
   "jade.ae2ts.entropy_array.partial": "递归时间熵增阵列：多方块结构半成型",
   "jade.ae2ts.entropy_array.waiting": "递归时间熵增阵列：等待调度",
   "jade.ae2ts.entropy_array.ground_distance": "端口距水平地面：%s 格",

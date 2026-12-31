@@ -298,6 +298,7 @@
   "fluid.ae2ts.time": "Time",
   "substance.ae2ts.time": "Time",
   "block.ae2ts.time_cube_access_port": "Time Cube Access Port",
+  "tooltip.ae2ts.time_array_returns": "Holds %s resource types. Place, connect to ME storage with free space and switch on to return them.",
   "jade.ae2ts.entropy_array.partial": "Recursive Time Entropy Array: shell partially formed",
   "jade.ae2ts.entropy_array.waiting": "Recursive Time Entropy Array: waiting for scheduler",
   "jade.ae2ts.entropy_array.ground_distance": "Port distance to level ground: %s blocks",

@@ -85,7 +85,8 @@ public final class AccessPortBlock extends BaseEntityBlock {
 
     @Override protected java.util.List<net.minecraft.world.item.ItemStack> getDrops(BlockState state,net.minecraft.world.level.storage.loot.LootParams.Builder builder){
         var be=builder.getOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_ENTITY);
-        if(be instanceof AccessPortBlockEntity port&&port.spatial()!=null&&port.spatial().hasContents())return java.util.List.of();
+        if(be instanceof AccessPortBlockEntity port && (port.replacesTimePortDrop()
+                || (port.spatial()!=null && port.spatial().hasContents())))return java.util.List.of();
         return super.getDrops(state,builder);
     }
 

@@ -23,6 +23,8 @@ public final class TimeArrayCraftingCpu {
     private boolean submitting, advertised;
     private CompoundTag pending;
     private final TimeArrayCraftingCpu parent;
+    private final TimeArrayReturns returns;
+    private boolean droppedPort;
     private final java.util.List<TimeArrayCraftingCpu> children=new java.util.ArrayList<>();
     private long reservedBytes;
     private long serial,nextSerial=1;
@@ -190,6 +192,7 @@ public final class TimeArrayCraftingCpu {
     }
     private TimeArrayCraftingCpu(AccessPortBlockEntity port,TimeArrayCraftingCpu parent,long bytes,long serial){
         this.port = port;this.parent=parent;reservedBytes=bytes;this.serial=serial;
+        returns = parent == null ? new TimeArrayReturns() : parent.returns;
         source = new MachineSource(port);
         cluster = new CraftingCPUCluster(port.getBlockPos(), port.getBlockPos());
         ((TimeArrayCpuBridge)(Object)cluster).ae2ts$arrayHost(this);
@@ -330,22 +333,37 @@ public final class TimeArrayCraftingCpu {
             var settings=new CompoundTag();cluster.getConfigManager().writeToNBT(settings,registries);cpu.put("PoolSettings",settings);
         }
         tag.put("ArrayCraftingCpu",cpu);
+        returns.save(tag,registries);
     }
     public void load(CompoundTag tag, HolderLookup.Provider registries) {
-        pending=tag.getCompound("ArrayCraftingCpu").copy();
+        pending=tag.contains("ArrayCraftingCpu")?tag.getCompound("ArrayCraftingCpu").copy():null;
+        returns.load(tag,registries);
+    }
+    void retryReturns() {
+        returns.retry(port,source);
+    }
+    // Level.destroyBlock queries loot before onRemove, while a survival harvest queries it afterwards.
+    boolean replacesPortDrop() {
+        if (droppedPort || !returns.isEmpty() || !children.isEmpty() || !drained()) return true;
+        return pending != null && !pending.isEmpty()
+                && (!pending.contains("SplitTasks") || !pending.getList("SplitTasks",10).isEmpty());
     }
     public void release() {
+        if (droppedPort) return;
+        boolean replaceDrop = isPool() && replacesPortDrop();
         refresh();
         if(isPool())for(var child:new java.util.ArrayList<>(children))child.release();
         cluster.cancelJob();
         cluster.craftingLogic.storeItems();
-        var inventory=cluster.craftingLogic.getInventory();
-        var drops=new java.util.ArrayList<net.minecraft.world.item.ItemStack>();
-        for(var entry:inventory.list) entry.getKey().addDrops(entry.getLongValue(),drops,port.getLevel(),port.getBlockPos());
-        inventory.clear();
-        for(var stack:drops) net.minecraft.world.level.block.Block.popResource(port.getLevel(),port.getBlockPos(),stack);
+        returns.collect(cluster.craftingLogic);
         detach();
-        if(isPool())children.clear();
+        if(isPool()){
+            children.clear();
+            if(replaceDrop || !returns.isEmpty()){
+                droppedPort=true;
+                returns.dropPort(port);
+            }
+        }
     }
     public net.minecraft.network.chat.Component name(){
         var label=net.minecraft.network.chat.Component.translatable("cpu.ae2ts.recursive_time_entropy_array");
