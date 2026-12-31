@@ -3,15 +3,20 @@ package org.ae2ts.ae2ts;
 import appeng.api.config.Actionable;
 import appeng.api.networking.security.IActionSource;
 import appeng.api.parts.PartHelper;
+import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.storage.StorageCells;
 import appeng.api.util.AEColor;
 import appeng.blockentity.storage.DriveBlockEntity;
 import appeng.core.definitions.*;
 import net.minecraft.core.*;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.*;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.*;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import org.ae2ts.ae2ts.request.*;
@@ -113,6 +118,107 @@ public final class NetworkRequestGameTests {
             h.succeed();
         });
     }
+    private static void nextRetry(GameTestHelper h,NetworkRequestBlockEntity be){
+        do {
+            NetworkRequestBlockEntity.tick(h.getLevel(),be.getBlockPos(),be.getBlockState(),be);
+        } while(be.clearRemaining()%20!=0);
+    }
+
+    @GameTest(template="empty",batch="request_retry",timeoutTicks=120)
+    public static void retriesPastBlockedRulesAfterReload(GameTestHelper h){
+        var be=setup(h);
+        h.runAtTickTime(60,()->{
+            var storage=(appeng.me.storage.NetworkStorage)be.node.getGrid().getStorageService().getInventory();
+            var source=IActionSource.empty();
+            for(int i=0;i<32;i++){
+                var stack=new ItemStack(Items.PAPER);
+                stack.set(DataComponents.CUSTOM_NAME,Component.literal("Blocked "+i));
+                be.markers.setItemDirect(i*2,stack);
+                be.configure(i*2,NetworkRequestRule.AT_MOST.ordinal(),0);
+                h.assertTrue(storage.insert(AEItemKey.of(stack),1,Actionable.MODULATE,source)==1,"Buffer rule "+i);
+            }
+            var first=be.markers.getStackInSlot(0).copy();
+            var diamond=AEItemKey.of(Items.DIAMOND);
+            be.markers.setItemDirect(0,new ItemStack(Items.DIAMOND));
+            storage.insert(diamond,64,Actionable.MODULATE,source);
+            be.markers.setItemDirect(0,first);
+            h.assertTrue(be.cacheEntries().size()==33&&be.cached(diamond)==64,"Real admission queued the 33rd key");
+            nextRetry(h,be);
+            h.assertTrue(be.cached(diamond)==64&&be.cacheEntries().keySet().iterator().next().equals(AEItemKey.of(first)),
+                    "First retry respects the 32-key budget and keeps the menu order stable");
+            be.loadWithComponents(be.itemData(),h.getLevel().registryAccess());
+            nextRetry(h,be);
+            h.assertTrue(be.cached(diamond)==0&&NetworkRequestGate.stock(storage,diamond)==64,
+                    "Retry resumes at the 33rd key after reload, even with all 32 rules blocked");
+            h.assertTrue(be.cacheEntries().size()==32&&be.cacheTotal().intValueExact()==32,"Blocked stock remains private");
+            h.succeed();
+        });
+    }
+
+    @GameTest(template="empty",batch="request_retry",timeoutTicks=120)
+    public static void retriesLastSlotOfFullCache(GameTestHelper h){
+        var be=setup(h);
+        h.runAtTickTime(60,()->{
+            // Only item storage is attached. All 255 fluids stay pending.
+            for(int i=0;i<255;i++){
+                var fluid=new FluidStack(Fluids.WATER,1);
+                fluid.set(DataComponents.CUSTOM_NAME,Component.literal("Water "+i));
+                be.buffer(AEFluidKey.of(fluid),1,false);
+            }
+            var diamond=AEItemKey.of(Items.DIAMOND);
+            be.buffer(diamond,64,false);
+            h.assertTrue(be.cacheEntries().size()==256&&be.buffer(AEItemKey.of(Items.DIRT),1,true)==0,"Full cache");
+            for(int i=0;i<7;i++)nextRetry(h,be);
+            h.assertTrue(be.cached(diamond)==64,"At most 32 keys per ordinary retry");
+            nextRetry(h,be);
+            var storage=(appeng.me.storage.NetworkStorage)be.node.getGrid().getStorageService().getInventory();
+            h.assertTrue(be.cacheEntries().size()==255&&be.cached(diamond)==0&&NetworkRequestGate.stock(storage,diamond)==64,
+                    "The final slot gets a turn on retry eight");
+            var gold=AEItemKey.of(Items.GOLD_INGOT);
+            be.buffer(gold,8,false);
+            var tag=be.itemData();
+            tag.putInt("ClearRemaining",21);
+            be.loadWithComponents(tag,h.getLevel().registryAccess());
+            nextRetry(h,be);
+            h.assertTrue(be.clearRemaining()==20&&be.cached(gold)==8&&be.buffer(gold,1,true)==0,
+                    "The last second rejects even additions to an existing key");
+            nextRetry(h,be);
+            h.assertTrue(be.cacheEntries().isEmpty()&&NetworkRequestGate.stock(storage,gold)==8,
+                    "The final pass reaches the tail before blocked fluids expire");
+            h.succeed();
+        });
+    }
+
+    @GameTest(template="empty",batch="request_retry",timeoutTicks=120)
+    public static void retryBeforeExpiryAndReturnLateExcessToSender(GameTestHelper h){
+        var be=setup(h);
+        h.runAtTickTime(60,()->{
+            var storage=(appeng.me.storage.NetworkStorage)be.node.getGrid().getStorageService().getInventory();
+            var iron=AEItemKey.of(Items.IRON_INGOT);
+            var gold=AEItemKey.of(Items.GOLD_INGOT);
+            be.markers.setItemDirect(0,iron.toStack(1));
+            be.markers.setItemDirect(2,gold.toStack(1));
+            be.configure(0,NetworkRequestRule.AT_MOST.ordinal(),30);
+            be.configure(2,NetworkRequestRule.AT_MOST.ordinal(),3);
+            be.buffer(iron,75,false);
+            var tag=be.itemData();
+            tag.putInt("ClearRemaining",1);
+            be.loadWithComponents(tag,h.getLevel().registryAccess());
+            h.assertTrue(be.cached(iron)==75,"Loading near expiry does not discard saved stock");
+            var source=IActionSource.empty();
+            h.assertTrue(storage.insert(gold,10,Actionable.SIMULATE,source)==3&&NetworkRequestGate.stock(storage,gold)==0,
+                    "Simulation leaves late excess with the sender");
+            h.assertTrue(storage.insert(gold,10,Actionable.MODULATE,source)==3&&be.cached(gold)==0,
+                    "Only the amount that can go straight into storage is accepted");
+            nextRetry(h,be);
+            h.assertTrue(NetworkRequestGate.stock(storage,iron)==30&&NetworkRequestGate.stock(storage,gold)==3,
+                    "Final retry still obeys stock caps");
+            h.assertTrue(be.cacheEntries().isEmpty()&&be.clearRemaining()==2400&&be.buffer(gold,7,false)==7,
+                    "The blocked remainder expires and the next cycle accepts deposits");
+            h.succeed();
+        });
+    }
+
     @GameTest(template="empty",timeoutTicks=100)
     public static void cacheDeletionBoundariesAndNbtItem(GameTestHelper h){
         var be=setup(h);var iron=AEItemKey.of(Items.IRON_INGOT);

@@ -15,6 +15,7 @@ import java.util.*;
 
 public final class NetworkRequestBlockEntity extends BlockEntity implements IInWorldGridNodeHost,IActionHost {
     public static final int CLEAR_TICKS=2400;
+    private static final int RETRY_INTERVAL=20, RETRY_BUDGET=32, CACHE_LIMIT=256;
     public static final int RULES_PER_SIDE=32, RULE_COUNT=RULES_PER_SIDE*2;
     public IManagedGridNode node=createNode();
     private CompoundTag nodeSnapshot;
@@ -27,6 +28,8 @@ public final class NetworkRequestBlockEntity extends BlockEntity implements IInW
     private final long[] targets=new long[RULE_COUNT];
     private final boolean[] enabled=new boolean[RULE_COUNT];
     private final LinkedHashMap<AEKey,Long> cache=new LinkedHashMap<>();
+    // Keep the menu in insertion order. New arrivals wait for the next pass instead of extending this one.
+    private final LinkedHashSet<AEKey> pendingRetries=new LinkedHashSet<>();
     private int clearRemaining=CLEAR_TICKS;
     private appeng.me.storage.NetworkStorage tracked;
     private IManagedGridNode createNode(){return GridHelper.createManagedNode(this,new IGridNodeListener<NetworkRequestBlockEntity>(){
@@ -60,38 +63,55 @@ public final class NetworkRequestBlockEntity extends BlockEntity implements IInW
         if(tracked!=storage){NetworkRequestGate.detach(this);tracked=storage;if(storage!=null)NetworkRequestGate.attach(this,storage);}
     }
     public long buffer(AEKey key,long requested,boolean simulate){
+        // There is no ordinary retry left in this cycle. Return withheld stock to the sender.
+        if(clearRemaining<=RETRY_INTERVAL)return 0;
+        return addToCache(key,requested,simulate);
+    }
+    private long addToCache(AEKey key,long requested,boolean simulate){
         if(key==null||requested<=0)return 0;
         long old=cache.getOrDefault(key,0L),accepted=Math.min(requested,Long.MAX_VALUE-old);
         // A bounded number of distinct saved keys; full buffers return the remainder to the sender.
-        if(!cache.containsKey(key)&&cache.size()>=256)return 0;
+        if(!cache.containsKey(key)&&cache.size()>=CACHE_LIMIT)return 0;
         if(accepted>0&&!simulate){cache.put(key,old+accepted);setChanged();}return accepted;
     }
     public long cached(AEKey key){return cache.getOrDefault(key,0L);}
     public Map<AEKey,Long> cacheEntries(){return Collections.unmodifiableMap(cache);}
-    public void clearCache(AEKey key){if(cache.remove(key)!=null)setChanged();}
+    public void clearCache(AEKey key){if(cache.remove(key)!=null){pendingRetries.remove(key);setChanged();}}
     /** A deliberate one-shot override of this device's admission rules; never recreates rejected cache. */
     public long admitCache(AEKey key){
         refreshTracking();long amount=cached(key);if(tracked==null||amount<=0)return 0;
         long sent=NetworkRequestGate.admit(this,tracked,key,amount);
-        if(sent>0){if(sent==amount)cache.remove(key);else cache.put(key,amount-sent);setChanged();}
+        deductReleased(key,amount,sent);
         return sent;
+    }
+    private void deductReleased(AEKey key,long amount,long sent){
+        if(sent==amount)clearCache(key);
+        else if(sent>0){cache.put(key,amount-sent);setChanged();}
+    }
+    private void retryCache(int budget){
+        if(tracked==null||cache.isEmpty())return;
+        if(pendingRetries.isEmpty())pendingRetries.addAll(cache.keySet());
+        for(int i=0;i<budget&&!pendingRetries.isEmpty();i++){
+            var key=pendingRetries.removeFirst();
+            long amount=cached(key);
+            deductReleased(key,amount,NetworkRequestGate.release(this,tracked,key,amount));
+        }
     }
     public java.math.BigInteger cacheTotal(){var sum=java.math.BigInteger.ZERO;for(long count:cache.values())sum=sum.add(java.math.BigInteger.valueOf(count));return sum;}
     public int clearRemaining(){return clearRemaining;}
     public static void tick(Level level,BlockPos pos,BlockState state,NetworkRequestBlockEntity be){
         if(!be.node.isReady()){be.node.setVisualRepresentation(state.getBlock().asItem());be.node.create(level,pos);}
         be.refreshTracking();
-        if(--be.clearRemaining<=0){be.clearRemaining=CLEAR_TICKS;be.cache.clear();be.setChanged();}
-        if(be.clearRemaining%20==0){
+        if(--be.clearRemaining<=0){
+            // One last rule-respecting pass before the documented global purge, including newly eligible keys.
+            be.pendingRetries.clear();
+            be.retryCache(CACHE_LIMIT);
+            be.cache.clear();
+            be.clearRemaining=CLEAR_TICKS;
             be.setChanged();
-            if(be.tracked!=null){
-                int budget=32;
-                for(var entry:new ArrayList<>(be.cache.entrySet())){
-                    if(budget--==0)break;
-                    long sent=NetworkRequestGate.release(be,be.tracked,entry.getKey(),entry.getValue());
-                    if(sent>0){long remaining=entry.getValue()-sent;if(remaining==0)be.cache.remove(entry.getKey());else be.cache.put(entry.getKey(),remaining);be.setChanged();}
-                }
-            }
+        }else if(be.clearRemaining%RETRY_INTERVAL==0){
+            be.retryCache(RETRY_BUDGET);
+            be.setChanged();
         }
     }
     @Override public IGridNode getGridNode(Direction side){return node.getNode();}
@@ -104,7 +124,9 @@ public final class NetworkRequestBlockEntity extends BlockEntity implements IInW
         tag.putInt("RequestVersion",2);
         tag.putInt("ClearRemaining",clearRemaining);
         var list=new ListTag();for(var entry:cache.entrySet()){
-            var row=new CompoundTag();row.put("Key",entry.getKey().toTagGeneric(registries));row.putLong("Amount",entry.getValue());list.add(row);
+            var row=new CompoundTag();row.put("Key",entry.getKey().toTagGeneric(registries));row.putLong("Amount",entry.getValue());
+            if(pendingRetries.contains(entry.getKey()))row.putBoolean("RetryPending",true);
+            list.add(row);
         }tag.put("Cache",list);
     }
     @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider registries){super.saveAdditional(tag,registries);node.saveToNBT(tag);writeConfig(tag,registries);}
@@ -115,9 +137,10 @@ public final class NetworkRequestBlockEntity extends BlockEntity implements IInW
         for(int i=0;i<RULE_COUNT;i++){rules[i]=tag.contains("Rule"+i)?NetworkRequestRule.at(tag.getInt("Rule"+i)):i%2==0?NetworkRequestRule.AT_MOST:NetworkRequestRule.AT_LEAST;targets[i]=Math.max(0,tag.getLong("Target"+i));}
         for(int i=0;i<RULE_COUNT;i++)enabled[i]=!tag.contains("Enabled"+i)||tag.getBoolean("Enabled"+i);
         clearRemaining=tag.contains("ClearRemaining")?Math.clamp(tag.getInt("ClearRemaining"),1,CLEAR_TICKS):CLEAR_TICKS;
+        pendingRetries.clear();
         cache.clear();for(var value:tag.getList("Cache",Tag.TAG_COMPOUND)){
             var row=(CompoundTag)value;var key=tag.getInt("RequestVersion")>=2?AEKey.fromTagGeneric(registries,row.getCompound("Key")):appeng.api.stacks.AEItemKey.fromTag(registries,row.getCompound("Key"));long amount=row.getLong("Amount");
-            if(key!=null&&amount>0)buffer(key,amount,false);
+            if(addToCache(key,amount,false)>0&&row.getBoolean("RetryPending"))pendingRetries.add(key);
         }
     }
     private void stop(){NetworkRequestGate.detach(this);tracked=null;if(node.isReady()){nodeSnapshot=new CompoundTag();node.saveToNBT(nodeSnapshot);}node.destroy();}
