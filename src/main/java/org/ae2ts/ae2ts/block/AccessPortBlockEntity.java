@@ -63,6 +63,7 @@ public final class AccessPortBlockEntity extends BlockEntity implements net.mine
     }
     public void detachCraftingCpu() { if(craftingCpu!=null)craftingCpu.detach(); }
     public void releaseCraftingCpu() { if(craftingCpu!=null)craftingCpu.release(); }
+    boolean replacesTimePortDrop() { return isTimePort() && craftingCpu!=null && craftingCpu.replacesPortDrop(); }
     @Override public appeng.api.networking.IGridNode getActionableNode() { return node.getNode(); }
     private boolean isTimePort() { return getBlockState().is(AccessPortRegistration.TIME_CUBE.block().get()); }
     public appeng.api.networking.IManagedGridNode mainNode() { return node; }
@@ -157,6 +158,7 @@ public final class AccessPortBlockEntity extends BlockEntity implements net.mine
         if (Math.floorMod(level.getGameTime() + pos.asLong(), 10) != 0) return;
         port.refreshCubeAnimation();
         port.craftingCpu().refresh();
+        if (Math.floorMod(level.getGameTime() + pos.asLong(), 20) == 0) port.craftingCpu().retryReturns();
     }
     public boolean refreshCubeAnimation() {
         if (level == null || level.isClientSide) return cubeAnimationFormed();

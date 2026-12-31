@@ -34,6 +34,11 @@ public final class SchedulerMaterials implements AutoCloseable {
     public static SchedulerMaterials reserveInventory(ServerPlayer p,Map<Item,Integer> needs){
         return reserve(p,needs,false,true);
     }
+    private static boolean usable(ItemStack stack,Item item){
+        // The scheduler places a default block state and cannot restore a port's carried stock.
+        return stack.is(item) && !(item==AccessPortRegistration.TIME_CUBE.item().get()
+                && stack.has(net.minecraft.core.component.DataComponents.BLOCK_ENTITY_DATA));
+    }
     private static SchedulerMaterials reserve(ServerPlayer p,Map<Item,Integer> needs,boolean partial,boolean inventoryOnly){
         IGrid grid=null;WirelessAccessPointBlockEntity access=null;
         var link=inventoryOnly?null:StructureSchedulerItem.connection(heldScheduler(p));
@@ -48,7 +53,7 @@ public final class SchedulerMaterials implements AutoCloseable {
         if(reservation.creative||needs.isEmpty())return reservation;
         var wanted=new LinkedHashMap<Item,Integer>();
         for(var need:needs.entrySet()){
-            int inBag=(int)Math.min(need.getValue(),p.getInventory().items.stream().filter(s->s.is(need.getKey())).mapToLong(ItemStack::getCount).sum());
+            int inBag=(int)Math.min(need.getValue(),p.getInventory().items.stream().filter(s->usable(s,need.getKey())).mapToLong(ItemStack::getCount).sum());
             int n=inBag;
             if(grid!=null&&n<need.getValue())n+=(int)Math.min(need.getValue()-n,reservation.storage.extract(AEItemKey.of(need.getKey()),need.getValue()-n,Actionable.SIMULATE,reservation.source));
             if(!partial && n<need.getValue()){
@@ -65,7 +70,7 @@ public final class SchedulerMaterials implements AutoCloseable {
         try{
             for(var need:wanted.entrySet()){
                 int left=need.getValue();var stacks=new ArrayList<ItemStack>();reservation.held.put(need.getKey(),stacks);
-                for(var stack:p.getInventory().items)if(stack.is(need.getKey())&&left>0){int n=Math.min(left,stack.getCount());var extracted=stack.split(n);stacks.add(extracted);reservation.inventoryStacks.add(extracted);left-=n;}
+                for(var stack:p.getInventory().items)if(left>0&&usable(stack,need.getKey())){int n=Math.min(left,stack.getCount());var extracted=stack.split(n);stacks.add(extracted);reservation.inventoryStacks.add(extracted);left-=n;}
                 if(grid!=null&&left>0){
                     long got=reservation.storage.extract(AEItemKey.of(need.getKey()),left,Actionable.MODULATE,reservation.source);
                     while(got>0){int n=(int)Math.min(64,got);stacks.add(new ItemStack(need.getKey(),n));got-=n;left-=n;}
