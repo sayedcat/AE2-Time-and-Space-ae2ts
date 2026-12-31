@@ -34,80 +34,171 @@ public final class PrismSpectrum {
         public java.math.BigDecimal latticeEnergyJ(){return PrismSpectrum.latticeEnergyJ(color,strength);}
     }
     public record Path(List<Segment> beams,List<Hit> hits){}
-    public static Input input(Level level,BlockPos prism){
-        var state=level.getBlockState(prism);if(!(state.getBlock() instanceof TriangularPrismBlock))return null;
-        // The prism's horizontal facing selects the outgoing direction; source is behind it.
+    public static Input input(Level level,BlockPos prism) {
+        if (!level.isInWorldBounds(prism) || !level.hasChunkAt(prism)) return null;
+        var state=level.getBlockState(prism);
+        if (!(state.getBlock() instanceof TriangularPrismBlock)) return null;
         var direction=state.getValue(TriangularPrismBlock.FACING);
-        for(int d=1;d<=LensBeam.RANGE;d++){
-            var q=prism.relative(direction.getOpposite(),d);if(!level.isInWorldBounds(q)||!level.hasChunkAt(q))return null;
-            var s=level.getBlockState(q);
-            if(LensBeam.lens(s)){
-                int power=LensBeam.emitted(level,q,direction);
-                for(int n=1;n<d;n++)if(!LensBeam.pass(level,q.relative(direction,n),s))return null;
-                return power>d?new Input(direction,power):null;
+        // A prism inherits the last lens's power, but the incident beam must reach its back face.
+        int power=LensBeam.prismPower(level,prism,direction);
+        return power>0 ? new Input(direction,power) : null;
+    }
+
+    public static List<Segment> trace(Level level,BlockPos prism) {
+        return tracePath(level,prism).beams();
+    }
+
+    public static Path tracePath(Level level,BlockPos prism) {
+        var input=input(level,prism);
+        return input==null ? new Path(List.of(),List.of()) : split(level,prism,input);
+    }
+
+    public static List<Segment> trace(Level level,BlockPos prism,Input input) {
+        return split(level,prism,input).beams();
+    }
+
+    private static Path split(Level level,BlockPos prism,Input input) {
+        OpticalQueryCache.frame(level).watch(prism,3);
+        var trace=new Trace();
+        var direction=input.direction();
+        var start=Vec3.atCenterOf(prism);
+        for (int color=0;color<WHITE;color++) {
+            int rise=2-color;
+            int strength=input.strength();
+            if (rise==0) {
+                walk(level,prism,direction,color,strength,true,trace);
+                continue;
             }
-            if(!s.isAir()&&!s.is(LensRegistration.LIGHT.get())&&!LensBeam.post(s))return null;
+            // Centre-to-centre over two horizontal blocks. At a corner the two
+            // coordinate changes are simultaneous, so the diagonal costs one cell.
+            var lane=prism.relative(direction,2).above(rise);
+            var end=Vec3.atCenterOf(lane);
+            boolean steep=Math.abs(rise)==2;
+            var first=prism.relative(direction).above(steep ? Integer.signum(rise) : 0);
+            var second=prism.relative(direction).above(Integer.signum(rise));
+            if (--strength<=0) continue;
+            if (!open(level,first)) {
+                trace.segment(start,start.lerp(end,.2495),color,strength);
+                continue;
+            }
+            if (!steep) {
+                if (--strength<=0) {
+                    trace.segment(start,start.lerp(end,.499),color,1);
+                    continue;
+                }
+                if (!open(level,second)) {
+                    trace.segment(start,start.lerp(end,.499),color,strength);
+                    continue;
+                }
+            }
+            if (--strength<=0) {
+                trace.segment(start,start.lerp(end,.7495),color,1);
+                continue;
+            }
+            if (!level.isInWorldBounds(lane) || !level.hasChunkAt(lane)) continue;
+            var state=level.getBlockState(lane);
+            // The lane starts here, including a mirror or receiver placed in this very cell.
+            if (!LensBeam.empty(state) && !LensBeam.lens(state)) {
+                trace.segment(start,face(lane,direction),color,strength);
+                trace.receive(lane,state,direction,color,strength);
+                continue;
+            }
+            trace.segment(start,end,color,strength);
+            var out=LensBeam.lens(state) ? LensBeam.transmit(level,lane,state,direction) : direction;
+            if (out!=null) walk(level,lane,out,color,strength,true,trace);
+        }
+        return trace.path();
+    }
+
+    private static final class Trace {
+        final List<Segment> beams=new ArrayList<>();
+        final List<Hit> hits=new ArrayList<>();
+        void segment(Vec3 from,Vec3 to,int color,int strength) {
+            beams.add(new Segment(from,to,color,strength));
+        }
+        void receive(BlockPos cell,BlockState state,Direction direction,int color,int strength) {
+            var face=direction.getOpposite();
+            if (accepts(state,face)) hits.add(new Hit(cell.immutable(),face,color,strength));
+        }
+        Path path() { return new Path(List.copyOf(beams),List.copyOf(hits)); }
+    }
+
+    private static Vec3 face(BlockPos cell,Direction direction) {
+        return Vec3.atCenterOf(cell).subtract(Vec3.atLowerCornerOf(direction.getNormal()).scale(.501));
+    }
+
+    public static Path ray(Level level,BlockPos origin,Direction direction,int color,int strength) {
+        return ray(level,origin,direction,color,strength,true);
+    }
+
+    static Path ray(Level level,BlockPos origin,Direction direction,int color,int strength,boolean reflect) {
+        var trace=new Trace();
+        walk(level,origin,direction,color,strength,reflect,trace);
+        return trace.path();
+    }
+
+    record Endpoint(BlockPos pos, Direction face) {}
+
+    /** Connectivity must include feedback paths even when their current source is dark. */
+    static Endpoint destination(Level level,BlockPos origin,Direction direction,boolean reflect,int reach) {
+        return walk(level,origin,direction,0,reach,reflect,null);
+    }
+
+    private record Turn(long pos,Direction incident) {}
+
+    // Probes and real rays share the same occlusion, entry face and reflection tests.
+    // A straight line cannot revisit a cell. Only mirrors need cycle tracking.
+    private static Endpoint walk(Level level,BlockPos origin,Direction direction,int color,int strength,
+                                 boolean reflect,Trace trace) {
+        var frame=OpticalQueryCache.frame(level);
+        var cursor=origin.mutable();
+        Vec3 from=trace==null ? null : Vec3.atCenterOf(origin);
+        Set<Turn> turns=null;
+        long chunk=Long.MIN_VALUE;
+        while (strength>1) {
+            cursor.move(direction);
+            strength--;
+            if (!level.isInWorldBounds(cursor)) break;
+            long nextChunk=net.minecraft.world.level.ChunkPos.asLong(cursor);
+            if (nextChunk!=chunk) {
+                if (!level.hasChunkAt(cursor)) break;
+                frame.watch(cursor,0);
+                chunk=nextChunk;
+            }
+            var state=level.getBlockState(cursor);
+            if (LensBeam.empty(state)) {
+                if (trace!=null) {
+                    var to=Vec3.atCenterOf(cursor);
+                    trace.segment(from,to,color,strength);
+                    from=to;
+                }
+                continue;
+            }
+            if (!LensBeam.lens(state)) {
+                if (trace!=null) {
+                    trace.segment(from,face(cursor,direction),color,strength);
+                    trace.receive(cursor,state,direction,color,strength);
+                }
+                var entry=direction.getOpposite();
+                return trace==null && accepts(state,entry) ? new Endpoint(cursor.immutable(),entry) : null;
+            }
+            if (trace!=null) {
+                var to=Vec3.atCenterOf(cursor);
+                trace.segment(from,to,color,strength);
+                from=to;
+            }
+            if (!reflect) break;
+            frame.watch(cursor,1);
+            var out=LensBeam.transmit(level,cursor,state,direction);
+            if (out==null) break;
+            if (turns==null) turns=new HashSet<>();
+            if (!turns.add(new Turn(cursor.asLong(),direction))) break;
+            direction=out;
         }
         return null;
     }
-    public static List<Segment> trace(Level level,BlockPos prism){
-        var input=input(level,prism);return input==null?List.of():trace(level,prism,input);
-    }
-    public static List<Segment> trace(Level level,BlockPos prism,Input input){
-        var result=new ArrayList<Segment>();
-        for(int color=0;color<5;color++){
-            var direction=input.direction();int strength=input.strength();
-            var start=Vec3.atCenterOf(prism);
-            // Short dispersion region opens into five different block rows, red highest.
-            var lane=prism.relative(direction,2).above(2-color);
-            var end=Vec3.atCenterOf(lane);
-            var seen=new HashSet<BlockPos>();seen.add(prism);
-            var previous=start;boolean stopped=false;
-            int samples=(int)Math.ceil(start.distanceTo(end)*40);
-            for(int i=1;i<=samples;i++){
-                var point=start.lerp(end,(double)i/samples);var cell=BlockPos.containing(point);
-                if(seen.add(cell)){
-                    if(--strength<=0||!open(level,cell)){result.add(new Segment(start,previous,color,Math.max(1,strength)));stopped=true;break;}
-                }
-                previous=point;
-            }
-            if(stopped)continue;
-            result.add(new Segment(start,end,color,strength));
-            result.addAll(ray(level,lane,direction,color,strength).beams());
-        }
-        return List.copyOf(result);
-    }
-    public static Path ray(Level level,BlockPos origin,Direction direction,int color,int strength){
-        return ray(level,origin,direction,color,strength,true);
-    }
-    static Path ray(Level level,BlockPos origin,Direction direction,int color,int strength,boolean reflect){
-            var result=new ArrayList<Segment>();var hits=new ArrayList<Hit>();
-            var at=origin;var from=Vec3.atCenterOf(origin);
-            var visited=new HashSet<String>();
-            while(strength>1&&visited.add(at.asLong()+":"+direction.ordinal())){
-                var next=at.relative(direction);strength--;
-                if(!level.isInWorldBounds(next)||!level.hasChunkAt(next))break;
-                var state=level.getBlockState(next);
-                if(state.getBlock() instanceof org.ae2ts.ae2ts.block.PhotosensitivePortBlock||state.getBlock() instanceof org.ae2ts.ae2ts.block.LaserEmitterBlock){
-                    var face=direction.getOpposite();
-                    if(accepts(state,face))hits.add(new Hit(next.immutable(),face,color,strength));
-                    result.add(new Segment(from,Vec3.atCenterOf(next).subtract(Vec3.atLowerCornerOf(direction.getNormal()).scale(.501)),color,strength));break;
-                }
-                if(LensBeam.lens(state)){
-                    var redirected=reflect&&state.canSurvive(level,next)?LensBeam.redirect(state,direction):null;
-                    var to=Vec3.atCenterOf(next);
-                    result.add(new Segment(from,to,color,strength));
-                    if(redirected==null)break;
-                    at=next;from=to;direction=redirected;continue;
-                }
-                if(!open(level,next)){
-                    result.add(new Segment(from,Vec3.atCenterOf(next).subtract(Vec3.atLowerCornerOf(direction.getNormal()).scale(.501)),color,strength));break;
-                }
-                var to=Vec3.atCenterOf(next);result.add(new Segment(from,to,color,strength));at=next;from=to;
-            }
-        return new Path(List.copyOf(result),List.copyOf(hits));
-    }
     public static boolean accepts(BlockState state,Direction face){
+        if(state.getBlock() instanceof WaveCenterBlock) return true;
         if(state.getBlock() instanceof org.ae2ts.ae2ts.block.LaserEmitterBlock)
             return face==state.getValue(org.ae2ts.ae2ts.block.LaserEmitterBlock.FACING).getOpposite();
         if(!(state.getBlock() instanceof org.ae2ts.ae2ts.block.PhotosensitivePortBlock)
@@ -120,16 +211,18 @@ public final class PrismSpectrum {
         var hits=new ArrayList<Hit>();
         for(var beam:beams){
             var delta=beam.to().subtract(beam.from());if(delta.lengthSqr()<1e-8)continue;
-            var dir=Direction.getNearest(delta.x,delta.y,delta.z);
-            if(Math.abs(delta.normalize().dot(Vec3.atLowerCornerOf(dir.getNormal())))<.999)continue;
+            var dir=delta.x==0 && delta.z==0 ? Direction.getNearest(0,delta.y,0)
+                    : Direction.getNearest(delta.x,0,delta.z);
             var pos=BlockPos.containing(beam.to().add(Vec3.atLowerCornerOf(dir.getNormal()).scale(.01)));
-            if(level.hasChunkAt(pos)&&accepts(level.getBlockState(pos),dir.getOpposite()))hits.add(new Hit(pos,dir.getOpposite(),beam.color(),beam.strength()));
+            if(beam.to().distanceToSqr(face(pos,dir))<1e-10 && level.isInWorldBounds(pos)
+                    && level.hasChunkAt(pos)&&accepts(level.getBlockState(pos),dir.getOpposite()))
+                hits.add(new Hit(pos,dir.getOpposite(),beam.color(),beam.strength()));
         }
         return List.copyOf(hits);
     }
     private static boolean open(Level level,BlockPos pos){
         if(!level.isInWorldBounds(pos)||!level.hasChunkAt(pos))return false;
-        var s=level.getBlockState(pos);return s.isAir()||s.is(LensRegistration.LIGHT.get());
+        return LensBeam.empty(level.getBlockState(pos));
     }
     private PrismSpectrum(){}
 }

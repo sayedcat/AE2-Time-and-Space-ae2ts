@@ -1,6 +1,7 @@
 package org.ae2ts.ae2ts;
 
 import java.util.HashSet;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -10,6 +11,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.ae2ts.ae2ts.block.ConstraintCubeRegistration;
 import org.ae2ts.ae2ts.block.GeometricDeconstructionCubeRegistration;
+import org.ae2ts.ae2ts.block.SchedulerCatalog;
 import org.ae2ts.ae2ts.hollow.DimensionCubeMotion;
 import org.ae2ts.ae2ts.hollow.HollowBlock;
 import org.ae2ts.ae2ts.hollow.HollowBlockEntity;
@@ -73,6 +75,9 @@ public final class OpenDimensionCubeGameTests {
                 level.setBlock(socket, prefilled ? ConstraintCubeRegistration.SPACE.get().defaultBlockState()
                         : ConjugatePatternProviderRegistration.EXTENDED_BLOCK.get().defaultBlockState(), 3);
                 level.setBlock(cable, Blocks.GLASS.defaultBlockState(), 3);
+                // The controller sits twelve blocks inside the outer limit of the supports.
+                var front = origin.relative(facing);
+                level.setBlock(front, Blocks.STONE.defaultBlockState(), 3);
                 var be = (HollowBlockEntity) level.getBlockEntity(origin);
                 h.assertTrue(plan.loaded(level, origin, facing), "Loaded extent " + facing);
                 h.assertTrue(HollowScheduler.build(player, be) && be.formed() && !be.legacy(), "New build " + facing);
@@ -81,6 +86,26 @@ public final class OpenDimensionCubeGameTests {
                         && HollowStructure.owner(provider) == be, "Socket service lane and provider " + facing);
                 h.assertTrue(level.getBlockState(socket).is(prefilled ? ConstraintCubeRegistration.SPACE.get()
                         : ConjugatePatternProviderRegistration.EXTENDED_BLOCK.get()), "Preserve prefilled socket " + facing);
+                h.assertTrue(level.getBlockState(front).is(Blocks.STONE), "Keep pre-existing block in front " + facing);
+                long start = be.visualStart();
+                var exterior = List.of(front.above(), cable.above(), socket.relative(facing).above(),
+                        new HollowStructure.Cell(8, 2, 2, Blocks.AIR).at(origin, facing),
+                        new HollowStructure.Cell(-8, 0, 8, Blocks.AIR).at(origin, facing),
+                        centre.above(67).relative(facing, 39).relative(facing.getClockWise(), 39));
+                for (var pos : exterior) {
+                    h.assertTrue(level.isEmptyBlock(pos), "Empty exterior position " + pos);
+                    level.setBlock(pos, Blocks.GLASS.defaultBlockState(), 3);
+                    h.assertTrue(be.formed() && be.visualStart()==start, "Exterior placement keeps animation " + facing);
+                }
+                for (var side : Direction.Plane.HORIZONTAL) {
+                    var lower = centre.above(18).relative(side, 27);
+                    var upper = centre.above(44).relative(side, 24);
+                    level.setBlock(lower, Blocks.STONE.defaultBlockState(), 3);
+                    level.setBlock(upper, Blocks.STONE.defaultBlockState(), 3);
+                    be.invalidate();
+                    h.assertTrue(be.formed() && be.visualStart()==start && HollowStructure.owner(provider)==be,
+                            "Peripheral blocks survive full revalidation " + facing + " / " + side);
+                }
                 var status = MegastructureStatusNetwork.snapshot(be, 0);
                 h.assertTrue(status.loaded() && status.formed() && status.matched() == 36784 && status.required() == 36784,
                         "Status uses the physical open layout");
@@ -94,7 +119,18 @@ public final class OpenDimensionCubeGameTests {
                 var corner = plan.cells().stream().filter(c -> c.depth() == -12).findFirst().orElseThrow().at(origin, facing);
                 level.removeBlock(corner, false);
                 h.assertFalse(be.formed(), "Front support invalidates immediately");
-                h.assertTrue(HollowScheduler.build(player, be) && be.formed(), "Repair support");
+                var entries = SchedulerCatalog.entries();
+                int id = entries.indexOf(entries.stream().filter(e -> e.cells().stream()
+                        .anyMatch(c -> c.state().is(GeometricDeconstructionCubeRegistration.BLOCK.get()))).findFirst().orElseThrow());
+                h.assertTrue(SchedulerCatalog.build(player, id, facing, origin) && be.formed(), "Repair support via scheduler");
+                h.assertTrue(level.getBlockState(front).is(Blocks.STONE)
+                        && exterior.stream().allMatch(p -> level.getBlockState(p).is(Blocks.GLASS)), "Repair preserves additions");
+                var upperGap = centre.above(44).relative(facing, 9);
+                h.assertTrue(level.isEmptyBlock(upperGap), "Empty rotor cavity");
+                level.setBlock(upperGap, Blocks.STONE.defaultBlockState(), 3);
+                h.assertFalse(be.formed() || SchedulerCatalog.build(player, id, facing, origin), "Upper cavity blocks scheduler");
+                level.removeBlock(upperGap, false);
+                h.assertTrue(be.formed(), "Clearing rotor cavity reforms");
                 var air = centre.above(18);
                 level.setBlock(air, Blocks.STONE.defaultBlockState(), 3);
                 h.assertFalse(be.formed() || HollowScheduler.build(player, be), "Interior air is still mandatory");
@@ -104,6 +140,13 @@ public final class OpenDimensionCubeGameTests {
                 level.removeBlock(top, false);
                 h.assertFalse(be.formed() || be.getUpdateTag(level.registryAccess()).getBoolean("Formed"), "Broken rotor stops");
                 h.assertTrue(HollowScheduler.build(player, be) && be.formed(), "Repair rotor");
+                for (var pos : exterior) level.removeBlock(pos, false);
+                for (var side : Direction.Plane.HORIZONTAL) {
+                    level.removeBlock(centre.above(18).relative(side, 27), false);
+                    level.removeBlock(centre.above(44).relative(side, 24), false);
+                }
+                level.removeBlock(front, false);
+                h.assertTrue(be.formed(), "Removing exterior wiring preserves the cube");
                 copy.setRemoved();
                 for (var cell : plan.cells()) level.setBlock(cell.at(origin, facing), Blocks.AIR.defaultBlockState(), 2);
                 level.removeBlock(cable, false);

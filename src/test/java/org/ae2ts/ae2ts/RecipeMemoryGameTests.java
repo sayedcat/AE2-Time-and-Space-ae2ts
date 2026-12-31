@@ -65,28 +65,141 @@ public class RecipeMemoryGameTests {
       var sticks=AEItemKey.of(Items.STICK);
       var planks=AEItemKey.of(Items.OAK_PLANKS);
       var logs=AEItemKey.of(Items.OAK_LOG);
-      stock.add(planks,128);
-      stock.add(logs,31); // One log remains from the first order.
+      stock.add(planks,642);
       grid.getStorageService().invalidateCache();
-      try{var method=amount.getClass().getDeclaredMethod("setWhatToCraft",AEKey.class,int.class);method.setAccessible(true);method.invoke(amount,sticks,512);}catch(Exception e){throw new RuntimeException(e);}
-      player.containerMenu=amount;
-      h.assertTrue(MemoryCrafting.start(player,amount,512),"Start order spanning multiple ticks");
       long before=stock.get(sticks);
+      start(h,player,amount,sticks,1284);
       MemoryCrafting.tick(null);
-      h.assertTrue(stock.get(sticks)-before==256 && stock.get(planks)==0 && stock.get(logs)==32,
-          "First tick executes exactly 64 stick recipes using stocked planks");
-      h.assertTrue(menu.getCraftingMatrix().isEmpty(),"Full batch clears matrix");
+      h.assertTrue(stock.get(sticks)-before==1280 && stock.get(planks)==2 && stock.get(logs)==1,
+          "20 batches of 64 sticks consume exactly 640 planks");
+      h.assertTrue(menu.getCraftingMatrix().isEmpty(),"Full tick clears matrix");
       MemoryCrafting.tick(null);
-      h.assertTrue(stock.get(sticks)-before==256+168 && stock.get(planks)==4 && stock.get(logs)==10,
-          "Second tick shares 64 executions between 22 plank and 42 stick recipes");
+      h.assertTrue(stock.get(sticks)-before==1284 && stock.get(planks)==0,"One last recipe makes four sticks");
+      stock.add(logs,87);
+      grid.getStorageService().invalidateCache();
+      before=stock.get(sticks);
+      start(h,player,amount,sticks,704);
       MemoryCrafting.tick(null);
-      h.assertTrue(stock.get(sticks)-before==512 && stock.get(planks)==0 && stock.get(logs)==0,
-          "Final partial batch completes the order with exact material consumption");
-      h.assertTrue(menu.getCraftingMatrix().isEmpty(),"Completed chain clears matrix");
+      h.assertTrue(stock.get(sticks)-before==640 && stock.get(planks)==0 && stock.get(logs)==8,
+          "Ten intermediate batches and ten finished batches share the tick");
+      MemoryCrafting.tick(null);
+      h.assertTrue(stock.get(sticks)-before==704 && stock.get(planks)==0 && stock.get(logs)==0,
+          "Completed chain conserves materials");
+      var tables=AEItemKey.of(Items.CRAFTING_TABLE);
+      RecipeMemory.toggle(player,ResourceLocation.parse("minecraft:crafting_table"));
+      stock.add(planks,284);
+      grid.getStorageService().invalidateCache();
+      start(h,player,amount,tables,70);
+      MemoryCrafting.tick(null);
+      h.assertTrue(stock.get(tables)==70 && stock.get(planks)==4,"64 + 6 single-output crafts, four spare planks");
+      h.assertTrue(menu.getCraftingMatrix().isEmpty() && menu.getCarried().isEmpty(),"No stranded inputs or outputs");
+      stock.add(planks,5116);
+      grid.getStorageService().invalidateCache();
+      start(h,player,amount,tables,1281);
+      MemoryCrafting.tick(null);
+      h.assertTrue(stock.get(tables)==1350 && stock.get(planks)==0,"1280 single-output crafts in one tick");
+      MemoryCrafting.tick(null);
+      h.assertTrue(stock.get(tables)==1350 && stock.get(planks)==0,"Short order cannot invent missing ingredients");
+      // Inventory-only crafting can fill a full batch too. Slots marked locked by AE are excluded.
+      for(int i=0;i<4;i++)player.getInventory().setItem(i,planks.toStack(64));
+      start(h,player,amount,tables,64);
+      MemoryCrafting.tick(null);
+      h.assertTrue(stock.get(tables)==1414 && player.getInventory().countItem(Items.OAK_PLANKS)==0,
+          "Use real backpack ingredients without stranding partial stacks");
+      stock.add(planks,4);
+      start(h,player,amount,tables,1);
+      menu.setCarried(new ItemStack(Items.DIAMOND));
+      MemoryCrafting.tick(null);
+      h.assertTrue(stock.get(tables)==1414 && stock.get(planks)==4 && menu.getCarried().is(Items.DIAMOND),
+          "An occupied cursor stops the job before any extraction");
+      menu.setCarried(ItemStack.EMPTY);
+      start(h,player,amount,tables,1);
+      player.containerMenu=player.inventoryMenu;
+      MemoryCrafting.tick(null);
+      h.assertTrue(stock.get(tables)==1414 && stock.get(planks)==4,"Closing the terminal cancels the job");
+      player.containerMenu=menu;
+      if(net.neoforged.fml.ModList.get().isLoaded("sophisticatedstorage")){
+       try {checkBarrel(h,player,amount,menu,stock);}catch(ReflectiveOperationException e){throw new RuntimeException(e);}
+      }
       h.succeed();
      });
     });
    });
   });
+ }
+ private static void start(GameTestHelper h,net.minecraft.server.level.ServerPlayer player,
+                           appeng.menu.me.crafting.CraftAmountMenu amount,AEItemKey key,int count) {
+  try{
+   var method=amount.getClass().getDeclaredMethod("setWhatToCraft",AEKey.class,int.class);
+   method.setAccessible(true);
+   method.invoke(amount,key,count);
+  }catch(ReflectiveOperationException e){throw new RuntimeException(e);}
+  player.containerMenu=amount;
+  h.assertTrue(MemoryCrafting.start(player,amount,count),"Start memory order for "+key);
+ }
+
+ // Optional integration. Run against the installed recipe and component implementation.
+ private static ItemStack barrel(String id,String wood) throws ReflectiveOperationException {
+  var item=net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ResourceLocation.parse("sophisticatedstorage:"+id));
+  var stack=new ItemStack(item);
+  if(wood!=null){
+   var type=net.minecraft.world.level.block.state.properties.WoodType.class;
+   Class.forName("net.p3pp3rf1y.sophisticatedstorage.item.WoodStorageBlockItem")
+      .getMethod("setWoodType",ItemStack.class,type).invoke(null,stack,type.getField(wood).get(null));
+  }
+  return stack;
+ }
+
+ private static void checkBarrel(GameTestHelper h,net.minecraft.server.level.ServerPlayer player,
+      appeng.menu.me.crafting.CraftAmountMenu amount,appeng.menu.me.items.CraftingTermMenu menu,
+      KeyCounter stock) throws ReflectiveOperationException {
+  var id=ResourceLocation.parse("sophisticatedstorage:iron_barrel");
+  var oak=barrel("barrel","OAK");
+  var spruce=barrel("barrel","SPRUCE");
+  var result=barrel("iron_barrel","OAK");
+  var other=barrel("iron_barrel","SPRUCE");
+  var plain=AEItemKey.of(barrel("iron_barrel",null));
+  var key=AEItemKey.of(result);
+  var iron=AEItemKey.of(Items.IRON_INGOT);
+  var samples=NonNullList.withSize(9,iron.toStack());
+  samples.set(4,oak);
+  var legacy=new net.minecraft.nbt.ListTag();
+  legacy.add(net.minecraft.nbt.StringTag.valueOf(id.toString()));
+  legacy.add(net.minecraft.nbt.StringTag.valueOf("minecraft:stick"));
+  player.getPersistentData().put(RecipeMemory.TAG,legacy);
+  h.assertTrue(RecipeMemory.recipes(player).containsKey(plain),"Legacy recipe readable");
+  RecipeMemory.toggle(player,id,other,samples);
+  h.assertTrue(!RecipeMemory.recipes(player).containsKey(AEItemKey.of(other)),"Reject forged result");
+  RecipeMemory.toggle(player,id,result,samples);
+  var routes=RecipeMemory.recipes(player);
+  h.assertTrue(routes.containsKey(key)&&!routes.containsKey(plain)&&routes.containsKey(AEItemKey.of(Items.STICK)),
+     "Oak selection replaces generic memory and migrates unrelated ids");
+  h.assertTrue(ItemStack.matches(routes.get(key).patternInputs()[4],oak),"Exact oak input persisted");
+  var route=routes.get(key);
+  var pattern=appeng.api.crafting.PatternDetailsHelper.decodePattern(
+      appeng.api.crafting.PatternDetailsHelper.encodeCraftingPattern(route.holder(),route.patternInputs(),
+          route.output().copy(),false,false),player.level());
+  h.assertTrue(pattern!=null && key.equals(pattern.getPrimaryOutput().what()) &&
+      java.util.Arrays.stream(pattern.getInputs()).flatMap(i->java.util.Arrays.stream(i.getPossibleInputs()))
+          .anyMatch(i->AEItemKey.of(oak).equals(i.what())),"Assistance pattern keeps the selected barrel variant");
+  samples.set(4,spruce);
+  RecipeMemory.toggle(player,id,other,samples);
+  h.assertTrue(RecipeMemory.recipes(player).size()==3,"Two variants with the same recipe id");
+  RecipeMemory.toggle(player,id,other,samples);
+  h.assertTrue(RecipeMemory.recipes(player).containsKey(key)&&RecipeMemory.recipes(player).size()==2,
+      "Removing spruce keeps oak");
+  stock.add(AEItemKey.of(spruce),128);
+  stock.add(AEItemKey.of(oak),3);
+  stock.add(iron,32);
+  menu.getGridNode().getGrid().getStorageService().invalidateCache();
+  start(h,player,amount,key,3);
+  MemoryCrafting.tick(null);
+  h.assertTrue(stock.get(key)==3 && stock.get(plain)==0 && stock.get(iron)==8 && stock.get(AEItemKey.of(oak))==0,
+      "Three oak barrels and 24 iron give three oak iron barrels");
+  start(h,player,amount,key,1);
+  MemoryCrafting.tick(null);
+  h.assertTrue(stock.get(key)==3 && stock.get(iron)==8 && stock.get(AEItemKey.of(spruce))==128
+      && stock.get(AEItemKey.of(other))==0 && menu.getCraftingMatrix().isEmpty(),"No spruce substitution or loss");
+  System.out.println("MEMORY VARIANTS PASS oak and spruce iron barrels");
  }
 }

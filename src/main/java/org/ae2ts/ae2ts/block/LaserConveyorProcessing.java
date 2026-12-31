@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.item.ItemEntity;
 import org.ae2ts.ae2ts.lens.LaserReceiverEntity;
+import org.ae2ts.ae2ts.lens.SpectrumNetwork;
 
 /** Only complete steps travel on the substrate. Partial exposure belongs to one continuous station visit. */
 public final class LaserConveyorProcessing {
@@ -21,10 +22,17 @@ public final class LaserConveyorProcessing {
         return laser;
     }
 
+    private static SpectrumNetwork.Combined incidentLight(LaserReceiverEntity laser) {
+        SpectrumNetwork.refresh(laser.getLevel());
+        return laser.received();
+    }
+
     // A port can reach a belt's center before the last exposure has finished.
     public static boolean awaitingExposure(ItemEntity item, BlockPos belt) {
         var tag = item.getPersistentData();
-        return !(tag.contains(RELEASED) && tag.getLong(RELEASED) == belt.asLong()) && station(item, belt) != null;
+        if (tag.contains(RELEASED) && tag.getLong(RELEASED) == belt.asLong()) return false;
+        var laser = station(item, belt);
+        return laser != null && incidentLight(laser) != null;
     }
 
     public static boolean hold(ItemEntity item, BlockPos belt) {
@@ -43,6 +51,12 @@ public final class LaserConveyorProcessing {
             clear(tag);
             return false;
         }
+        var light = incidentLight(laser);
+        if (light == null) {
+            // Bypass before centering. Relighting must not recapture this visit.
+            release(tag, belt);
+            return false;
+        }
         if (!tag.contains(ACTIVE) || tag.getLong(ACTIVE) != belt.asLong()) {
             clear(tag);
             tag.putLong(ACTIVE, belt.asLong());
@@ -51,7 +65,7 @@ public final class LaserConveyorProcessing {
         item.hasImpulse = true;
         int index = LaserAssemblySequence.stepIndex(item.getItem());
         var step = LaserAssemblySequence.STEPS.get(index);
-        if (!step.matches(laser.received())) {
+        if (!step.matches(light)) {
             tag.remove(PROGRESS);
             tag.remove(LAST_TICK);
             laser.waitForLight(index, step.ticks());
@@ -66,10 +80,14 @@ public final class LaserConveyorProcessing {
         laser.processing(index, step.color(), progress, step.ticks());
         if (progress >= step.ticks()) {
             item.setItem(LaserAssemblySequence.advance(item.getItem(), index));
-            clear(tag);
-            tag.putLong(RELEASED, belt.asLong());
+            release(tag, belt);
         }
         return true;
+    }
+
+    private static void release(CompoundTag tag, BlockPos belt) {
+        clear(tag);
+        tag.putLong(RELEASED, belt.asLong());
     }
 
     private static void clear(CompoundTag tag) {

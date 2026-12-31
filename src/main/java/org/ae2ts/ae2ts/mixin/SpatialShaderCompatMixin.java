@@ -13,7 +13,8 @@ public abstract class SpatialShaderCompatMixin {
     private void ae2ts$spatialMaterial(CallbackInfoReturnable<Boolean> cir){
         String name=((ShaderInstance)(Object)this).getName();
         if(name.equals("ae2ts:time_array_rings")||name.equals("ae2ts:spatial_structure")||name.equals("ae2ts:spatial_effects")
-                ||name.equals("ae2ts:hollow_structure")||name.equals("ae2ts:time_collapse_field")||name.equals("ae2ts:lens_beam"))
+                ||name.equals("ae2ts:hollow_structure")||name.equals("ae2ts:time_collapse_field")||name.equals("ae2ts:lens_beam")
+                ||name.equals("ae2ts:ripper_core"))
             cir.setReturnValue(SpatialShaderCompat.shadowPass());
     }
 }

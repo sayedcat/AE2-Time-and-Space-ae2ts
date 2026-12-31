@@ -133,6 +133,7 @@ public final class LithographyInputEntity extends BlockEntity {
 
  public boolean hasCutPower(){
   if(level==null)return false;var formed=LithographyStructure.find(level,worldPosition);if(formed==null)return false;
+  SpectrumNetwork.refresh(level);
   for(var local:new BlockPos[]{new BlockPos(2,2,1),new BlockPos(2,3,1)}){
    var be=level.getBlockEntity(formed.at(local));
    if(org.ae2ts.ae2ts.lens.LensBeam.receiverStrength(level,formed.at(local))>=MIN_LIGHT)return true;
@@ -149,7 +150,6 @@ public final class LithographyInputEntity extends BlockEntity {
             if (running) running = false;
             else {
                 if (!hadSilicon) return false;
-                SpectrumNetwork.recalculate(level);
                 if (!hasCutPower()) return false;
                 if (column < 0) column = 15;
                 running = true;
@@ -184,7 +184,6 @@ public final class LithographyInputEntity extends BlockEntity {
         if (!hadSilicon) return;
         boolean auto = automatic();
         if (!running && !auto) return;
-        SpectrumNetwork.update(level);
         if (!hasCutPower()) {
             if (running) { running = false; sync(); }
             return;

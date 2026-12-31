@@ -33,7 +33,7 @@ public final class CollapseExcitedGameTests {
   l.setDayTime(6000);l.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false,l.getServer());
   h.runAfterDelay(85,()->{
    h.assertTrue(f.isExcited(),"Lens hits sphere surface, seven cells from marker");
-   h.assertTrue(CollapseLight.rays(dest).stream().anyMatch(r->r.direction()==Direction.DOWN&&r.origin().equals(origin)&&r.brightness()==11),"Emerges on same side at +50; four blocks to sphere consume four levels");
+   h.assertTrue(CollapseLight.rays(dest).stream().anyMatch(r->r.direction()==Direction.DOWN&&r.origin().equals(origin)&&r.brightness()==12),"Emerges on same side at +50; four blocks to sphere consume four levels");
    h.assertTrue(dest.getBlockState(origin).isAir(),"Approach at fifty remains non-emitting air");
    h.assertTrue(LensBeam.incoming(dest,BlockPos.ZERO.below(3))==12,"Internal tilted lens receives twelve after origin");
    h.assertTrue(dest.getBlockState(BlockPos.ZERO.below(3).south(2)).getValue(GravitationalLensBlock.LIGHT)==10,"Internal horizontal relay continues attenuation");
@@ -57,7 +57,7 @@ public final class CollapseExcitedGameTests {
   h.runAfterDelay(80,()->{
    h.assertTrue(field.isExcited(),"Horizontal ray reaches sphere surface without hitting centre marker");
    var ray=CollapseLight.rays(dest).stream().filter(r->r.direction()==Direction.SOUTH).findFirst().orElseThrow();
-   h.assertTrue(ray.origin().equals(origin)&&ray.brightness()==9,"Southward incoming ray emerges north at -50 and retains nine");
+   h.assertTrue(ray.origin().equals(origin)&&ray.brightness()==10,"Southward incoming ray emerges north at -50 and retains ten");
    h.assertTrue(CollapseLight.at(dest,origin.south(2),null)==0,"Horizontal approach remains dark before origin");
    l.setBlock(mirror.south(2),Blocks.STONE.defaultBlockState(),3);
   });

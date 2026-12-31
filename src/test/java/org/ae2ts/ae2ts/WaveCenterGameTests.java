@@ -116,7 +116,7 @@ public final class WaveCenterGameTests {
         h.assertTrue(menu.stillValid(player) && !menu.clickMenuButton(player,999),"Validate actions");
         for(int band : new int[]{3,4,0,1,2}) {
             h.assertTrue(menu.clickMenuButton(player,band),"Select band "+band);
-            SpectrumNetwork.recalculate(l);
+            SpectrumNetwork.refresh(l);
             h.assertTrue(menu.emitted()==white+left && laser.received()!=null && laser.received().color()==band
                     && laser.received().strength()==white+left-2,"Any frequency, attenuation at laser "+band);
             h.assertTrue(back.received()==null && back.beams().getFirst().strength()==white+left-1,"Rear only emits");
@@ -178,8 +178,178 @@ public final class WaveCenterGameTests {
         l.setBlock(center.offset(-3,-2,2),Blocks.AIR.defaultBlockState(),3);
         SpectrumNetwork.recalculate(l);
         h.assertTrue(!host.formed() && host.total()==0 && back.beams().isEmpty() && laser.received()==null,"Broken shell");
+        lens(l,origin.north(2).above(3),null);
+        lens(l,origin.north(2),Direction.SOUTH);
+        SpectrumNetwork.refresh(l);
+        h.assertTrue(menu.single() && menu.incidentStrength(Direction.NORTH)==11,"Broken shell exposes standalone input");
+        menu.clickMenuButton(player,WaveCenterMenu.FACE+Direction.NORTH.get3DDataValue());
+        SpectrumNetwork.refresh(l);
+        h.assertTrue(host.emitted()==5 && !host.beams().isEmpty(),"Standalone after break");
+        l.setBlock(center.offset(-3,-2,2),ConstraintCubeRegistration.TIME.get().defaultBlockState(),3);
+        SpectrumNetwork.refresh(l);
+        h.assertTrue(!menu.single() && host.formed() && host.beams().isEmpty() && host.total()==13
+                && !menu.clickMenuButton(player,WaveCenterMenu.FACE),"Reforming clears the single path and rejects side buttons");
         player.setPos(center.north(20).getCenter());
         h.assertTrue(!menu.clickMenuButton(player,0) && host.color()==3,"Remote click denied");
+        player.discard();
+        h.succeed();
+    }
+
+    private static WaveCenterEntity unit(ServerLevel level,BlockPos pos) {
+        level.setBlock(pos,Ae2ts.ME_STANDARD_WAVE_FUNCTION_GENERATOR.get().defaultBlockState(),3);
+        SpectrumNetwork.add(level,pos);
+        return (WaveCenterEntity)level.getBlockEntity(pos);
+    }
+
+    private static LaserReceiverEntity detector(ServerLevel level,BlockPos pos,Direction path) {
+        level.setBlock(pos,Ae2ts.LASER_EMITTER.get().defaultBlockState().setValue(LaserEmitterBlock.FACING,path),3);
+        SpectrumNetwork.add(level,pos);
+        return (LaserReceiverEntity)level.getBlockEntity(pos);
+    }
+
+    @GameTest(template="empty",batch="wave_single_faces",timeoutTicks=120)
+    public static void standaloneWhiteLightOnAllSixFaces(GameTestHelper h) {
+        var l=h.getLevel();
+        l.setDayTime(6000);
+        var player=GameTestPlayers.create(h);
+        player.setGameMode(GameType.CREATIVE);
+        for(var side:Direction.values()) {
+            var p=h.absolutePos(new BlockPos(8+side.get3DDataValue()*16,152,8));
+            for(int x:new int[]{-6,6}) for(int z:new int[]{-6,6}) l.getChunkAt(p.offset(x,0,z));
+            var host=unit(l,p);
+            var out=side.getOpposite();
+            var laser=detector(l,p.relative(out),out);
+            int expected;
+            if (side==Direction.UP) {
+                lens(l,p.above(3),null);
+                expected=13;
+            } else if(side==Direction.DOWN) {
+                lens(l,p.below(2).west(3).above(3),null);
+                lens(l,p.below(2).west(3),Direction.EAST);
+                lens(l,p.below(2),Direction.WEST);
+                expected=8;
+            } else {
+                lens(l,p.relative(side,2).above(2),null);
+                lens(l,p.relative(side,2),out);
+                expected=12;
+            }
+            player.setPos(p.north(2).getCenter());
+            l.getBlockState(p).useWithoutItem(l,player,new BlockHitResult(p.getCenter(),Direction.NORTH,p,false));
+            h.assertTrue(player.containerMenu instanceof WaveCenterMenu,"Standalone GUI "+side);
+            var menu=(WaveCenterMenu)player.containerMenu;
+            h.assertTrue(menu.single() && menu.incidentStrength(side)==expected && menu.incidentBand(side)==5
+                    && menu.emitted()==0 && host.beams().isEmpty(),"Detect "+side+" actual="+menu.incidentStrength(side));
+            h.assertTrue(menu.clickMenuButton(player,4),"Select violet");
+            SpectrumNetwork.refresh(l);
+            h.assertTrue(menu.inputFace()==side && host.total()==expected && host.emitted()==expected/2
+                    && laser.received()!=null && laser.received().color()==4 && laser.received().strength()==expected/2-1,
+                    "Opposite face "+side+" -> "+out+" "+laser.received());
+            h.assertTrue(host.beams().size()==1 && !menu.clickMenuButton(player,WaveCenterMenu.MAX)
+                    && !menu.clickMenuButton(player,WaveCenterMenu.SLIDER+50)
+                    && !menu.clickMenuButton(player,WaveCenterMenu.FACE+6),"No standalone limit or invalid face");
+            menu.clickMenuButton(player,WaveCenterMenu.OFF);
+            SpectrumNetwork.refresh(l);
+            h.assertTrue(laser.received()==null && host.beams().isEmpty(),"Stop clears beam");
+            player.closeContainer();
+        }
+        player.discard();
+        h.succeed();
+    }
+
+    @GameTest(template="empty",batch="wave_single_select",timeoutTicks=120)
+    public static void standaloneSingleChoicePersistenceAndChaining(GameTestHelper h) {
+        var l=h.getLevel();
+        l.setDayTime(6000);
+        var p=h.absolutePos(new BlockPos(8,206,8));
+        for(int dx=-12;dx<=6;dx+=3) for(int dz:new int[]{-2,2}) l.getChunkAt(p.offset(dx,0,dz));
+        var host=unit(l,p);
+        var below=detector(l,p.below(),Direction.DOWN);
+        var east=detector(l,p.east(2),Direction.EAST);
+        lens(l,p.above(3),null);
+        prism(l,p.west(5),Direction.EAST);
+        var player=GameTestPlayers.create(h);
+        player.setGameMode(GameType.CREATIVE);
+        player.setPos(p.north(2).getCenter());
+        var menu=new WaveCenterMenu(42,host);
+        menu.clickMenuButton(player,3);
+        SpectrumNetwork.refresh(l);
+        h.assertTrue(menu.inputFace()==null && menu.emitted()==0 && menu.incidentStrength(Direction.UP)==13
+                && menu.incidentBand(Direction.WEST)==2 && menu.incidentStrength(Direction.WEST)==8,"No automatic mixture");
+        menu.clickMenuButton(player,WaveCenterMenu.FACE+Direction.UP.get3DDataValue());
+        SpectrumNetwork.refresh(l);
+        h.assertTrue(menu.total()==13 && menu.emitted()==6 && below.received().strength()==5 && east.received()==null,
+                "Round down 13 and ignore green");
+        menu.clickMenuButton(player,WaveCenterMenu.FACE+Direction.WEST.get3DDataValue());
+        SpectrumNetwork.refresh(l);
+        h.assertTrue(menu.total()==8 && menu.emitted()==4 && below.received()==null && east.received().strength()==2
+                && east.received().color()==3,"Only green becomes blue");
+        var saved=host.saveWithoutMetadata(l.registryAccess());
+        host.loadWithComponents(saved,l.registryAccess());
+        h.assertTrue(menu.inputFace()==Direction.WEST && menu.color()==3 && menu.emitted()==0
+                && host.beams().isEmpty(),"Save the choice without saving light");
+        SpectrumNetwork.refresh(l);
+        h.assertTrue(east.received()!=null && east.received().strength()==2,"Recompute on reload");
+        l.setBlock(p.west(2),Blocks.GLASS.defaultBlockState(),3);
+        SpectrumNetwork.refresh(l);
+        h.assertTrue(menu.inputFace()==Direction.WEST && menu.emitted()==0 && host.beams().isEmpty()
+                && below.received()==null && east.received()==null && menu.incidentStrength(Direction.UP)==13,
+                "Do not switch to another illuminated side");
+        l.setBlock(p.west(2),Blocks.AIR.defaultBlockState(),3);
+        SpectrumNetwork.refresh(l);
+        h.assertTrue(menu.emitted()==4 && east.received()!=null,"Selected input resumes on its own");
+        // Keep the prism's lower blue and violet lanes off the downstream units.
+        l.setBlock(p.west(2).below(),Blocks.GLASS.defaultBlockState(),3);
+        l.setBlock(p.west(2).below(2),Blocks.GLASS.defaultBlockState(),3);
+        menu.clickMenuButton(player,WaveCenterMenu.FACE+Direction.UP.get3DDataValue());
+        var next=unit(l,p.below());
+        var bottom=detector(l,p.below(2),Direction.DOWN);
+        var second=new WaveCenterMenu(43,next);
+        second.clickMenuButton(player,1);
+        SpectrumNetwork.refresh(l);
+        h.assertTrue(second.inputFace()==Direction.UP && second.incidentBand(Direction.UP)==3
+                && second.total()==5 && second.emitted()==2 && bottom.received()!=null && bottom.received().color()==1
+                && bottom.received().strength()==1,"Cascade 13 -> 6 -> 5 -> 2 -> 1, actual "+second.inputFace()+" "+second.total()+" "+bottom.received());
+        second.clickMenuButton(player,WaveCenterMenu.FACE+Direction.UP.get3DDataValue());
+        SpectrumNetwork.refresh(l);
+        h.assertTrue(second.inputFace()==null && second.incidentStrength(Direction.UP)==5 && bottom.received()==null
+                && next.beams().isEmpty(),"Unselected input still displayed");
+        l.setBlock(p.above(3),Blocks.AIR.defaultBlockState(),3);
+        lens(l,p.above(15),null);
+        SpectrumNetwork.refresh(l);
+        h.assertTrue(menu.total()==1 && menu.emitted()==0 && host.beams().isEmpty(),"One point rounds down to zero");
+        player.discard();
+        h.succeed();
+    }
+
+    @GameTest(template="empty",batch="wave_single_loop",timeoutTicks=120)
+    public static void standaloneOnlySelectedFaceClosesLoop(GameTestHelper h) {
+        var l=h.getLevel();
+        l.setDayTime(6000);
+        var p=h.absolutePos(new BlockPos(8,230,8));
+        for(int dx:new int[]{-4,4}) for(int dz:new int[]{-4,4}) l.getChunkAt(p.offset(dx,0,dz));
+        var host=unit(l,p);
+        // A second, vertical input prevents the network from being completely dark.
+        lens(l,p.above(3),null);
+        lens(l,p.east().above(2),null);
+        l.setBlock(p.east(),Ae2ts.PHOTOSENSITIVE_PORT.get().defaultBlockState()
+                .setValue(PhotosensitivePortBlock.FACING,Direction.WEST),3);
+        SpectrumNetwork.add(l,p.east());
+        lens(l,p.east(2),Direction.EAST);
+        lens(l,p.east(2).below(2),Direction.WEST);
+        lens(l,p.west(2).below(2),Direction.EAST);
+        lens(l,p.west(2),Direction.WEST);
+        var player=GameTestPlayers.create(h);
+        player.setGameMode(GameType.CREATIVE);
+        player.setPos(p.north(3).getCenter());
+        var menu=new WaveCenterMenu(45,host);
+        menu.clickMenuButton(player,WaveCenterMenu.FACE+Direction.WEST.get3DDataValue());
+        menu.clickMenuButton(player,2);
+        SpectrumNetwork.refresh(l);
+        h.assertTrue(menu.single() && host.loop() && host.emitted()==0 && host.beams().isEmpty(),"Selected loop halted");
+        menu.clickMenuButton(player,WaveCenterMenu.FACE+Direction.UP.get3DDataValue());
+        SpectrumNetwork.refresh(l);
+        h.assertTrue(!host.loop() && host.emitted()==6 && menu.incidentStrength(Direction.WEST)==3
+                && !host.beams().isEmpty(),"Disconnected loop remains visible "+menu.incidentStrength(Direction.WEST));
         player.discard();
         h.succeed();
     }

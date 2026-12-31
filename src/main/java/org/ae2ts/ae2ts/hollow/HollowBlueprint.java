@@ -39,6 +39,8 @@ public final class HollowBlueprint {
 
     private final int radius, height, minDepth, centerY;
     private final Block[] blocks;
+    // Half-width of the required empty chamber on each layer. A negative value leaves only real members.
+    private final int[] clearance;
     private final List<Cell> cells;
     private final Map<Block, Integer> materials;
     private final List<List<Cell>> pieces;
@@ -65,6 +67,22 @@ public final class HollowBlueprint {
             counts.merge(cell.block(), 1, Integer::sum);
         }
         this.materials = Map.copyOf(counts);
+        clearance = new int[height];
+        if (minDepth == 0) {
+            // The legacy cube is a closed 49 x 49 frame with a full floor.
+            java.util.Arrays.fill(clearance, radius);
+        } else {
+            // The open layout's feet reach past the controller on all four sides. Their bounding
+            // square is for loading and placement only. Leave the cutouts in the solid base free.
+            int baseHeight = 0;
+            while (baseHeight < height && blocks[index(0, baseHeight, centerDepth())] != null) baseHeight++;
+            int bodyRadius = height - 1 - centerY;
+            int bodyBottom = centerY - bodyRadius;
+            java.util.Arrays.fill(clearance, 0, baseHeight, -1);
+            // Below the floating body, the chamber starts one block inside the controller plane.
+            java.util.Arrays.fill(clearance, baseHeight, bodyBottom, centerDepth() - 1);
+            java.util.Arrays.fill(clearance, bodyBottom, height, bodyRadius);
+        }
     }
 
     public int radius() { return radius; }
@@ -101,6 +119,18 @@ public final class HollowBlueprint {
                 -dx * facing.getStepX() - dz * facing.getStepZ(), margin);
     }
 
+    /** Exactly the union of physical cells and the air checked by obstruction(). */
+    boolean affectsFormation(BlockPos origin, Direction facing, BlockPos pos) {
+        int dx = pos.getX() - origin.getX(), dz = pos.getZ() - origin.getZ();
+        var side = facing.getCounterClockWise();
+        int x = dx * side.getStepX() + dz * side.getStepZ();
+        int y = pos.getY() - origin.getY();
+        int depth = -dx * facing.getStepX() - dz * facing.getStepZ();
+        if (!contains(x, y, depth, 0)) return false;
+        return blocks[index(x, y, depth)] != null
+                || Math.max(Math.abs(x), Math.abs(depth - centerDepth())) <= clearance[y];
+    }
+
     public BlockPos minCorner(BlockPos origin, Direction facing) {
         return origin.relative(facing.getCounterClockWise(), -radius).relative(facing.getOpposite(), minDepth);
     }
@@ -126,15 +156,15 @@ public final class HollowBlueprint {
         var side = facing.getCounterClockWise();
         int sx = side.getStepX(), sz = side.getStepZ();
         var pos = new BlockPos.MutableBlockPos();
-        int i = 0;
         for (int y = 0; y < height; y++) {
-            for (int d = minDepth; d <= maxDepth(); d++) {
+            int r = clearance[y];
+            if (r < 0) continue;
+            for (int d = centerDepth() - r; d <= centerDepth() + r; d++) {
                 int x0 = origin.getX() - d * facing.getStepX();
                 int z0 = origin.getZ() - d * facing.getStepZ();
-                for (int x = -radius; x <= radius; x++, i++) {
+                int i = index(-r, y, d);
+                for (int x = -r; x <= r; x++, i++) {
                     if (blocks[i] != null) continue;
-                    // The B supports extend in front of the two ME sockets. Keep their cable runs usable.
-                    if (d < 0 && y == 0 && Math.abs(x) == 1) continue;
                     pos.set(x0 + x * sx, origin.getY() + y, z0 + x * sz);
                     if (!level.getBlockState(pos).isAir()) return pos.immutable();
                 }

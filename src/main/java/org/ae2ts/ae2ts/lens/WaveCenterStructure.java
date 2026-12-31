@@ -78,7 +78,7 @@ public final class WaveCenterStructure {
                 var pos = controller.offset(cell.pos());
                 if (!level.hasChunkAt(pos)) continue orientations;
                 var actual = level.getBlockState(pos);
-                if (cell.state().isAir() ? !actual.isAir() : !actual.equals(cell.state())) continue orientations;
+                if (cell.state().isAir() ? !LensBeam.empty(actual) : !actual.equals(cell.state())) continue orientations;
             }
             return new Ports(List.of(top,center.relative(front.getClockWise(),3),
                     center.relative(front.getCounterClockWise(),3)),center.relative(front.getOpposite(),3));

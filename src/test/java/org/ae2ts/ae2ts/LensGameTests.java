@@ -128,12 +128,12 @@ public final class LensGameTests {
         }h.succeed();
     }
     @GameTest(template="empty",batch="lensDay",timeoutTicks=90)
-    public static void daylightCreatesTenRealLightLevels(GameTestHelper h){
+    public static void daylightCreatesFifteenRealLightLevels(GameTestHelper h){
         var p=root(h);lens(h,p,Direction.Axis.X);
         h.succeedWhen(()->{
-            h.assertTrue(be(h,p).brightness()==15&&be(h,p).length()==10,"Open day source emits 15 across 10 blocks");
-            for(int i=1;i<=10;i++)lit(h,p.below(i),15-i);
-            h.assertTrue(h.getLevel().getBlockState(p.below(11)).isAir(),"No beam beyond single-segment ten blocks");
+            h.assertTrue(be(h,p).brightness()==15&&be(h,p).length()==15,"Power 16 reaches 15 cells, capped at block light 15");
+            for(int i=1;i<=15;i++)lit(h,p.below(i),16-i);
+            h.assertTrue(h.getLevel().getBlockState(p.below(16)).isAir(),"No beam at zero strength");
             h.assertTrue(h.getLevel().getBrightness(LightLayer.BLOCK,p.below(3))>=12,"Actual Minecraft light engine receives the emitted light");
             h.assertTrue(LensRegistration.LIGHT.get().asItem()==Items.AIR,"No obtainable light marker item");h.succeed();
         });
@@ -143,45 +143,45 @@ public final class LensGameTests {
         var p=root(h);lens(h,p,Direction.Axis.X);lens(h,p.below(8),Direction.Axis.Z);lens(h,p.below(12),Direction.Axis.X);
         h.runAfterDelay(12,()->{
             h.assertTrue(be(h,p).length()==8&&be(h,p).relay(),"First lens focuses at relay within ten");
-            h.assertTrue(be(h,p.below(8)).brightness()==7,"Eight-block relay retains 7 instead of resetting to 15");
-            h.assertTrue(be(h,p.below(12)).brightness()==3,"Second relay retains 3");
-            lit(h,p.below(13),2);lit(h,p.below(14),1);
-            h.assertTrue(!h.getLevel().getBlockState(p.below(15)).is(LensRegistration.LIGHT.get()),"Zero brightness stops beam");h.succeed();
+            h.assertTrue(be(h,p.below(8)).brightness()==8,"Eight-block relay retains 8 instead of resetting to 16");
+            h.assertTrue(be(h,p.below(12)).brightness()==4,"Second relay retains 4");
+            lit(h,p.below(13),3);lit(h,p.below(14),2);lit(h,p.below(15),1);
+            h.assertTrue(!h.getLevel().getBlockState(p.below(16)).is(LensRegistration.LIGHT.get()),"Zero brightness stops beam");h.succeed();
         });
     }
     @GameTest(template="empty",timeoutTicks=100)
     public static void outOfRangeLensCannotRestartSunlight(GameTestHelper h){
-        var p=root(h);lens(h,p,Direction.Axis.X);lens(h,p.below(11),Direction.Axis.Z);
+        var p=root(h);lens(h,p,Direction.Axis.X);lens(h,p.below(16),Direction.Axis.Z);
         h.runAfterDelay(12,()->{
-            h.assertTrue(be(h,p.below(11)).brightness()==0,"Lens eleven blocks below cannot receive or become a new sunlight source");
-            h.assertTrue(!h.getLevel().getBlockState(p.below(12)).is(LensRegistration.LIGHT.get()),"No downstream phantom light");h.succeed();
+            h.assertTrue(be(h,p.below(16)).brightness()==0,"Lens sixteen blocks below cannot receive or become a new sunlight source");
+            h.assertTrue(!h.getLevel().getBlockState(p.below(17)).is(LensRegistration.LIGHT.get()),"No downstream phantom light");h.succeed();
         });
     }
     @GameTest(template="empty",timeoutTicks=130)
     public static void obstructionAndRoofStopAndRestoreLight(GameTestHelper h){
         var p=root(h);lens(h,p,Direction.Axis.X);lens(h,p.below(8),Direction.Axis.Z);
-        h.runAfterDelay(12,()->{lit(h,p.below(9),6);h.getLevel().setBlock(p.below(3),Blocks.STONE.defaultBlockState(),3);});
+        h.runAfterDelay(12,()->{lit(h,p.below(9),7);h.getLevel().setBlock(p.below(3),Blocks.STONE.defaultBlockState(),3);});
         h.runAfterDelay(24,()->{
             h.assertTrue(h.getLevel().getBlockState(p.below(3)).is(Blocks.STONE),"Never overwrite the obstruction");
             h.assertTrue(be(h,p.below(8)).brightness()==0,"Blocked relay turns off");
-            for(int d=4;d<=14;d++)h.assertTrue(!h.getLevel().getBlockState(p.below(d)).is(LensRegistration.LIGHT.get()),"Obstruction clears downstream light "+d);
+            for(int d=4;d<=15;d++)h.assertTrue(!h.getLevel().getBlockState(p.below(d)).is(LensRegistration.LIGHT.get()),"Obstruction clears downstream light "+d);
             h.getLevel().removeBlock(p.below(3),false);
         });
-        h.runAfterDelay(36,()->{lit(h,p.below(9),6);h.getLevel().setBlock(p.above(2),Blocks.GLASS.defaultBlockState(),3);});
+        h.runAfterDelay(36,()->{lit(h,p.below(9),7);h.getLevel().setBlock(p.above(2),Blocks.GLASS.defaultBlockState(),3);});
         h.runAfterDelay(48,()->{
             h.assertTrue(be(h,p).brightness()==0,"Roof blocks direct incident light, even a transparent placed block");
             h.assertTrue(!h.getLevel().getBlockState(p.below()).is(LensRegistration.LIGHT.get()),"Roof clears illumination");
             h.getLevel().removeBlock(p.above(2),false);
         });
-        h.runAfterDelay(60,()->{lit(h,p.below(9),6);h.succeed();});
+        h.runAfterDelay(60,()->{lit(h,p.below(9),7);h.succeed();});
     }
     @GameTest(template="empty",batch="lensNight",timeoutTicks=90)
     public static void nightRemovesSourceRelayAndIllumination(GameTestHelper h){
         var p=root(h);lens(h,p,Direction.Axis.X);lens(h,p.below(6),Direction.Axis.Z);
-        h.runAfterDelay(12,()->{lit(h,p.below(7),8);h.getLevel().setDayTime(18000);});
+        h.runAfterDelay(12,()->{lit(h,p.below(7),9);h.getLevel().setDayTime(18000);});
         h.runAfterDelay(28,()->{
             h.assertTrue(be(h,p).brightness()==0&&be(h,p.below(6)).brightness()==0,"Night switches off source and relay");
-            for(int i=1;i<=14;i++)h.assertTrue(!h.getLevel().getBlockState(p.below(i)).is(LensRegistration.LIGHT.get()),"Night leaves no light cells "+i);
+            for(int i=1;i<=15;i++)h.assertTrue(!h.getLevel().getBlockState(p.below(i)).is(LensRegistration.LIGHT.get()),"Night leaves no light cells "+i);
             h.getLevel().setDayTime(6000);h.succeed();
         });
     }
@@ -192,11 +192,11 @@ public final class LensGameTests {
         h.getLevel().setBlock(orphan,LensRegistration.LIGHT.get().defaultBlockState().setValue(LIGHT,14),3);
         h.runAfterDelay(12,()->{
             h.assertTrue(!h.getLevel().getBlockState(orphan).is(LensRegistration.LIGHT.get()),"Unowned saved marker cleans itself using scheduled tick");
-            lit(h,p.below(),14);h.getLevel().removeBlock(p.east(),false);
+            lit(h,p.below(),15);h.getLevel().removeBlock(p.east(),false);
         });
         h.runAfterDelay(24,()->{
             h.assertTrue(!h.getLevel().getBlockState(p).is(LensRegistration.LENS.get()),"Removing either post drops the lens");
-            for(int d=1;d<=10;d++)h.assertTrue(!h.getLevel().getBlockState(p.below(d)).is(LensRegistration.LIGHT.get()),"No illumination after lens removal");h.succeed();
+            for(int d=1;d<=15;d++)h.assertTrue(!h.getLevel().getBlockState(p.below(d)).is(LensRegistration.LIGHT.get()),"No illumination after lens removal");h.succeed();
         });
     }
     @GameTest(template="empty",timeoutTicks=70)
@@ -222,9 +222,9 @@ public final class LensGameTests {
         mounted(h,p,Direction.Axis.X);mounted(h,p.below(8),Direction.Axis.X);
         h.runAfterDelay(12,()->{
             h.assertTrue(be(h,p).brightness()==15&&be(h,p).length()==8,"Two continuous columns do not block incident or focused light");
-            h.assertTrue(be(h,p.below(8)).brightness()==7,"Boundary-aligned mounted relay still attenuates");
+            h.assertTrue(be(h,p.below(8)).brightness()==8,"Boundary-aligned mounted relay still attenuates");
             for(int d=1;d<=7;d++)for(int x=0;x<=1;x++){
-                var s=l.getBlockState(p.offset(x,-d,0));h.assertTrue(s.is(ShimmeringSupportRegistration.BLOCK.get())&&s.getValue(GravitationalLensBlock.LIGHT)==15-d,"Post preserved and lit in both beam columns");
+                var s=l.getBlockState(p.offset(x,-d,0));h.assertTrue(s.is(ShimmeringSupportRegistration.BLOCK.get())&&s.getValue(GravitationalLensBlock.LIGHT)==16-d,"Post preserved and lit in both beam columns");
             }
             l.removeBlock(p.east(),false);
         });
@@ -245,8 +245,8 @@ public final class LensGameTests {
         var p=root(h);lens(h,p,Direction.Axis.X);lens(h,p.below(10),Direction.Axis.Z);
         h.runAfterDelay(12,()->{
             h.assertTrue(be(h,p).relay()&&be(h,p).length()==10,"Relay exactly ten blocks away is accepted");
-            h.assertTrue(be(h,p.below(10)).brightness()==5,"Ten-block boundary leaves five brightness");
-            lit(h,p.below(14),1);
+            h.assertTrue(be(h,p.below(10)).brightness()==6,"Ten-block distance leaves six brightness");
+            lit(h,p.below(15),1);
             var saved=be(h,p).saveWithFullMetadata(h.getLevel().registryAccess());
             h.getLevel().removeBlockEntity(p);
             var restored=new LensBlockEntity(p,h.getLevel().getBlockState(p));
@@ -256,6 +256,6 @@ public final class LensGameTests {
             boolean before=h.getLevel().hasChunkAt(unloaded);
             h.assertTrue(!before&&LensBeam.incoming(h.getLevel(),unloaded)==0&&!h.getLevel().hasChunkAt(unloaded),"Unloaded column never forces a chunk load");
         });
-        h.runAfterDelay(24,()->{lit(h,p.below(14),1);h.succeed();});
+        h.runAfterDelay(24,()->{lit(h,p.below(15),1);h.succeed();});
     }
 }

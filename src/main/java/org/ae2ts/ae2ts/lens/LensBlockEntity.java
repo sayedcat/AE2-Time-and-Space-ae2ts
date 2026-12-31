@@ -4,7 +4,6 @@ import net.minecraft.core.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -34,22 +33,39 @@ public final class LensBlockEntity extends BlockEntity {
         }
         int input=0;boolean changed=false;
         for(var direction:Direction.values()){
-            int power=LensBeam.emitted(l,p,direction),length=0;boolean relay=false,blocked=false;
+            int power=LensBeam.emitted(l,p,direction),length=0;boolean relay=false;
             int index=direction.ordinal();
-            for(int d=1;(power>0||lens.powers[index]>0)&&d<=LensBeam.RANGE;d++){
-                var q=p.relative(direction,d);if(!l.isInWorldBounds(q)||!l.hasChunkAt(q))break;
+            for(int d=1;d<power;d++) {
+                var q=p.relative(direction,d);
+                if(!l.isInWorldBounds(q)||!l.hasChunkAt(q))break;
                 var target=l.getBlockState(q);
-                if(!blocked&&power>d){
-                    if(LensBeam.sameLens(s,target)){length=d;relay=true;blocked=true;}
-                    else if(LensBeam.pass(l,q,s)){
-                        length=d;LensBeam.illuminate(l,q,LensBeam.lightAt(l,q));
-                        if(s.getValue(GravitationalLensBlock.MOUNTED))LensBeam.illuminate(l,LensBeam.partner(q,s),LensBeam.lightAt(l,LensBeam.partner(q,s)));
-                    }else {
-                        if(l instanceof net.minecraft.server.level.ServerLevel server)LuxSeedGrowth.illuminatedFace(server,p,s,direction,d,power);
-                        blocked=true;
-                    }
-                }else blocked=true;
-                if(blocked&&target.is(LensRegistration.LIGHT.get())&&LensBeam.lightAt(l,q)==0)l.setBlock(q,Blocks.AIR.defaultBlockState(),3);
+                if(LensBeam.sameLens(s,target)) {
+                    length=d;
+                    relay=true;
+                    break;
+                }
+                if(!LensBeam.pass(l,q,s)) {
+                    if(l instanceof net.minecraft.server.level.ServerLevel server)
+                        LuxSeedGrowth.illuminatedFace(server,p,s,direction,d,power);
+                    break;
+                }
+                length=d;
+                LensBeam.illuminate(l,q,LensBeam.lightAt(l,q));
+                if(s.getValue(GravitationalLensBlock.MOUNTED)) {
+                    var other=LensBeam.partner(q,s);
+                    LensBeam.illuminate(l,other,LensBeam.lightAt(l,other));
+                }
+            }
+            // Only the former tail needs cleanup. Re-evaluate crossing beams on
+            // both columns, so losing one source cannot erase or over-light another.
+            for(int d=length+1;d<=lens.lengths[index];d++) {
+                var q=p.relative(direction,d);
+                if(!l.isInWorldBounds(q)||!l.hasChunkAt(q))break;
+                LensBeam.clearCell(l,q);
+                if(s.getValue(GravitationalLensBlock.MOUNTED)) {
+                    var other=LensBeam.partner(q,s);
+                    if(l.hasChunkAt(other))LensBeam.clearCell(l,other);
+                }
             }
             changed|=lens.powers[index]!=power||lens.lengths[index]!=length||lens.relays[index]!=relay;
             lens.powers[index]=power;lens.lengths[index]=length;lens.relays[index]=relay;

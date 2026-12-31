@@ -55,15 +55,15 @@ public final class MemoryOrderAssist {
   if(!(menu.getPlayer() instanceof ServerPlayer player))return null;
   var origin=ORIGINS.get(player);if(origin==null||!MemoryCrafting.supported(origin)||origin.getTarget()!=menu.getTarget())return null;
   var terminal=(appeng.helpers.ICraftingGridMenu)origin;var node=terminal.getGridNode();if(node==null||!node.isActive())return null;
-  var service=node.getGrid().getCraftingService();RecipeMemory.prune(player,service);
+  var service=node.getGrid().getCraftingService();var recipes=RecipeMemory.prune(player,service);
   if(service.getCraftingFor(nativePlan.finalOutput().what()).isEmpty())return null;
-  var recipes=RecipeMemory.recipes(player);if(recipes.isEmpty())return null;
+  if(recipes.isEmpty())return null;
   var memories=new LinkedHashMap<AEKey,List<IPatternDetails>>();var definitions=new HashMap<AEItemKey,AEItemKey>();
   for(var entry:recipes.entrySet()){
-   var ingredients=appeng.util.CraftingRecipeUtil.ensure3by3CraftingMatrix(entry.getValue().value());var stacks=new net.minecraft.world.item.ItemStack[9];
-   for(int i=0;i<9;i++)stacks[i]=ingredients.get(i).isEmpty()?net.minecraft.world.item.ItemStack.EMPTY:ingredients.get(i).getItems()[0].copyWithCount(1);
-   var encoded=PatternDetailsHelper.encodeCraftingPattern(entry.getValue(),stacks,entry.getKey().toStack(entry.getValue().value().getResultItem(player.registryAccess()).getCount()),true,false);
-   var pattern=PatternDetailsHelper.decodePattern(encoded,player.level());if(pattern==null)continue;
+   var route=entry.getValue();
+   var encoded=PatternDetailsHelper.encodeCraftingPattern(route.holder(),route.patternInputs(),route.output().copy(),!route.exact(),false);
+   var pattern=PatternDetailsHelper.decodePattern(encoded,player.level());
+   if(pattern==null||!pattern.getPrimaryOutput().what().equals(entry.getKey()))continue;
    memories.put(entry.getKey(),List.of(pattern));definitions.put(pattern.getDefinition(),entry.getKey());
   }
   var source=new ExactCraftingPlanner.Source(){

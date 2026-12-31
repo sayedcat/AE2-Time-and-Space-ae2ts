@@ -22,11 +22,12 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.ae2ts.ae2ts.block.UnificationControllerEntity;
 import org.ae2ts.ae2ts.block.UnificationSquareControllerRegistration;
 import org.ae2ts.ae2ts.block.UnificationStructure;
-import org.joml.Quaternionf;
+import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 @EventBusSubscriber(modid = "ae2ts", value = Dist.CLIENT)
@@ -36,29 +37,6 @@ public final class UnificationControllerRenderer implements BlockEntityRenderer<
     @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(UnificationSquareControllerRegistration.ENTITY.get(), UnificationControllerRenderer::new);
     }
-
-    private static float angle(double degrees) { return (float) Math.toRadians(degrees % 360); }
-    private static final Quaternionf MOUNT = new Quaternionf().rotateY(angle(80.54)).rotateX(angle(-25.21)).rotateZ(angle(1.77));
-
-    // AE2TS-Orrery motion, in local axes. The core follows the inner ring with a 13 s phase lead.
-    private record Band(double spin, double roll, Vector3f normal, Vector3f axis, Quaternionf align) {
-        Band(double spin, double roll, float x, float y, float z, float rx, float ry, float rz) {
-            this(spin, roll, new Vector3f(x,y,z).normalize(), new Vector3f(rx,ry,rz).normalize(),
-                    new Quaternionf().rotationAxis((float)Math.atan2(Math.hypot(x,y), Math.abs(z)),
-                            new Vector3f(-Math.signum(z)*y, Math.signum(z)*x, 0).normalize()));
-        }
-        Quaternionf rotation(double t) {
-            return new Quaternionf(MOUNT).rotateAxis(angle(roll*t), axis).rotateAxis(angle(spin*t), normal).mul(align);
-        }
-    }
-    private static final Band[] BANDS = {
-            new Band(6,4.5,-.003f,.650f,-.760f,.866f,.350f,.358f),
-            new Band(-11,-7.5,.004f,.986f,-.168f,-.420f,.280f,.863f),
-            new Band(17,12,-.254f,.864f,.435f,.280f,-.880f,-.383f)
-    };
-
-    private static Object token;
-    private static List<Mesh> parts;
 
     public static Object modelToken() {
         return Minecraft.getInstance().getBlockRenderer().getBlockModel(
@@ -122,35 +100,55 @@ public final class UnificationControllerRenderer implements BlockEntityRenderer<
         }
     }
 
-    /** Called with the origin at the controller's center in both the world and JEI. */
+    /** JEI projects along its rotated Z axis, independently of the player's camera. */
     public static void drawParts(PoseStack poses, MultiBufferSource buffers, double seconds) {
-        var current = modelToken();
-        if (current != token || parts == null) {
-            parts = UnificationStructure.movingParts().stream().map(group -> new Mesh(group.cells())).toList();
-            token = current;
-        }
-        for (int i = 0; i < parts.size(); i++) {
-            double t = (seconds + 116.6 + (i == 3 ? 13 : 0)) % 720;
-            poses.pushPose();
-            poses.translate(0, UnificationStructure.CENTER_Y, 0);
-            poses.mulPose(BANDS[Math.min(i, 2)].rotation(t));
-            poses.scale(.5f, .5f, .5f);
-            parts.get(i).draw(poses, buffers);
-            poses.popPose();
-        }
-    }
-
-    @Override public void render(UnificationControllerEntity be, float partial, PoseStack poses,
-                                 MultiBufferSource buffers, int light, int overlay) {
-        if (be.getLevel() == null || !be.formed()) return;
+        var m = poses.last().pose();
+        var direction = new Vector3f(m.m02(), m.m12(), m.m22()).normalize();
         poses.pushPose();
-        poses.translate(.5, .5, .5);
-        drawParts(poses, buffers, (be.getLevel().getGameTime() % 14400 + partial) / 20d);
+        poses.translate(0, UnificationStructure.CENTER_Y, 0);
+        RipperCore.draw(poses.last().pose(), buffers, seconds, direction, true);
         poses.popPose();
     }
 
+    private record CoreDraw(Matrix4f model, double seconds, Vector3f eye) {}
+    private static final List<CoreDraw> deferred = new ArrayList<>();
+
+    @Override public void render(UnificationControllerEntity be, float partial, PoseStack poses,
+                                 MultiBufferSource buffers, int light, int overlay) {
+        if (be.getLevel() == null || !be.formed() || SpatialShaderCompat.shadowPass()) return;
+        var center = be.getBlockPos().above(UnificationStructure.CENTER_Y).getCenter();
+        var eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().subtract(center).toVector3f();
+        poses.pushPose();
+        poses.translate(.5, .5 + UnificationStructure.CENTER_Y, .5);
+        double seconds = (be.getLevel().getGameTime() % 240 + partial) / 20d;
+        if (SpatialShaderCompat.shaderPackActive()) {
+            deferred.add(new CoreDraw(new Matrix4f(poses.last().pose()), seconds, eye));
+        } else {
+            RipperCore.draw(poses.last().pose(), buffers, seconds, eye, false);
+        }
+        poses.popPose();
+        UnificationMovingRings.track(be);
+    }
+
+    // Shader packs composite clouds over pixels with no opaque depth. Draw after that pass,
+    // while the world's depth buffer still masks the core behind the columns and terrain.
+    @SubscribeEvent public static void afterLevel(RenderLevelStageEvent event) {
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
+            deferred.clear();
+            return;
+        }
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || deferred.isEmpty()) return;
+        var buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        for (var draw : deferred) {
+            var model = new Matrix4f(event.getModelViewMatrix()).mul(draw.model);
+            RipperCore.draw(model, buffers, draw.seconds, draw.eye, false);
+            buffers.endBatch(RipperCoreMaterial.LIGHT);
+        }
+        deferred.clear();
+    }
+
     @Override public AABB getRenderBoundingBox(UnificationControllerEntity be) {
-        return new AABB(be.getBlockPos().above(UnificationStructure.CENTER_Y)).inflate(20);
+        return new AABB(be.getBlockPos().above(UnificationStructure.CENTER_Y)).inflate(24);
     }
     @Override public boolean shouldRenderOffScreen(UnificationControllerEntity be) { return true; }
     @Override public int getViewDistance() { return 256; }

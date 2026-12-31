@@ -21,6 +21,9 @@ public final class FactoryBlockEntity extends BlockEntity {
     public long concurrentRecipeLimit(){return work.taskLimit();}
     public int activeRecipes(){return work.taskCount();}
     public java.util.List<org.ae2ts.ae2ts.machine.TierNetworkWork.TaskView> taskViews(int offset,int limit){return work.taskViews(offset,limit);}
+    public boolean controlTask(UUID id, org.ae2ts.ae2ts.machine.ProcessingTask.Action action) {
+        return work.control(this, id, action);
+    }
     public org.ae2ts.ae2ts.machine.TierNetworkWork recall(java.util.UUID owner){var recalled=work.recall(this,owner);workSide=work.side();return recalled;}
     public boolean acceptOrder(appeng.blockentity.crafting.PatternProviderBlockEntity inlet,appeng.api.crafting.IPatternDetails pattern,KeyCounter[] inputs){
         if(!formed()||!inlet.getMainNode().isActive()||!pattern.supportsPushInputsToExternalInventory())return false;

@@ -32,7 +32,7 @@ public final class OpticalPerformanceGameTests {
     for(var p:lenses)LensBlockEntity.tick(l,p,l.getBlockState(p),(LensBlockEntity)l.getBlockEntity(p));
     times[pass]=System.nanoTime()-start;
    }
-   for(int i=1;i<lenses.size();i+=2){var mirror=lenses.get(i);h.assertTrue(LensBeam.emitted(l,mirror,Direction.SOUTH)==12&&LensBeam.lightAt(l,mirror.south(10))==2,"Every real reflected path preserves ten-cell range and attenuation: source="+LensBeam.emitted(l,mirror.above(3),Direction.DOWN)+", mirror="+LensBeam.emitted(l,mirror,Direction.SOUTH)+", endpoint="+LensBeam.lightAt(l,mirror.south(10))+", state="+l.getBlockState(mirror));}
+   for(int i=1;i<lenses.size();i+=2){var mirror=lenses.get(i);h.assertTrue(LensBeam.emitted(l,mirror,Direction.SOUTH)==13&&LensBeam.lightAt(l,mirror.south(10))==3,"Every real reflected path preserves ten-cell range and attenuation: source="+LensBeam.emitted(l,mirror.above(3),Direction.DOWN)+", mirror="+LensBeam.emitted(l,mirror,Direction.SOUTH)+", endpoint="+LensBeam.lightAt(l,mirror.south(10))+", state="+l.getBlockState(mirror));}
    java.util.Arrays.sort(times);System.out.println("OPTICAL_LENS_BENCH paths=64 entities=128 median_ms="+times[3]/1e6+" max_ms="+times[6]/1e6);
    l.setDayTime(18000);l.updateSkyBrightness();
    for(var p:lenses)h.assertTrue(LensBeam.incoming(l,p)==0,"All paths lose real sunlight at night");
@@ -88,21 +88,21 @@ public final class OpticalPerformanceGameTests {
   }
   l.setBlock(source,LensRegistration.LENS.get().defaultBlockState(),3);
   l.setBlock(mirror,LensRegistration.SHIMMERING.get().defaultBlockState().setValue(GravitationalLensBlock.MOUNTED,false).setValue(GravitationalLensBlock.FACING,Direction.SOUTH),3);
-  h.assertTrue(LensBeam.emitted(l,mirror,Direction.SOUTH)==12,"Initial physical mirror receives twelve: root="+LensBeam.emitted(l,source,Direction.DOWN)+", mirror="+LensBeam.emitted(l,mirror,Direction.SOUTH)+", sourceState="+l.getBlockState(source)+", mirrorState="+l.getBlockState(mirror)+", day="+l.isDay());
+  h.assertTrue(LensBeam.emitted(l,mirror,Direction.SOUTH)==13,"Initial physical mirror receives thirteen: root="+LensBeam.emitted(l,source,Direction.DOWN)+", mirror="+LensBeam.emitted(l,mirror,Direction.SOUTH)+", sourceState="+l.getBlockState(source)+", mirrorState="+l.getBlockState(mirror)+", day="+l.isDay());
   l.setBlock(source.above(),LensRegistration.LIGHT.get().defaultBlockState().setValue(GravitationalLensBlock.LIGHT,8),3);
   l.setBlock(source.east(3),Blocks.STONE.defaultBlockState(),3); // Force a fresh optical epoch with the marker still present.
-  h.assertTrue(LensBeam.emitted(l,source,Direction.DOWN)==15,"Private transparent light marker cannot become a sunlight roof");
+  h.assertTrue(LensBeam.emitted(l,source,Direction.DOWN)==16,"Private transparent light marker cannot become a sunlight roof");
   l.removeBlock(source.above(),false);l.removeBlock(source.east(3),false);
   l.getChunkAt(source).setBlockState(source.above(),Blocks.STONE.defaultBlockState(),false);
   h.assertTrue(LensBeam.emitted(l,mirror,Direction.SOUTH)==0,"Direct chunk roof write invalidates source and recursive relay");
   l.removeBlock(source.above(),false);
-  h.assertTrue(LensBeam.emitted(l,mirror,Direction.SOUTH)==12,"Same-tick roof removal restores relay");
+  h.assertTrue(LensBeam.emitted(l,mirror,Direction.SOUTH)==13,"Same-tick roof removal restores relay");
   l.setBlock(mirror,l.getBlockState(mirror).setValue(GravitationalLensBlock.FACING,Direction.NORTH),3);
-  h.assertTrue(LensBeam.emitted(l,mirror,Direction.SOUTH)==0&&LensBeam.emitted(l,mirror,Direction.NORTH)==12,"Mirror rotation invalidates cached direction");
+  h.assertTrue(LensBeam.emitted(l,mirror,Direction.SOUTH)==0&&LensBeam.emitted(l,mirror,Direction.NORTH)==13,"Mirror rotation invalidates cached direction");
   l.setDayTime(18000);l.updateSkyBrightness();
   h.assertTrue(LensBeam.emitted(l,mirror,Direction.NORTH)==0,"Same-tick night invalidates sunlight");
   l.setDayTime(6000);l.updateSkyBrightness();
-  h.assertTrue(LensBeam.emitted(l,mirror,Direction.NORTH)==12,"Day restores sunlight");
+  h.assertTrue(LensBeam.emitted(l,mirror,Direction.NORTH)==13,"Day restores sunlight");
   LensBlockEntity.tick(l,source,l.getBlockState(source),(LensBlockEntity)l.getBlockEntity(source));
   l.removeBlock(source,false);
   h.assertTrue(LensBeam.emitted(l,mirror,Direction.NORTH)==0,"Removing real source immediately removes cached reflected power");

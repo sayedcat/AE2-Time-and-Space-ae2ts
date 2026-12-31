@@ -17,6 +17,9 @@ public final class TierNetworkWork {
     private static final int IMMEDIATE_BATCHES_PER_TICK=256;
     private static final class Task {
         UUID owner;
+        ProcessingTask control;
+        Task() { this(ProcessingTask.start()); }
+        Task(ProcessingTask control) { this.control = control; }
         ResourceLocation recipe;long remaining;int side,left,total;double energy;long timePaid;
         String equation="";
         final KeyCounter materials=new KeyCounter(),output=new KeyCounter(),activeMaterials=new KeyCounter();
@@ -34,22 +37,77 @@ public final class TierNetworkWork {
     public long taskLimit(){return MachineTier.tasks(tier);}
     public long capacity(){return MachineTier.capacity(tier);}
     public int taskCount(){return tasks.size();}
-    public record TaskView(ResourceLocation recipe,long remaining,int left,int total,boolean awaitingOutput){}
+    public record TaskView(ResourceLocation recipe,long remaining,int left,int total,boolean awaitingOutput,ProcessingTask control){}
     /** Read-only page in durable acceptance order; never copies materials or changes processing. */
     public List<TaskView> taskViews(int offset,int limit){
         return tasks.values().stream().skip(Math.max(0,offset)).limit(Math.max(0,limit))
-                .map(t->new TaskView(t.recipe,t.remaining,t.left,t.total,t.left==0&&!t.output.isEmpty())).toList();
+                .map(t->new TaskView(t.recipe,t.remaining,t.left,t.total,t.left==0&&!t.output.isEmpty(),t.control)).toList();
     }
+    public boolean control(BlockEntity host, UUID id, ProcessingTask.Action action) {
+        for (var task : tasks.values()) {
+            if (!task.control.id().equals(id)) continue;
+            var next = task.control.change(action);
+            if (next == task.control) return false;
+            task.control = next;
+            if (next.refunding()) {
+                // Output is precomputed at batch start. Only completed output is real.
+                // Legacy paid batches without an input ledger can only return the saved product.
+                if (task.left > 0 && !task.activeMaterials.isEmpty()) task.output.clear();
+                task.remaining = 0;
+                task.left = task.total = 0;
+                task.energy = 0;
+            }
+            host.setChanged();
+            return true;
+        }
+        return false;
+    }
+
+    // Keep separate counters: queued and active amounts of the same key can exceed a long together.
+    private boolean refund(BlockEntity host, Task task) {
+        var inlet = host instanceof org.ae2ts.ae2ts.factory.FactoryBlockEntity factory ? factory.provider(task.side)
+                : host instanceof org.ae2ts.ae2ts.hollow.HollowBlockEntity cube ? cube.provider(task.side) : null;
+        if (inlet == null || !inlet.getMainNode().isActive()) return false;
+        var source = new appeng.me.helpers.MachineSource(inlet);
+        var storage = inlet.getMainNode().getGrid().getStorageService().getInventory();
+        // A cancelled order can hold billions of queued copies. Offer each key once,
+        // with ME storage deciding how much fits, independent of the production batch size.
+        flush(host, task.materials, storage, source, Long.MAX_VALUE);
+        flush(host, task.activeMaterials, storage, source, Long.MAX_VALUE);
+        flush(host, task.output, storage, source, Long.MAX_VALUE);
+        if (task.timePaid > 0) {
+            long moved = storage.insert(TimeKey.INSTANCE, task.timePaid, Actionable.MODULATE, source);
+            if (moved > 0) {
+                task.timePaid -= moved;
+                host.setChanged();
+            }
+        }
+        return task.materials.isEmpty() && task.activeMaterials.isEmpty() && task.output.isEmpty() && task.timePaid == 0;
+    }
+
     public int side(){return tasks.isEmpty()?0:tasks.values().iterator().next().side;}
     public int ticksLeft(){return tasks.isEmpty()?0:tasks.values().iterator().next().left;}
     public int ticksTotal(){return tasks.isEmpty()?0:tasks.values().iterator().next().total;}
     // A display counter may saturate; authoritative per-task quantities remain exact.
-    public KeyCounter pending(){var result=new KeyCounter();displayAdd(result,returns);for(var t:tasks.values())if(t.left==0)displayAdd(result,t.output);return result;}
+    public KeyCounter pending() {
+        var result = new KeyCounter();
+        displayAdd(result, returns);
+        for (var t : tasks.values()) {
+            if (t.left == 0) displayAdd(result, t.output);
+            if (t.control.refunding()) {
+                displayAdd(result, t.materials);
+                displayAdd(result, t.activeMaterials);
+                if (t.timePaid > 0) result.add(TimeKey.INSTANCE, Math.min(t.timePaid, Long.MAX_VALUE-result.get(TimeKey.INSTANCE)));
+            }
+        }
+        return result;
+    }
     private static void displayAdd(KeyCounter target,KeyCounter source){for(var e:source)target.add(e.getKey(),Math.min(e.getLongValue(),Long.MAX_VALUE-target.get(e.getKey())));}
     public void clear(){tasks.clear();returns.clear();}
     public TierNetworkWork recall(BlockEntity host,UUID owner) {
         var result=new TierNetworkWork(tier);
         for(var entry:new ArrayList<>(tasks.entrySet()))if(owner.equals(entry.getValue().owner)
+                &&entry.getValue().control.phase()==ProcessingTask.Phase.RUNNING
                 &&(entry.getValue().left==0||entry.getValue().energy==0||!entry.getValue().activeMaterials.isEmpty())) {
             result.tasks.put(entry.getKey(),entry.getValue());tasks.remove(entry.getKey());
         }
@@ -86,7 +144,8 @@ public final class TierNetworkWork {
             Map<ResourceLocation,TierRecipeCatalog.Entry> catalog){
         long deadline=System.nanoTime()+1_000_000L;int budget=256;
         for(var entry:new ArrayList<>(tasks.entrySet())){
-            var task=entry.getValue();var recipe=catalog.get(task.recipe);
+            var task=entry.getValue();if(task.control.phase()!=ProcessingTask.Phase.RUNNING)continue;
+            var recipe=catalog.get(task.recipe);
             if(task.remaining>0&&recipe!=null){
                 long count=recipe.available(task.materials,task.remaining);
                 if(count>0){
@@ -169,7 +228,7 @@ public final class TierNetworkWork {
             var owner=org.ae2ts.ae2ts.crafting.ImmediateOrderContext.owner();
             var taskKey=new TaskKey(recipe.id(),owner);
             Task old=tasks.get(taskKey);if(old==null&&(long)tasks.size()>=taskLimit())return false;
-            if(old!=null&&n>Long.MAX_VALUE-old.remaining)return false;
+            if(old!=null&&(old.control.phase()!=ProcessingTask.Phase.RUNNING||n>Long.MAX_VALUE-old.remaining))return false;
             if(old!=null&&actual.keySet().stream().anyMatch(k->actual.get(k)>Long.MAX_VALUE-old.materials.get(k)))return false;
             try{recipe.products(Math.min(n,recipe.maxCopies(tier)));Math.multiplyExact(recipe.time(),Math.min(n,recipe.maxCopies(tier)));}catch(ArithmeticException overflow){return false;}
             String equation=equation(recipe,host.getLevel().registryAccess());
@@ -178,8 +237,23 @@ public final class TierNetworkWork {
             for(var input:inputs)input.clear();host.setChanged();return true;
         }return false;
     }
-    private void flush(BlockEntity host,KeyCounter buffer,MEStorage storage,IActionSource source){
-        var copy=new KeyCounter();copy.addAll(buffer);for(var e:copy){long n=storage.insert(e.getKey(),Math.min(capacity(),e.getLongValue()),Actionable.MODULATE,source);if(n>0){buffer.remove(e.getKey(),n);host.setChanged();}}buffer.removeZeros();
+    private void flush(BlockEntity host, KeyCounter buffer, MEStorage storage, IActionSource source) {
+        flush(host, buffer, storage, source, capacity());
+    }
+
+    private static void flush(BlockEntity host, KeyCounter buffer, MEStorage storage, IActionSource source, long limit) {
+        if (buffer.isEmpty()) return;
+        var copy = new KeyCounter();
+        copy.addAll(buffer);
+        for (var entry : copy) {
+            long offered = Math.min(limit, entry.getLongValue());
+            long moved = storage.insert(entry.getKey(), offered, Actionable.MODULATE, source);
+            if (moved > 0) {
+                buffer.remove(entry.getKey(), moved);
+                host.setChanged();
+            }
+        }
+        buffer.removeZeros();
     }
     public void tick(BlockEntity host,appeng.api.networking.IGrid grid,IActionSource source){
         var storage=grid.getStorageService().getInventory();flush(host,returns,storage,source);
@@ -190,6 +264,11 @@ public final class TierNetworkWork {
         resetImmediateBudget(host);
         tickImmediateOwners(host,grid,source,immediateOwners,catalog);
         for(var iterator=tasks.values().iterator();iterator.hasNext();){var t=iterator.next();
+            if(t.control.refunding()){
+                if(refund(host,t)){iterator.remove();host.setChanged();}
+                continue;
+            }
+            if(t.control.paused())continue;
             boolean immediate=t.owner!=null&&immediateOwners.contains(t.owner);
             if(immediate)continue;
             advance(host,grid,source,storage,catalog,t,false);
@@ -206,7 +285,7 @@ public final class TierNetworkWork {
         if(immediateBatchesLeft<=0||owners.isEmpty())return;
         var storage=grid.getStorageService().getInventory();
         var owned=new ArrayList<Map.Entry<TaskKey,Task>>();
-        for(var entry:tasks.entrySet())if(entry.getValue().owner!=null&&owners.contains(entry.getValue().owner))owned.add(Map.entry(entry.getKey(),entry.getValue()));
+        for(var entry:tasks.entrySet())if(entry.getValue().owner!=null&&owners.contains(entry.getValue().owner)&&entry.getValue().control.phase()==ProcessingTask.Phase.RUNNING)owned.add(Map.entry(entry.getKey(),entry.getValue()));
         if(owned.isEmpty())return;
         int cursor=Math.floorMod(immediateCursor,owned.size()),stalled=0;
         while(immediateBatchesLeft>0&&!owned.isEmpty()&&stalled<owned.size()){
@@ -228,6 +307,7 @@ public final class TierNetworkWork {
     }
     private boolean advance(BlockEntity host,appeng.api.networking.IGrid grid,IActionSource source,MEStorage storage,
             Map<ResourceLocation,TierRecipeCatalog.Entry> catalog,Task t,boolean immediate){
+        if(t.control.phase()!=ProcessingTask.Phase.RUNNING)return false;
         if(t.left==0){
             flush(host,t.output,storage,source);
             if(!t.output.isEmpty())return false;
@@ -298,10 +378,10 @@ public final class TierNetworkWork {
     private static ListTag write(KeyCounter values,HolderLookup.Provider registry){var list=new ListTag();for(var e:values)list.add(GenericStack.writeTag(registry,new GenericStack(e.getKey(),e.getLongValue())));return list;}
     private static void read(KeyCounter values,ListTag list,HolderLookup.Provider registry){values.clear();for(var raw:list){var s=GenericStack.readTag(registry,(CompoundTag)raw);if(s!=null&&s.amount()>0)values.add(s.what(),s.amount());}}
     public void save(CompoundTag tag,HolderLookup.Provider registry){var data=new CompoundTag();data.putInt("Version",1);data.put("Returns",write(returns,registry));var list=new ListTag();
-        for(var t:tasks.values()){var row=new CompoundTag();row.putString("Recipe",t.recipe.toString());row.putString("Equation",t.equation);if(t.owner!=null)row.putUUID("Owner",t.owner);row.putLong("Count",t.remaining);row.putInt("Side",t.side);row.putInt("Left",t.left);row.putInt("Total",t.total);row.putDouble("Energy",t.energy);row.putLong("TimePaid",t.timePaid);row.put("ActiveMaterials",write(t.activeMaterials,registry));row.put("Materials",write(t.materials,registry));row.put("Output",write(t.output,registry));list.add(row);}data.put("Tasks",list);tag.put("TierNetworkWork",data);}
+        for(var t:tasks.values()){var row=new CompoundTag();t.control.save(row);row.putString("Recipe",t.recipe.toString());row.putString("Equation",t.equation);if(t.owner!=null)row.putUUID("Owner",t.owner);row.putLong("Count",t.remaining);row.putInt("Side",t.side);row.putInt("Left",t.left);row.putInt("Total",t.total);row.putDouble("Energy",t.energy);row.putLong("TimePaid",t.timePaid);row.put("ActiveMaterials",write(t.activeMaterials,registry));row.put("Materials",write(t.materials,registry));row.put("Output",write(t.output,registry));list.add(row);}data.put("Tasks",list);tag.put("TierNetworkWork",data);}
     public void load(CompoundTag tag,HolderLookup.Provider registry){clear();var data=tag.getCompound("TierNetworkWork");if(data.getInt("Version")!=1)return;
         read(returns,data.getList("Returns",10),registry);for(var raw:data.getList("Tasks",10)){var row=(CompoundTag)raw;var id=ResourceLocation.tryParse(row.getString("Recipe"));var owner=row.hasUUID("Owner")?row.getUUID("Owner"):null;var key=new TaskKey(id,owner);if(id==null||tasks.containsKey(key)||(long)tasks.size()>=taskLimit())continue;
-            var t=new Task();t.recipe=id;t.equation=row.getString("Equation");t.owner=owner;t.remaining=Math.max(0,row.getLong("Count"));t.side=row.getInt("Side")==-1?-1:1;t.left=Math.max(0,row.getInt("Left"));t.total=Math.max(t.left,row.getInt("Total"));double e=row.getDouble("Energy");t.energy=Double.isFinite(e)?Math.max(0,e):0;t.timePaid=Math.max(0,row.getLong("TimePaid"));read(t.activeMaterials,row.getList("ActiveMaterials",10),registry);read(t.materials,row.getList("Materials",10),registry);read(t.output,row.getList("Output",10),registry);tasks.put(key,t);}
+            var t=new Task(ProcessingTask.load(row));t.recipe=id;t.equation=row.getString("Equation");t.owner=owner;t.remaining=Math.max(0,row.getLong("Count"));t.side=row.getInt("Side")==-1?-1:1;t.left=Math.max(0,row.getInt("Left"));t.total=Math.max(t.left,row.getInt("Total"));double e=row.getDouble("Energy");t.energy=Double.isFinite(e)?Math.max(0,e):0;t.timePaid=Math.max(0,row.getLong("TimePaid"));read(t.activeMaterials,row.getList("ActiveMaterials",10),registry);read(t.materials,row.getList("Materials",10),registry);read(t.output,row.getList("Output",10),registry);tasks.put(key,t);}
     }
     public void migrate(CompoundTag tag,String prefix,HolderLookup.Provider registry,net.minecraft.world.level.Level level){
         if(tag.contains("TierNetworkWork")){load(tag,registry);return;}clear();if(tag.getInt(prefix+"OrderVersion")!=1)return;

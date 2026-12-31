@@ -13,7 +13,11 @@ import org.ae2ts.ae2ts.lens.*;
 @EventBusSubscriber(modid="ae2ts",value=Dist.CLIENT)
 public final class PrismRenderer<T extends PrismBlockEntity> implements BlockEntityRenderer<T>{
     public PrismRenderer(BlockEntityRendererProvider.Context context){}
-    @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers e){e.registerBlockEntityRenderer(LensRegistration.PRISM_ENTITY.get(),PrismRenderer::new);e.registerBlockEntityRenderer(LensRegistration.PORT_ENTITY.get(),PrismRenderer::new);}
+    @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers e){
+        e.registerBlockEntityRenderer(LensRegistration.PRISM_ENTITY.get(),PrismRenderer::new);
+        e.registerBlockEntityRenderer(LensRegistration.PORT_ENTITY.get(),PrismRenderer::new);
+        e.registerBlockEntityRenderer(LensRegistration.WAVE_ENTITY.get(),PrismRenderer::new);
+    }
     @Override public AABB getRenderBoundingBox(PrismBlockEntity prism){
         var box=new AABB(prism.getBlockPos());for(var beam:prism.beams())box=box.minmax(new AABB(beam.from(),beam.to()).inflate(.1));return box;
     }

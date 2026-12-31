@@ -39,6 +39,7 @@ public final class UnificationJeiPlugin implements IModPlugin {
         @Override public void setRecipe(IRecipeLayoutBuilder b,StructureRecipe recipe,IFocusGroup focus){
             b.addInvisibleIngredients(RecipeIngredientRole.OUTPUT).addItemStack(org.ae2ts.ae2ts.block.UnificationSquareControllerRegistration.ITEM.toStack());
             var inputs=b.addInvisibleIngredients(RecipeIngredientRole.INPUT);UnificationStructure.materials().keySet().forEach(block->inputs.addItemStack(new ItemStack(block)));
+            UnificationStructure.socketOptions().forEach(block -> inputs.addItemStack(new ItemStack(block)));
         }
         @Override public void createRecipeExtras(IRecipeExtrasBuilder b,StructureRecipe recipe,IRecipeSlotsView slots,IFocusGroup focus){var widget=new UnificationStructureWidget();b.addWidget(widget);b.addGuiEventListener(widget);}
     }

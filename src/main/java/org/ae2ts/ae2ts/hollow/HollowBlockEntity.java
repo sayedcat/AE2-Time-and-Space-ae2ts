@@ -20,31 +20,29 @@ public final class HollowBlockEntity extends BlockEntity {
     private long lastAuditTick=Long.MIN_VALUE;
     private int auditCursor;
     private int workSide;
-    private final MolecularUnweaver unweaver = new MolecularUnweaver(this);
-    public MolecularUnweaver unweaver() { return unweaver; }
-    void notifyPatterns() {
-        for (int side : new int[]{-1, 1}) {
-            var provider = provider(side);
-            if (provider != null) appeng.api.networking.crafting.ICraftingProvider.requestUpdate(provider.getMainNode());
-        }
-    }
+    // Old saves may still own unpaid inputs or already-paid products. Return both, without running another recipe.
+    private final KeyCounter legacyReturns = new KeyCounter();
+    private int legacySide;
     private final org.ae2ts.ae2ts.machine.TierNetworkWork work=new org.ae2ts.ae2ts.machine.TierNetworkWork(5);
     public long stackCapacity(){return work.capacity();}
     public long concurrentRecipeLimit(){return work.taskLimit();}
     public int activeRecipes(){return work.taskCount();}
     public java.util.List<org.ae2ts.ae2ts.machine.TierNetworkWork.TaskView> taskViews(int offset,int limit){return work.taskViews(offset,limit);}
+    public boolean controlTask(UUID id, org.ae2ts.ae2ts.machine.ProcessingTask.Action action) {
+        return work.control(this, id, action);
+    }
     public org.ae2ts.ae2ts.machine.TierNetworkWork recall(java.util.UUID owner){var recalled=work.recall(this,owner);workSide=work.side();return recalled;}
     public boolean acceptOrder(appeng.blockentity.crafting.PatternProviderBlockEntity inlet,appeng.api.crafting.IPatternDetails pattern,KeyCounter[] inputs){
         if(!formed()||!inlet.getMainNode().isActive()||!pattern.supportsPushInputsToExternalInventory())return false;
         int side=inlet==provider(-1)?-1:inlet==provider(1)?1:0;if(side==0)return false;
-        if (unweaver.enabled()) return unweaver.acceptOrder(side, pattern, inputs);
+        if (!legacyReturns.isEmpty()) return false;
         var current=provider();if(hasContents()&&(current==null||current.getMainNode().getGrid()!=inlet.getMainNode().getGrid()))return false;
         boolean accepted=work.accept(this,side,pattern,inputs);if(accepted){
             workSide=work.side();
         }return accepted;
     }
     public void tickImmediate(java.util.UUID owner){
-        if(unweaver.enabled()||owner==null||!online())return;var inlet=provider();if(inlet==null)return;var grid=inlet.getMainNode().getGrid();
+        if(owner==null||!online())return;var inlet=provider();if(inlet==null)return;var grid=inlet.getMainNode().getGrid();
         if(org.ae2ts.ae2ts.crafting.ImmediateOrderContext.requested(grid,owner))work.tickImmediate(this,grid,new MachineSource(inlet),owner);
     }
     public HollowBlockEntity(BlockPos pos,BlockState state){super(HollowRegistration.ENTITY.get(),pos,state);}
@@ -95,7 +93,7 @@ public final class HollowBlockEntity extends BlockEntity {
     }
     public appeng.blockentity.crafting.PatternProviderBlockEntity provider(int side){return level==null?null:HollowStructure.provider(level,worldPosition,facing(),side);}
     public appeng.blockentity.crafting.PatternProviderBlockEntity provider(){
-        if (unweaver.side() != 0) return provider(unweaver.side());
+        if (!legacyReturns.isEmpty()) return provider(legacySide);
         if(workSide!=0&&work.hasContents())return provider(workSide);
         var left=provider(-1);var right=provider(1);
         if(left!=null&&right!=null&&left.getMainNode().isActive()&&right.getMainNode().isActive())return (level.getGameTime()&1)==0?left:right;
@@ -117,21 +115,20 @@ public final class HollowBlockEntity extends BlockEntity {
     public void tick(){org.ae2ts.ae2ts.vector.work.WorkTimeAcceleration.tick(this,this::tickWork);}
     private void tickWork(){
         formed();refreshProviders();
-        unweaver.refreshRecipes();
         var be=provider();if(!online())return;
-        if (unweaver.enabled()) {
-            unweaver.tick(be);
+        if (!legacyReturns.isEmpty()) {
+            MolecularUnweaver.flushProvider(this, legacyReturns, be);
             return;
         }
         work.tick(this,be.getMainNode().getGrid(),new MachineSource(be));workSide=work.side();
     }
     public static KeyCounter counter(List<GenericStack> stacks){var result=new KeyCounter();for(var stack:stacks)result.add(stack.what(),stack.amount());return result;}
-    public boolean hasContents(){return work.hasContents() || unweaver.busy();}
+    public boolean hasContents(){return work.hasContents() || !legacyReturns.isEmpty();}
     public int ticksLeft(){return work.ticksLeft();}
     public int ticksTotal(){return work.ticksTotal();}
     public int ticksDone(){return Math.max(0,ticksTotal()-ticksLeft());}
-    public KeyCounter pendingReturns(){var result=work.pending();unweaver.addPending(result);return result;}
-    public void dropPacked(){unweaver.drop();work.clear();workSide=0;setChanged();}
+    public KeyCounter pendingReturns(){var result=work.pending();result.addAll(legacyReturns);return result;}
+    public void dropPacked(){MolecularUnweaver.dropStock(this, legacyReturns);work.clear();workSide=0;setChanged();}
     @Override public void onLoad(){super.onLoad();if(deferredWork!=null&&level!=null){work.migrate(deferredWork,"Hollow",level.registryAccess(),level);deferredWork=null;}if(level!=null&&!level.isClientSide){invalidate();HollowInvalidation.register(this);}}
     @Override public void setRemoved(){super.setRemoved();HollowInvalidation.remove(this);refreshProviders();}
     @Override public void onChunkUnloaded(){HollowInvalidation.remove(this);super.onChunkUnloaded();}
@@ -139,11 +136,24 @@ public final class HollowBlockEntity extends BlockEntity {
     @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider registries){
         super.saveAdditional(tag,registries);tag.putInt("WorkSide",workSide);tag.putBoolean("LegacyCube",legacy);tag.putLong("VisualStart",visualStart);
         if(deferredWork!=null)tag.merge(deferredWork.copy());else work.save(tag,registries);
-        unweaver.save(tag, registries);
+        if (!legacyReturns.isEmpty()) {
+            tag.putInt("LegacyReturnSide", legacySide);
+            tag.put("LegacyUnweaveReturns", MolecularUnweaver.write(legacyReturns, registries));
+        }
     }
     @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider registries){
         super.loadAdditional(tag,registries);workSide=tag.getInt("WorkSide");legacy=tag.getBoolean("LegacyCube");auditCursor=0;visualStart=tag.contains("VisualStart")?tag.getLong("VisualStart"):-1;dirty=true;
-        unweaver.load(tag, registries);
+        if (tag.contains("MolecularUnweaving")) {
+            var old = tag.getCompound("MolecularUnweaving");
+            legacySide = old.getInt("Side");
+            MolecularUnweaver.read(legacyReturns, old.getList("Input", Tag.TAG_COMPOUND), registries);
+            var paid = new KeyCounter();
+            MolecularUnweaver.read(paid, old.getList("Returns", Tag.TAG_COMPOUND), registries);
+            legacyReturns.addAll(paid);
+        } else {
+            legacySide = tag.getInt("LegacyReturnSide");
+            MolecularUnweaver.read(legacyReturns, tag.getList("LegacyUnweaveReturns", Tag.TAG_COMPOUND), registries);
+        }
         if(level==null){deferredWork=tag.copy();work.load(tag,registries);}
         else {work.migrate(tag,"Hollow",registries,level);deferredWork=null;}
     }

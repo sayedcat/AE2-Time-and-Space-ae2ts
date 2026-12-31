@@ -1,6 +1,11 @@
 package org.ae2ts.ae2ts.provider;
 
 import org.ae2ts.ae2ts.crafting.amount.PlannerDelivery;
+import appeng.blockentity.crafting.PatternProviderBlockEntity;
+import org.ae2ts.ae2ts.block.UnificationControllerEntity;
+import org.ae2ts.ae2ts.block.UnificationStructure;
+import org.ae2ts.ae2ts.factory.FactoryBlockEntity;
+import org.ae2ts.ae2ts.hollow.HollowBlockEntity;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -98,16 +103,7 @@ public class ConjugatePatternProviderLogic extends PatternProviderLogic implemen
             }
             outputs=pattern.getOutputs().stream().map(s->new GenericStack(s.what(),Math.multiplyExact(s.amount(),copies))).toList();
         }catch(ArithmeticException overflow){return copies;}
-        var provider=(appeng.blockentity.crafting.PatternProviderBlockEntity)host.getBlockEntity();
-        var nucleus=org.ae2ts.ae2ts.factory.FactoryStructure.owner(provider);
-        if(nucleus!=null){
-            if(!nucleus.acceptOrder(provider,pattern,scaled))return copies;
-            PlannerDelivery.machine(this,nucleus,null);
-        }else{
-            var cube=org.ae2ts.ae2ts.hollow.HollowStructure.owner(provider);
-            if(cube==null||!cube.acceptOrder(provider,pattern,scaled))return copies;
-            PlannerDelivery.machine(this,cube,null);
-        }
+        if (!dispatchIntegrated(pattern, scaled)) return copies;
         // Native lock/third-party output trackers must see the whole accepted batch.
         IPatternDetails notification=new IPatternDetails(){
             public appeng.api.stacks.AEItemKey getDefinition(){return pattern.getDefinition();}
@@ -116,12 +112,30 @@ public class ConjugatePatternProviderLogic extends PatternProviderLogic implemen
         };
         access().ae2ts$onPushPatternSuccess(notification);wakeAndSave();return 0;
     }
+    private static BlockEntity owner(PatternProviderBlockEntity provider) {
+        BlockEntity owner = org.ae2ts.ae2ts.factory.FactoryStructure.owner(provider);
+        if (owner == null) owner = org.ae2ts.ae2ts.hollow.HollowStructure.owner(provider);
+        if (owner == null) owner = UnificationStructure.owner(provider);
+        return owner;
+    }
+    private boolean dispatchIntegrated(IPatternDetails pattern, KeyCounter[] inputs) {
+        var provider = (PatternProviderBlockEntity)host.getBlockEntity();
+        var machine = owner(provider);
+        boolean accepted = switch (machine) {
+            case FactoryBlockEntity nucleus -> nucleus.acceptOrder(provider, pattern, inputs);
+            case HollowBlockEntity cube -> cube.acceptOrder(provider, pattern, inputs);
+            case UnificationControllerEntity ripper -> ripper.unweaver().acceptOrder(provider, pattern, inputs);
+            case null, default -> false;
+        };
+        if (accepted) PlannerDelivery.machine(this, machine, null);
+        return accepted;
+    }
+
     @Override public appeng.api.implementations.blockentities.PatternContainerGroup getTerminalGroup(){
         var be=host.getBlockEntity();
         if(be instanceof net.minecraft.world.Nameable named&&named.hasCustomName())return super.getTerminalGroup();
         if(be instanceof appeng.blockentity.crafting.PatternProviderBlockEntity provider){
-            net.minecraft.world.level.block.entity.BlockEntity owner=org.ae2ts.ae2ts.factory.FactoryStructure.owner(provider);
-            if(owner==null)owner=org.ae2ts.ae2ts.hollow.HollowStructure.owner(provider);
+            var owner = owner(provider);
             if(owner!=null){
                 var block=owner.getBlockState().getBlock();
                 return new appeng.api.implementations.blockentities.PatternContainerGroup(
@@ -157,13 +171,12 @@ public class ConjugatePatternProviderLogic extends PatternProviderLogic implemen
         int shell=0;
         org.ae2ts.ae2ts.hollow.MolecularUnweaver nextReverse = null;
         if(host!=null&&host.getBlockEntity() instanceof appeng.blockentity.crafting.PatternProviderBlockEntity provider){
-            if(org.ae2ts.ae2ts.factory.FactoryStructure.owner(provider)!=null)shell=1;
-            else {
-                var cube = org.ae2ts.ae2ts.hollow.HollowStructure.owner(provider);
-                if (cube != null) {
-                    shell = 2;
-                    if (cube.unweaver().enabled()) nextReverse = cube.unweaver();
-                }
+            var machine = owner(provider);
+            if (machine instanceof FactoryBlockEntity) shell = 1;
+            else if (machine instanceof HollowBlockEntity) shell = 2;
+            else if (machine instanceof UnificationControllerEntity ripper) {
+                shell = 1;
+                nextReverse = ripper.unweaver();
             }
         }
         boolean active=shell!=0;
@@ -451,15 +464,7 @@ public class ConjugatePatternProviderLogic extends PatternProviderLogic implemen
                 return true;
             }
             if(!pattern.supportsPushInputsToExternalInventory())return false;
-            var nucleus=org.ae2ts.ae2ts.factory.FactoryStructure.owner((appeng.blockentity.crafting.PatternProviderBlockEntity)host.getBlockEntity());
-            if(nucleus!=null){
-                if(!nucleus.acceptOrder((appeng.blockentity.crafting.PatternProviderBlockEntity)host.getBlockEntity(),pattern,inputs))return false;
-                PlannerDelivery.machine(this,nucleus,null);
-                access().ae2ts$onPushPatternSuccess(pattern);wakeAndSave();return true;
-            }
-            var cube=org.ae2ts.ae2ts.hollow.HollowStructure.owner((appeng.blockentity.crafting.PatternProviderBlockEntity)host.getBlockEntity());
-            if(cube==null||!cube.acceptOrder((appeng.blockentity.crafting.PatternProviderBlockEntity)host.getBlockEntity(),pattern,inputs))return false;
-            PlannerDelivery.machine(this,cube,null);
+            if (!dispatchIntegrated(pattern, inputs)) return false;
             access().ae2ts$onPushPatternSuccess(pattern);wakeAndSave();return true;
         }
         if (!networkBridge) return pending.isEmpty() && super.pushPattern(pattern, inputs);
