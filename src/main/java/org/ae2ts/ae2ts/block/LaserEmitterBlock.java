@@ -19,6 +19,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public final class LaserEmitterBlock extends DirectionalBlock implements net.minecraft.world.level.block.EntityBlock {
     @Override protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state,net.minecraft.world.level.Level level,BlockPos pos,net.minecraft.world.entity.player.Player player,net.minecraft.world.phys.BlockHitResult hit){
         if(!level.isClientSide&&level.getBlockEntity(pos) instanceof org.ae2ts.ae2ts.lens.LaserReceiverEntity laser){
+            org.ae2ts.ae2ts.lens.SpectrumNetwork.refresh(laser.getLevel());
             var input=laser.received();String actual=input==null?"无入射光":input.color()==org.ae2ts.ae2ts.lens.PrismSpectrum.WHITE?"白光 / 光强 "+input.strength():org.ae2ts.ae2ts.lens.PrismSpectrum.frequency(input.color())+"×10¹⁵ kHz / 光强 "+input.strength()+" / "+input.latticeEnergyJ().stripTrailingZeros().toPlainString()+" J";
             player.displayClientMessage(net.minecraft.network.chat.Component.literal("入射："+actual),false);
             var stepIndex=Math.clamp(laser.processingStep,0,LaserAssemblySequence.STEPS.size()-1);var step=LaserAssemblySequence.STEPS.get(stepIndex);

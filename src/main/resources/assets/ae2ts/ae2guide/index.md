@@ -9,6 +9,12 @@ navigation:
 
 [ME标准波函数发生单元](me_standard_wave_function_generator.md)
 
+[光刻机](lithography.md)
+
+[激光加工中心](laser_processing_center.md)
+
+[化学键撕裂者](chemical_bond_ripper.md)
+
 [传送履带](conveyor_belt.md)
 
 [浮光方块](shimmering_block.md)
@@ -94,4 +100,3 @@ navigation:
 [消逝指北针](vanishing_compass.md)
 
 [反常种子与反常精华](anomalous_seed_essence.md)
-

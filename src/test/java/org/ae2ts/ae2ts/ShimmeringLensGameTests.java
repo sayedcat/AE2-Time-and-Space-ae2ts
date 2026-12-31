@@ -37,11 +37,11 @@ public final class ShimmeringLensGameTests {
         h.runAfterDelay(76,()->h.succeedWhen(()->{
             int j=0;for(var d:Direction.Plane.HORIZONTAL){var q=p.east(j++*48);var s=q.below(3);
                 h.assertTrue(be(h,q).length()==3&&be(h,q).relay(),"Gravity beam ends on tilted receiver "+d+" got brightness="+be(h,q).brightness()+" length="+be(h,q).length());
-                h.assertTrue(be(h,s).brightness()==12&&be(h,s).length()==10,"Redirect retains remaining 12 for "+d);
-                lit(h,s.relative(d),11);lit(h,s.relative(d,10),2);
+                h.assertTrue(be(h,s).brightness()==13&&be(h,s).length()==12,"Redirect retains remaining 13 for "+d);
+                lit(h,s.relative(d),12);lit(h,s.relative(d,12),1);
                 h.assertTrue(h.getLevel().getBrightness(LightLayer.BLOCK,s.relative(d,2))>=10,"Real horizontal block illumination");
                 h.assertTrue(h.getLevel().getBlockState(s.below()).isAir(),"No downward beam after redirect");
-                h.assertTrue(h.getLevel().getBlockState(s.relative(d,11)).isAir(),"Single segment stays within ten");
+                h.assertTrue(h.getLevel().getBlockState(s.relative(d,13)).isAir(),"Reflected beam ends at zero strength");
             }
         }));
     }
@@ -49,21 +49,21 @@ public final class ShimmeringLensGameTests {
     public static void horizontalReflectionFollowsPlaneAndAttenuates(GameTestHelper h){
         var p=root(h);mount(h,p,false,Direction.SOUTH);var a=p.below(3);mount(h,a,true,Direction.SOUTH);var b=a.south(8);mount(h,b,true,Direction.SOUTH);
         h.runAfterDelay(76,()->{
-            h.assertTrue(be(h,b).brightness()==4,"Horizontal eight-block relay retains four, got "+be(h,b).brightness()+" input="+be(h,a).brightness());h.assertTrue(be(h,b).power(Direction.DOWN)==4&&be(h,b).length(Direction.DOWN)==3,"Same tilted plane reflects horizontal ray downwards");lit(h,b.below(3),1);
-            h.assertTrue(h.getLevel().getBlockState(b.south(4)).isAir(),"Total route reaches zero at fifteen");
+            h.assertTrue(be(h,b).brightness()==5,"Horizontal eight-block relay retains five, got "+be(h,b).brightness()+" input="+be(h,a).brightness());h.assertTrue(be(h,b).power(Direction.DOWN)==5&&be(h,b).length(Direction.DOWN)==4,"Same tilted plane reflects horizontal ray downwards");lit(h,b.below(4),1);
+            h.assertTrue(h.getLevel().getBlockState(b.below(5)).isAir(),"Total route reaches zero at sixteen");
             var s=h.getLevel().getBlockState(b);h.getLevel().setBlock(b,s.setValue(GravitationalLensBlock.FACING,Direction.NORTH),3);
         });
-        h.runAfterDelay(92,()->{h.assertTrue(be(h,b).power(Direction.UP)==4&&be(h,b).power(Direction.DOWN)==0,"Opposite tilted plane reflects horizontal ray upwards");lit(h,b.above(3),1);h.assertTrue(h.getLevel().getBlockState(b.below()).isAir(),"Old downward output clears after plane changes");h.assertTrue(h.getLevel().getBlockState(b.south()).isAir(),"Previous output clears");h.succeed();});
+        h.runAfterDelay(92,()->{h.assertTrue(be(h,b).power(Direction.UP)==5&&be(h,b).power(Direction.DOWN)==0,"Opposite tilted plane reflects horizontal ray upwards");lit(h,b.above(4),1);h.assertTrue(h.getLevel().getBlockState(b.below()).isAir(),"Old downward output clears after plane changes");h.assertTrue(h.getLevel().getBlockState(b.south()).isAir(),"Previous output clears");h.succeed();});
     }
     @GameTest(template="empty",timeoutTicks=220)
     public static void obstructionAndRemovalClearHorizontalLight(GameTestHelper h){
         var p=root(h);mount(h,p,false,Direction.SOUTH);var a=p.below(2);mount(h,a,true,Direction.SOUTH);var b=a.south(6);mount(h,b,true,Direction.SOUTH);
-        h.runAfterDelay(76,()->{lit(h,a.south(),12);h.getLevel().setBlock(a.south(3),Blocks.STONE.defaultBlockState(),3);});
+        h.runAfterDelay(76,()->{lit(h,a.south(),13);h.getLevel().setBlock(a.south(3),Blocks.STONE.defaultBlockState(),3);});
         h.runAfterDelay(92,()->{
             h.assertTrue(be(h,b).brightness()==0,"Block switches off horizontal relay");h.assertTrue(h.getLevel().getBlockState(a.south(4)).isAir(),"Light past obstruction removed");
             h.getLevel().removeBlock(a.south(3),false);
         });
-        h.runAfterDelay(108,()->{lit(h,b.below(),6);h.getLevel().removeBlock(a.east(),false);});
+        h.runAfterDelay(108,()->{lit(h,b.below(),7);h.getLevel().removeBlock(a.east(),false);});
         h.runAfterDelay(124,()->{
             h.assertTrue(!LensBeam.lens(h.getLevel().getBlockState(a))&&h.getLevel().getBlockState(a.west()).is(ShimmeringSupportRegistration.BLOCK.get()),"Partner removal clears lens and preserves other post");
             h.assertTrue(be(h,b).brightness()==0,"Removed tilted mirror cannot feed relay");h.assertTrue(h.getLevel().getBlockState(b.south()).isAir(),"No orphan horizontal lights");h.succeed();
@@ -80,7 +80,7 @@ public final class ShimmeringLensGameTests {
     @GameTest(template="empty",batch="shimmerNight",timeoutTicks=180)
     public static void nightStopsBothDirections(GameTestHelper h){
         var p=root(h);mount(h,p,false,Direction.SOUTH);var a=p.below(2);mount(h,a,true,Direction.SOUTH);
-        h.runAfterDelay(76,()->{lit(h,a.south(),12);h.getLevel().setDayTime(18000);});
+        h.runAfterDelay(76,()->{lit(h,a.south(),13);h.getLevel().setDayTime(18000);});
         h.runAfterDelay(92,()->h.succeedWhen(()->{h.assertTrue(be(h,p).brightness()==0&&be(h,a).brightness()==0,"Night clears source and redirected beam");h.assertTrue(h.getLevel().getBlockState(a.south(2)).isAir(),"No horizontal light source remains at night");h.assertTrue(h.getLevel().getBrightness(LightLayer.BLOCK,a.south(2))==0,"No real horizontal night light");h.getLevel().setDayTime(6000);}));
     }
     @GameTest(template="empty")
@@ -108,16 +108,16 @@ public final class ShimmeringLensGameTests {
         for(var d:Direction.Plane.HORIZONTAL){var q=p.east(index++*48);mount(h,q,false,d);mount(h,q.below(2),true,d);mount(h,q.below(2).relative(d,4),true,d);}
         h.runAfterDelay(76,()->{
             int i=0;for(var d:Direction.Plane.HORIZONTAL){var q=p.east(i++*48).below(2).relative(d,4);var mirror=be(h,q);
-                h.assertTrue(mirror.power(Direction.DOWN)==9&&mirror.length(Direction.DOWN)==8&&mirror.power(d)==0,"Second mirror reflects downwards in "+d);
-                lit(h,q.below(3),6);h.assertTrue(h.getLevel().getBlockState(q.relative(d)).isAir(),"No straight-through ghost beam "+d);
+                h.assertTrue(mirror.power(Direction.DOWN)==10&&mirror.length(Direction.DOWN)==9&&mirror.power(d)==0,"Second mirror reflects downwards in "+d);
+                lit(h,q.below(3),7);h.assertTrue(h.getLevel().getBlockState(q.relative(d)).isAir(),"No straight-through ghost beam "+d);
                 var copy=new LensBlockEntity(q,mirror.getBlockState());copy.loadWithComponents(mirror.saveWithFullMetadata(h.getLevel().registryAccess()),h.getLevel().registryAccess());
-                h.assertTrue(copy.power(Direction.DOWN)==9&&copy.length(Direction.DOWN)==8,"Directional optical state survives NBT");
+                h.assertTrue(copy.power(Direction.DOWN)==10&&copy.length(Direction.DOWN)==9,"Directional optical state survives NBT");
                 h.getLevel().setBlock(q,mirror.getBlockState().setValue(GravitationalLensBlock.FACING,d.getOpposite()),3);
             }
         });
         h.runAfterDelay(100,()->{
             int i=0;for(var d:Direction.Plane.HORIZONTAL){var q=p.east(i++*48).below(2).relative(d,4);
-                h.assertTrue(be(h,q).power(Direction.UP)==9&&be(h,q).power(Direction.DOWN)==0,"Rotated mirror switches reflected branch "+d);lit(h,q.above(3),6);
+                h.assertTrue(be(h,q).power(Direction.UP)==10&&be(h,q).power(Direction.DOWN)==0,"Rotated mirror switches reflected branch "+d);lit(h,q.above(3),7);
                 h.assertTrue(h.getLevel().getBlockState(q.below(3)).isAir(),"Rotated mirror cleans former downward branch "+d);
                 h.getLevel().removeBlock(q,false);
             }

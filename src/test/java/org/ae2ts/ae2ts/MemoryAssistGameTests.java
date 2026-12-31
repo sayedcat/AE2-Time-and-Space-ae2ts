@@ -113,17 +113,17 @@ public class MemoryAssistGameTests {
     });
     var logs = AEItemKey.of(Items.OAK_LOG);
     var planks = AEItemKey.of(Items.OAK_PLANKS);
-    stock.add(logs, 65);
+    stock.add(logs, 321);
     grid.getStorageService().invalidateCache();
     done[0] = false;
-    MemoryCrafting.assist(player, menu, Map.of(planks, 260L), () -> done[0] = true);
+    MemoryCrafting.assist(player, menu, Map.of(planks, 1284L), () -> done[0] = true);
     h.runAfterDelay(6, () -> {
-     h.assertTrue(done[0] && stock.get(logs) == 0 && stock.get(planks) == 264, "65 crafts, including a partial last tick");
+     h.assertTrue(done[0] && stock.get(logs) == 0 && stock.get(planks) == 1288, "1280 + 4 planks across two ticks");
      h.assertTrue(pickups.size() == 2 && pickups.get(1) == pickups.get(0) + 1,
-         "One pickup for each 64/1 batch and none after completion: " + pickups);
+         "One pickup for each 20/1 batch tick and none after completion: " + pickups);
      MemoryCrafting.assist(player, menu, Map.of(planks, 4L), () -> h.fail("Missing logs must not complete"));
      h.runAfterDelay(3, () -> {
-      h.assertTrue(pickups.size() == 2 && stock.get(planks) == 264, "Missing materials produce no pickup");
+      h.assertTrue(pickups.size() == 2 && stock.get(planks) == 1288, "Missing materials produce no pickup");
       h.succeed();
      });
     });

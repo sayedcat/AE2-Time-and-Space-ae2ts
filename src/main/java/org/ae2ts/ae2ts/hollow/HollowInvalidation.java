@@ -25,7 +25,9 @@ public final class HollowInvalidation {
     }
     public static void changed(Level level,BlockPos pos){
         if(level.isClientSide)return;var set=ACTIVE.get(level);if(set==null)return;
-        for(var be:List.copyOf(set))if(!be.isRemoved()&&be.blueprint().contains(be.getBlockPos(),be.facing(),pos,0)){be.invalidate();}
+        for (var be : List.copyOf(set)) {
+            if (!be.isRemoved() && be.blueprint().affectsFormation(be.getBlockPos(), be.facing(), pos)) be.invalidate();
+        }
     }
     @SubscribeEvent public static void load(ChunkEvent.Load event){
         if(event.getLevel() instanceof ServerLevel&&event.getChunk() instanceof LevelChunk chunk)recover(chunk);

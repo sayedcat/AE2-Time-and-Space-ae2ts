@@ -15,4 +15,4 @@ item_ids:
 
 <Recipe id="ae2ts:shimmering_block" />
 
-浮光方块是光刻机的进料位置。
+[光刻机](lithography.md)通过浮光方块接收硅片和螺旋转子。把箱子放在它旁边即可收取芯片基底。

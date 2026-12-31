@@ -111,7 +111,7 @@ public final class AccessPortBlockEntity extends BlockEntity implements net.mine
     public void invalidateShell(){shellCheckTick=Long.MIN_VALUE;craftingCpu().invalidateImmediateExecution();}
     public int installed(int slot){return modules.getItem(slot).getCount();}
     public boolean modulesReady(){int core=RecursiveTimeEntropyBlueprint.core(this);for(int i=0;i<4;i++)if(!modules.getItem(i).isEmpty()&&!modules.canPlaceItem(i,modules.getItem(i)))return false;return core>=0&&installed(3)==50&&installed(0)+installed(1)+installed(2)<=26&&(installed(2)==0||core>=2&&installed(2)<=4);}
-    public void dropModules(){net.minecraft.world.Containers.dropContents(level,worldPosition,modules);modules.clearContent();}
+    public void dropModules(){modules.dropAll();}
     private boolean shellBuilt;
     private long shellCheckTick = Long.MIN_VALUE;
     private long cubeAnimationStartTick = -1;
@@ -145,7 +145,10 @@ public final class AccessPortBlockEntity extends BlockEntity implements net.mine
             if(!port.node.isReady()){port.node.setVisualRepresentation(AccessPortRegistration.SPATIAL_GEOMETRY.item().get());port.node.create(level,pos);}
             port.spatial.tick();return;
         }
-        if(!port.switchedOn)return;
+        if(!port.switchedOn){
+            port.modules.recoverExtras();
+            return;
+        }
         port.node.setExposedOnSides(java.util.EnumSet.allOf(net.minecraft.core.Direction.class));
         if (port.isTimePort() && !port.node.isReady()) {
             port.node.setVisualRepresentation(AccessPortRegistration.TIME_CUBE.item().get());

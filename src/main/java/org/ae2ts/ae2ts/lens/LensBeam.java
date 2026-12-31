@@ -17,7 +17,7 @@ public final class LensBeam {
     public static boolean empty(Level l,BlockPos p) {
         return empty(l.getBlockState(p));
     }
-    private static boolean empty(BlockState s){return s.isAir()||s.is(LensRegistration.LIGHT.get());}
+    static boolean empty(BlockState s){return s.isAir()||s.is(LensRegistration.LIGHT.get());}
     public static int incoming(Level l,BlockPos p) {
         int result=0;
         for(var direction:Direction.values())result=Math.max(result,emitted(l,p,direction));
@@ -39,6 +39,18 @@ public final class LensBeam {
         if(incident==facing)return Direction.DOWN;
         if(incident==facing.getOpposite())return Direction.UP;
         return null; // Along the hinge: parallel to the mirror plane.
+    }
+    // Survival defers destruction at unloaded chunk borders. Transport must instead
+    // wait for the complete mount, otherwise a missing support could pass a beam.
+    private static boolean ready(Level level,BlockPos pos,BlockState state) {
+        var side=Direction.get(Direction.AxisDirection.POSITIVE,state.getValue(GravitationalLensBlock.AXIS));
+        return level.hasChunkAt(pos.relative(side))
+                && (state.getValue(GravitationalLensBlock.MOUNTED) || level.hasChunkAt(pos.relative(side.getOpposite())))
+                && state.canSurvive(level,pos);
+    }
+
+    static Direction transmit(Level level,BlockPos pos,BlockState state,Direction incident) {
+        return ready(level,pos,state) ? redirect(state,incident) : null;
     }
     public static Direction incidentFor(BlockState s,Direction outgoing){
         return redirect(s,outgoing); // Specular reflection is its own inverse.
@@ -62,7 +74,7 @@ public final class LensBeam {
         if(post(s)){
             if(s.getValue(ShimmeringSupportBlock.LIGHT)!=n)l.setBlock(p,s.setValue(ShimmeringSupportBlock.LIGHT,n),3);
             if(n>0)l.scheduleTick(p,s.getBlock(),5);
-        }else if(empty(l,p)){
+        }else if(empty(s)){
             var next=n>0?LensRegistration.LIGHT.get().defaultBlockState().setValue(GravitationalLensBlock.LIGHT,n):Blocks.AIR.defaultBlockState();
             if(!s.equals(next))l.setBlock(p,next,3);
         }
@@ -77,8 +89,9 @@ public final class LensBeam {
     }
     private static int computeEmitted(Level l,BlockPos p,Direction outgoing,int budget) {
         var source=l.getBlockState(p);
-        if(!lens(source)||!source.canSurvive(l,p))return 0;
-        var incident=incidentFor(source,outgoing);if(incident==null)return 0;
+        if(!lens(source))return 0;
+        var incident=incidentFor(source,outgoing);
+        if(incident==null||!ready(l,p,source))return 0;
         boolean sun=l.dimensionType().hasSkyLight()&&l.isDay();
         if(sun&&source.is(LensRegistration.LENS.get())&&outgoing==Direction.DOWN){
             if(source.getValue(GravitationalLensBlock.MOUNTED)){
@@ -112,10 +125,11 @@ public final class LensBeam {
         frame.watch(p,RANGE+1);
         int result=org.ae2ts.ae2ts.dimension.CollapseLight.at(l,p,null);
         for(var direction:Direction.values()){
-            result=Math.max(result,pathLight(l,p,direction,null));
-            for(var offset:new Direction[]{Direction.WEST,Direction.NORTH}){
-                var q=p.relative(offset);if(l.hasChunkAt(q))result=Math.max(result,pathLight(l,q,direction,offset.getAxis()));
-            }
+            result=Math.max(result,path(l,p,direction,null,true,false));
+            if(direction.getAxis()!=Direction.Axis.X && l.hasChunkAt(p.west()))
+                result=Math.max(result,path(l,p.west(),direction,Direction.Axis.X,true,false));
+            if(direction.getAxis()!=Direction.Axis.Z && l.hasChunkAt(p.north()))
+                result=Math.max(result,path(l,p.north(),direction,Direction.Axis.Z,true,false));
         }
         frame.light(p,false,result);return result;
     }
@@ -124,60 +138,73 @@ public final class LensBeam {
         var frame=OpticalQueryCache.frame(l);int cached=frame.light(p,true);if(cached>=0)return cached;
         frame.watch(p,RANGE+1);
         int result=org.ae2ts.ae2ts.dimension.CollapseLight.receiverAt(l,p);
-        for(var direction:Direction.values()){
-            result=Math.max(result,receiverPath(l,p,direction,null));
-            for(var offset:new Direction[]{Direction.WEST,Direction.NORTH})
-                result=Math.max(result,receiverPath(l,p.relative(offset),direction,offset.getAxis()));
-        }
+        for(var direction:Direction.values()) result=Math.max(result,facePower(l,p,direction,false));
         frame.light(p,true,result);return result;
     }
-    /** Real lens-beam strength at an opaque receiver, respecting its input faces. */
-    public static int receiverStrength(Level level,BlockPos pos){
-        if(!level.isInWorldBounds(pos)||!level.hasChunkAt(pos))return 0;
-        var state=level.getBlockState(pos);int strength=0;
-        for(var direction:Direction.values())if(PrismSpectrum.accepts(state,direction.getOpposite())){
-            strength=Math.max(strength,receiverPath(level,pos,direction,null));
-            for(var offset:new Direction[]{Direction.WEST,Direction.NORTH})
-                strength=Math.max(strength,receiverPath(level,pos.relative(offset),direction,offset.getAxis()));
-        }
-        return strength;
+    /** An opaque receiver takes the remaining strength, once per incoming face. */
+    public static int receiverStrength(Level level,BlockPos pos) {
+        int strongest=0;
+        for (var hit:receiverWhiteHits(level,pos)) strongest=Math.max(strongest,hit.strength());
+        return strongest;
     }
-    /** Count one physical beam bundle per incoming face, not its decorative strands. */
-    public static java.util.List<PrismSpectrum.Hit> receiverWhiteHits(Level level,BlockPos pos){
-        var hits=new java.util.ArrayList<PrismSpectrum.Hit>();
-        if(!level.isInWorldBounds(pos)||!level.hasChunkAt(pos))return hits;
+
+    public static java.util.List<PrismSpectrum.Hit> receiverWhiteHits(Level level,BlockPos pos) {
+        if (!level.isInWorldBounds(pos) || !level.hasChunkAt(pos)) return java.util.List.of();
+        var frame=OpticalQueryCache.frame(level);
+        var cached=frame.white.get(pos.asLong());
+        if (cached!=null) return cached;
+        frame.watch(pos,RANGE+1);
         var state=level.getBlockState(pos);
-        for(var direction:Direction.values())if(PrismSpectrum.accepts(state,direction.getOpposite())){
-            int strength=receiverPath(level,pos,direction,null);
-            for(var offset:new Direction[]{Direction.WEST,Direction.NORTH})
-                strength=Math.max(strength,receiverPath(level,pos.relative(offset),direction,offset.getAxis()));
-            if(strength>0)hits.add(new PrismSpectrum.Hit(pos,direction.getOpposite(),PrismSpectrum.WHITE,strength));
+        var hits=new java.util.ArrayList<PrismSpectrum.Hit>();
+        for (var direction:Direction.values()) {
+            if (!PrismSpectrum.accepts(state,direction.getOpposite())) continue;
+            int strength=facePower(level,pos,direction,false);
+            if (strength>0) hits.add(new PrismSpectrum.Hit(pos.immutable(),direction.getOpposite(),PrismSpectrum.WHITE,strength));
         }
-        return java.util.List.copyOf(hits);
+        var result=java.util.List.copyOf(hits);
+        if (frame.white.size()<OpticalQueryCache.LIMIT) frame.white.put(pos.asLong(),result);
+        return result;
     }
-    private static int receiverPath(Level l,BlockPos p,Direction direction,Direction.Axis partnerAxis){
-        for(int d=1;d<=RANGE;d++){
-            var q=p.relative(direction.getOpposite(),d);if(!l.isInWorldBounds(q)||!l.hasChunkAt(q))return 0;
-            var s=l.getBlockState(q);
-            if(lens(s)){
-                if(partnerAxis!=null&&(!s.getValue(GravitationalLensBlock.MOUNTED)||s.getValue(GravitationalLensBlock.AXIS)!=partnerAxis))return 0;
-                for(int i=1;i<d;i++)if(!pass(l,q.relative(direction,i),s))return 0;
-                return attenuate(emitted(l,q,direction),d);
-            }
-            if(!empty(l,q)&&!post(s))return 0;
-        }
-        return 0;
+
+    static int prismPower(Level level,BlockPos pos,Direction direction) {
+        OpticalQueryCache.frame(level).watch(pos,RANGE+1);
+        return facePower(level,pos,direction,true);
     }
-    private static int pathLight(Level l,BlockPos p,Direction direction,Direction.Axis partnerAxis){
-        for(int d=1;d<=RANGE;d++){
-            var q=p.relative(direction.getOpposite(),d);if(!l.isInWorldBounds(q)||!l.hasChunkAt(q))return 0;
-            var s=l.getBlockState(q);
-            if(lens(s)){
-                if(partnerAxis!=null&&(!s.getValue(GravitationalLensBlock.MOUNTED)||s.getValue(GravitationalLensBlock.AXIS)!=partnerAxis))return 0;
-                for(int i=1;i<=d;i++)if(!pass(l,q.relative(direction,i),s))return 0;
-                return attenuate(emitted(l,q,direction),d);
+
+    private static int facePower(Level level,BlockPos pos,Direction direction,boolean inherit) {
+        int power=path(level,pos,direction,null,false,inherit);
+        // A legacy lens lies on the seam between two posts. Either half may hit the receiver.
+        if (direction.getAxis()!=Direction.Axis.X)
+            power=Math.max(power,path(level,pos.west(),direction,Direction.Axis.X,false,inherit));
+        if (direction.getAxis()!=Direction.Axis.Z)
+            power=Math.max(power,path(level,pos.north(),direction,Direction.Axis.Z,false,inherit));
+        return power;
+    }
+
+    // For centred optics a reverse scan has already tested the entire path.
+    // A legacy beam also has to clear the parallel column of the support pair.
+    private static int path(Level level,BlockPos pos,Direction direction,Direction.Axis partnerAxis,
+                            boolean illuminate,boolean inherit) {
+        var cursor=pos.mutable();
+        boolean crossedPost=false;
+        for (int distance=1;distance<RANGE;distance++) {
+            cursor.move(direction.getOpposite());
+            if (!level.isInWorldBounds(cursor) || !level.hasChunkAt(cursor)) return 0;
+            var state=level.getBlockState(cursor);
+            if (lens(state)) {
+                boolean mounted=state.getValue(GravitationalLensBlock.MOUNTED);
+                if (partnerAxis!=null && (!mounted || state.getValue(GravitationalLensBlock.AXIS)!=partnerAxis)) return 0;
+                if (!mounted && crossedPost) return 0;
+                int power=emitted(level,cursor,direction);
+                if (power<=distance) return 0;
+                if (mounted) {
+                    int last=illuminate ? distance : distance-1;
+                    for (int i=1;i<=last;i++) if (!pass(level,cursor.relative(direction,i),state)) return 0;
+                } else if (illuminate && !empty(level,pos)) return 0;
+                return inherit ? power : power-distance;
             }
-            if(!empty(l,q)&&!post(s))return 0;
+            if (post(state)) crossedPost=true;
+            else if (!empty(state)) return 0;
         }
         return 0;
     }
@@ -196,7 +223,7 @@ public final class LensBeam {
             }
         }
     }
-    private static void clearCell(Level l,BlockPos p){
+    static void clearCell(Level l,BlockPos p){
         var s=l.getBlockState(p);if(s.is(LensRegistration.LIGHT.get())||post(s))illuminate(l,p,lightAt(l,p));
     }
 }

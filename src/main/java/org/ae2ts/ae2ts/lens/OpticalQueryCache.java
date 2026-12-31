@@ -14,10 +14,12 @@ import org.ae2ts.ae2ts.dimension.CollapseLight;
 
 @EventBusSubscriber(modid="ae2ts")
 public final class OpticalQueryCache {
-    private static final int LIMIT=16384;
+    static final int LIMIT=16384;
     private static final Map<Level,Frame> FRAMES=Collections.synchronizedMap(new WeakHashMap<>());
     public static final class Frame {
         final boolean sun;
+        boolean spectrumReady;
+        final Long2ObjectOpenHashMap<List<PrismSpectrum.Hit>> white=new Long2ObjectOpenHashMap<>();
         final LongOpenHashSet chunks=new LongOpenHashSet();
         boolean allChunks;
         final Long2ObjectOpenHashMap<int[]> emitted=new Long2ObjectOpenHashMap<>();

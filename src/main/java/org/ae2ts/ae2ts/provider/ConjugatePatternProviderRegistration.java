@@ -85,8 +85,8 @@ public final class ConjugatePatternProviderRegistration {
     }
 
     private static net.neoforged.neoforge.items.IItemHandler reverseInput(PatternProviderBlockEntity provider) {
-        var cube = org.ae2ts.ae2ts.hollow.HollowStructure.owner(provider);
-        return cube != null && cube.unweaver().enabled() ? cube.unweaver().inlet(provider) : null;
+        var ripper = org.ae2ts.ae2ts.block.UnificationStructure.owner(provider);
+        return ripper == null ? null : ripper.unweaver().inlet(provider);
     }
 
     private ConjugatePatternProviderRegistration() {}

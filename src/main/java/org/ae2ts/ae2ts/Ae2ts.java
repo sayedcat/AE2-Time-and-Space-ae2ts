@@ -2,6 +2,7 @@ package org.ae2ts.ae2ts;
 
 import com.mojang.logging.LogUtils;
 import Item.ModItem;
+import org.ae2ts.ae2ts.block.TimePortBlock;
 import org.ae2ts.ae2ts.crystal.TimeCrystalGrowthRegistration;
 import org.ae2ts.ae2ts.motherrock.TimeCrystalMotherRockRegistration;
 import net.minecraft.client.Minecraft;
@@ -46,6 +47,28 @@ public class Ae2ts {
 
     public static final DeferredBlock<Block> EXAMPLE_BLOCK = BLOCKS.registerSimpleBlock("example_block", BlockBehaviour.Properties.of().mapColor(MapColor.STONE).requiresCorrectToolForDrops());
     public static final DeferredItem<BlockItem> EXAMPLE_BLOCK_ITEM = ITEMS.registerSimpleBlockItem("example_block", EXAMPLE_BLOCK);
+
+    public static final DeferredBlock<Block> ME_INTERFACE_ASSEMBLY = BLOCKS.register("me_interface_assembly",
+            () -> new org.ae2ts.ae2ts.port.MEAssemblyBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(3.5F, 6.0F).sound(net.minecraft.world.level.block.SoundType.METAL).requiresCorrectToolForDrops()));
+    public static final DeferredItem<BlockItem> ME_INTERFACE_ASSEMBLY_ITEM = ITEMS.registerSimpleBlockItem(
+            "me_interface_assembly", ME_INTERFACE_ASSEMBLY);
+
+    public static final DeferredBlock<Block> SPACETIME_CASING = BLOCKS.registerSimpleBlock("spacetime_casing",
+            BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.5F, 6.0F)
+                    .sound(net.minecraft.world.level.block.SoundType.METAL).requiresCorrectToolForDrops());
+    public static final DeferredItem<BlockItem> SPACETIME_CASING_ITEM = ITEMS.registerSimpleBlockItem(
+            "spacetime_casing", SPACETIME_CASING);
+
+    public static final DeferredBlock<TimePortBlock> TIME_INPUT_PORT = registerTimePort("time_input_port");
+    public static final DeferredItem<BlockItem> TIME_INPUT_PORT_ITEM = ITEMS.registerSimpleBlockItem(TIME_INPUT_PORT);
+    public static final DeferredBlock<TimePortBlock> TIME_OUTPUT_PORT = registerTimePort("time_output_port");
+    public static final DeferredItem<BlockItem> TIME_OUTPUT_PORT_ITEM = ITEMS.registerSimpleBlockItem(TIME_OUTPUT_PORT);
+
+    private static DeferredBlock<TimePortBlock> registerTimePort(String id) {
+        return BLOCKS.register(id, () -> new TimePortBlock(BlockBehaviour.Properties.of().mapColor(MapColor.SNOW)
+                .strength(3.0F, 6.0F).sound(net.minecraft.world.level.block.SoundType.METAL).requiresCorrectToolForDrops()));
+    }
 
     public static final DeferredBlock<org.ae2ts.ae2ts.assembly.MolecularDisassemblyBlock> MOLECULAR_DISASSEMBLY_WORKBENCH = BLOCKS.register(
             "molecular_disassembly_workbench",
@@ -132,6 +155,7 @@ public class Ae2ts {
     // 创建本模组的创造模式物品栏，并将其排列在战斗物品栏之后。
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> EXAMPLE_TAB = CREATIVE_MODE_TABS.register("example_tab", () -> CreativeModeTab.builder().title(Component.translatable("itemGroup.ae2ts")).withTabsBefore(CreativeModeTabs.COMBAT).icon(() -> ModItem.Time_Crystal.get().getDefaultInstance()).displayItems((parameters, output) -> {
         output.accept(BRAIN_INTERFACE.get());
+        output.accept(ModItem.INTEGRATED_NEURAL_ROBOT.get());
         output.accept(ModItem.STRUCTURE_SCHEDULER.get());
         output.accept(ModItem.VECTOR.get());
         output.accept(ModItem.MOLECULAR_SCISSORS.get());
@@ -201,6 +225,9 @@ public class Ae2ts {
         output.accept(org.ae2ts.ae2ts.block.ConstraintCubeRegistration.TIME_ITEM.get());
         output.accept(org.ae2ts.ae2ts.block.ConstraintCubeRegistration.SPACE_ITEM.get());
         output.accept(org.ae2ts.ae2ts.block.ConstraintCubeRegistration.SPACETIME_ITEM.get());
+        output.accept(SPACETIME_CASING_ITEM.get());
+        output.accept(TIME_INPUT_PORT_ITEM.get());
+        output.accept(TIME_OUTPUT_PORT_ITEM.get());
         output.accept(org.ae2ts.ae2ts.block.AntiEntropyBlockRegistration.ITEM.get());
         output.accept(org.ae2ts.ae2ts.block.AntiEntropyCoreRegistration.ITEM.get());
         output.accept(org.ae2ts.ae2ts.block.UnificationSquareControllerRegistration.ITEM.get());
@@ -243,6 +270,7 @@ public class Ae2ts {
         output.accept(org.ae2ts.ae2ts.meinterface.TimeTechInterfaceRegistration.TIME_ITEM.get());
         output.accept(org.ae2ts.ae2ts.meinterface.TimeTechInterfaceRegistration.CATCHUP_ITEM.get());
         output.accept(org.ae2ts.ae2ts.meinterface.TimeTechInterfaceRegistration.SURPASS_ITEM.get());
+        output.accept(ME_INTERFACE_ASSEMBLY_ITEM.get());
         output.accept(org.ae2ts.ae2ts.meinterface.TimeTechInterfaceRegistration.TIME_PART.get());
         output.accept(org.ae2ts.ae2ts.meinterface.TimeTechInterfaceRegistration.CATCHUP_PART.get());
         output.accept(org.ae2ts.ae2ts.meinterface.TimeTechInterfaceRegistration.SURPASS_PART.get());
@@ -289,6 +317,7 @@ public class Ae2ts {
         org.ae2ts.ae2ts.assembly.SpacetimeAssemblyRegistration.register(modEventBus);
         org.ae2ts.ae2ts.assembly.MolecularDisassemblyRegistration.register(modEventBus);
         org.ae2ts.ae2ts.lithography.LithographyRegistration.register(modEventBus);
+        org.ae2ts.ae2ts.port.PortRegistration.register(modEventBus);
         org.ae2ts.ae2ts.provider.ConjugatePatternProviderRegistration.register(modEventBus);
         org.ae2ts.ae2ts.compat.create.TimeCrafterRegistration.register(modEventBus);
         org.ae2ts.ae2ts.compat.faa.TimeForgeRegistration.register(modEventBus);

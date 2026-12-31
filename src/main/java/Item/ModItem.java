@@ -21,6 +21,7 @@ public class ModItem {
     public static final DeferredItem<Item> CHIP_SUBSTRATE = ITEMS.registerSimpleItem("chip_substrate");
     public static final DeferredItem<Item> SPIRAL_ROTOR = ITEMS.registerSimpleItem("spiral_rotor");
     public static final DeferredItem<Item> MECHANICAL_CHIP = ITEMS.registerSimpleItem("mechanical_chip");
+    public static final DeferredItem<Item> INTEGRATED_NEURAL_ROBOT = ITEMS.registerSimpleItem("integrated_neural_robot", new Item.Properties().stacksTo(1));
     public static final DeferredItem<Item> UNFINISHED_SPACETIME_ASSEMBLY = ITEMS.registerSimpleItem("unfinished_spacetime_assembly",new Item.Properties().stacksTo(1));
     public static final DeferredItem<Item> ETCHED_MONOCRYSTALLINE_SILICON = ITEMS.register("etched_monocrystalline_silicon",()->new Item(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<Item> CATION = ITEMS.registerSimpleItem("cation");

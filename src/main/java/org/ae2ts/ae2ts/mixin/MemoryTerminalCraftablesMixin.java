@@ -10,9 +10,9 @@ public abstract class MemoryTerminalCraftablesMixin {
  private void memories(CallbackInfoReturnable<java.util.Set<AEKey>> cir){
   var menu=(MEStorageMenu)(Object)this;
   if(org.ae2ts.ae2ts.crafting.memory.MemoryCrafting.supported(menu)&&menu.getGridNode()!=null&&menu.getGridNode().isActive()&&menu.getPlayer() instanceof net.minecraft.server.level.ServerPlayer player){
-   org.ae2ts.ae2ts.crafting.memory.RecipeMemory.prune(player,menu.getGridNode().getGrid().getCraftingService());
+   var routes=org.ae2ts.ae2ts.crafting.memory.RecipeMemory.prune(player,menu.getGridNode().getGrid().getCraftingService());
    var craftables=new java.util.HashSet<>(cir.getReturnValue());
-   craftables.addAll(org.ae2ts.ae2ts.crafting.memory.RecipeMemory.recipes(player).keySet());
+   craftables.addAll(routes.keySet());
    cir.setReturnValue(craftables);
   }
  }

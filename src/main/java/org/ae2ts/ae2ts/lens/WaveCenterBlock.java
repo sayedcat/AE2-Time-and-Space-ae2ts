@@ -33,6 +33,7 @@ public final class WaveCenterBlock extends Block implements EntityBlock {
         if (player instanceof ServerPlayer server) {
             if (!SpatialAccess.mayEdit(server,pos) || !(level.getBlockEntity(pos) instanceof WaveCenterEntity host))
                 return InteractionResult.FAIL;
+            SpectrumNetwork.refresh(level);
             server.openMenu(new SimpleMenuProvider((id,inv,p) -> new WaveCenterMenu(id,host),
                     Component.translatable("gui.ae2ts.wave.title")));
         }

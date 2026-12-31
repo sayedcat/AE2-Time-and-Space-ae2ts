@@ -31,7 +31,7 @@ public final class LaserConveyorGameTests {
         h.succeed();
     }
 
-    // Two separate single-source prism paths terminate in adjacent downward-facing emitters.
+    // Each prism path terminates in one downward-facing emitter.
     private static void supply(ServerLevel level,BlockPos emitter,Direction dir,int height){
         var turn=emitter.above(height);
         var prism=turn.relative(dir.getOpposite(),8-height).below();
@@ -50,30 +50,49 @@ public final class LaserConveyorGameTests {
 
     @GameTest(template="empty",timeoutTicks=160,batch="chip_optics")
     public static void realPrismsBeltsAndPorts(GameTestHelper h){
+        runFactory(h,4,true);
+    }
+
+    @GameTest(template="empty",timeoutTicks=180,batch="chip_optics")
+    public static void skipDarkMiddleStation(GameTestHelper h){
+        runFactory(h,5,true);
+    }
+
+    @GameTest(template="empty",timeoutTicks=160,batch="chip_optics")
+    public static void darkExitCollectsPartiallyFinishedChip(GameTestHelper h){
+        runFactory(h,4,false);
+    }
+
+    private static void runFactory(GameTestHelper h,int length,boolean lightLast){
         var l=h.getLevel();l.setDayTime(6000);
-        // Run the handoff across a chunk boundary, with both stations and light paths ticking.
-        var anchor=h.absolutePos(new BlockPos(5,48,6));
+        // Keep the test lines and their sunlight paths in separate chunks.
+        var anchor=h.absolutePos(new BlockPos(5,48,6+(lightLast?(length-4)*32:64)));
         var origin=anchor.east(Math.floorMod(14-anchor.getX(),16));
         var forced=new java.util.ArrayList<net.minecraft.world.level.ChunkPos>();
-        for(int x=origin.getX()>>4;x<=(origin.getX()+3)>>4;x++){
+        for(int x=origin.getX()>>4;x<=(origin.getX()+length-1)>>4;x++){
             for(int z=(origin.getZ()-5)>>4;z<=(origin.getZ()+8)>>4;z++){
                 if(l.setChunkForced(x,z,true))forced.add(new net.minecraft.world.level.ChunkPos(x,z));
             }
         }
-        for(var c:LaserProcessingCenterStructure.cells(4))l.setBlock(origin.offset(c.pos()),c.state(),3);
-        var entry=origin.offset(0,1,1);var exit=entry.east(3);
+        for(var c:LaserProcessingCenterStructure.cells(length))l.setBlock(origin.offset(c.pos()),c.state(),3);
+        var entry=origin.offset(0,1,1);var exit=entry.east(length-1);
         l.setBlock(entry,l.getBlockState(entry).setValue(PhotosensitivePortBlock.MODE,PhotosensitivePortBlock.Mode.INPUT),3);
         l.setBlock(exit,l.getBlockState(exit).setValue(PhotosensitivePortBlock.MODE,PhotosensitivePortBlock.Mode.OUTPUT),3);
-        var first=entry.east().above();var second=first.east();
+        var first=entry.east().above();var last=exit.west().above();
         supply(l,first,Direction.SOUTH,4);
-        supply(l,second,Direction.NORTH,3);
+        if(lightLast)supply(l,last,Direction.NORTH,3);
         var in=(PhotosensitivePortEntity)l.getBlockEntity(entry);
         var out=(PhotosensitivePortEntity)l.getBlockEntity(exit);
         h.runAfterDelay(30,()->{
             SpectrumNetwork.recalculate(l);
-            for(var pos:new BlockPos[]{first,second}){
+            for(int i=1;i<length-1;i++){
+                var pos=entry.east(i).above();
                 var light=((LaserReceiverEntity)l.getBlockEntity(pos)).received();
                 var port=(PhotosensitivePortEntity)l.getBlockEntity(pos.above());
+                if(!pos.equals(first) && !(lightLast && pos.equals(last))){
+                    h.assertTrue(port.received()==null && light==null,"Unlit station at "+pos);
+                    continue;
+                }
                 h.assertTrue(new SpectrumNetwork.Combined(1,5).equals(port.received()),"Port needs S5 yellow, got "+port.received());
                 h.assertTrue(new SpectrumNetwork.Combined(1,4).equals(light),"Emitter needs S4 yellow, got "+light+" at "+pos);
             }
@@ -81,8 +100,16 @@ public final class LaserConveyorGameTests {
             long start=l.getGameTime();
             h.succeedWhen(()->{
                 h.assertTrue(out.stored()==1,"Expected one output, input="+in.stored()+" output="+out.stored());
-                h.assertTrue(in.stored()==0 && l.getGameTime()-start>=40,"Both exposures required");
-                h.assertTrue(ItemStack.matches(out.handler(Direction.EAST).getStackInSlot(0),ModItem.MECHANICAL_CHIP.toStack()),"Output cannot pull a half-finished substrate");
+                h.assertTrue(in.stored()==0 && l.getGameTime()-start>=(lightLast?40:20),"Each lit station requires full exposure");
+                var result=out.handler(Direction.EAST).getStackInSlot(0);
+                if(lightLast){
+                    h.assertTrue(ItemStack.matches(result,ModItem.MECHANICAL_CHIP.toStack()),"Two lit stations produce one mechanical chip");
+                    h.assertTrue(((LaserReceiverEntity)l.getBlockEntity(last)).processingProgress==20,"Last lit station processed the chip");
+                }else{
+                    var data=result.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA,net.minecraft.world.item.component.CustomData.EMPTY);
+                    h.assertTrue(result.is(ModItem.CHIP_SUBSTRATE.get()) && data.copyTag().getInt("MechanicalChipLaserStep")==1,
+                            "Unlit exit passes the substrate with its completed step intact");
+                }
                 for(var chunk:forced)l.setChunkForced(chunk.x,chunk.z,false);
             });
         });

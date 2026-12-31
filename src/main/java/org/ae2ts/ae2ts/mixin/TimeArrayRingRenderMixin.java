@@ -4,6 +4,7 @@ import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 import org.ae2ts.ae2ts.block.client.TimeArrayMovingRings;
+import org.ae2ts.ae2ts.block.client.UnificationMovingRings;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -16,7 +17,7 @@ public abstract class TimeArrayRingRenderMixin {
             com.mojang.blaze3d.vertex.PoseStack poses,com.mojang.blaze3d.vertex.VertexConsumer consumer,
             boolean cull,net.minecraft.util.RandomSource random,net.neoforged.neoforge.client.model.data.ModelData data,
             net.minecraft.client.renderer.RenderType type,CallbackInfo ci){
-        if(TimeArrayMovingRings.hides(pos,state)||org.ae2ts.ae2ts.block.client.SpatialMovingStructure.hides(pos,state)||org.ae2ts.ae2ts.hollow.HollowRenderer.hides(pos,state)){ci.cancel();return;}
+        if(UnificationMovingRings.hides(pos,state)||TimeArrayMovingRings.hides(pos,state)||org.ae2ts.ae2ts.block.client.SpatialMovingStructure.hides(pos,state)||org.ae2ts.ae2ts.hollow.HollowRenderer.hides(pos,state)){ci.cancel();return;}
         if(org.ae2ts.ae2ts.block.client.SpatialMovingStructure.showsPort(pos)){
             // Keep the real oriented model and layer, but bypass both neighbor culling and enclosed-world AO/light.
             var model=((BlockRenderDispatcher)(Object)this).getBlockModel(state);

@@ -200,7 +200,9 @@ public final class SchedulerCatalog {
     return entries().get(id).cells;
  }
 
- private static boolean matches(int id, BlockState actual, BlockState target) {
+ private static boolean matches(int id, BlockPos origin, BlockPos pos, BlockState actual, BlockState target) {
+    if (id == BOND_BREAKER)
+        return UnificationStructure.accepts(origin, pos, target.getBlock(), actual.getBlock());
     // A preplaced spatial port's front is cosmetic. Preserve its block entity and state.
     if (id == SPATIAL && target.is(AccessPortRegistration.SPATIAL_GEOMETRY.block().get()))
         return actual.is(target.getBlock());
@@ -275,7 +277,7 @@ public final class SchedulerCatalog {
             states.put(cell.state, target);
         }
         var actual = level.getBlockState(pos);
-        if (matches(id, actual, target) || actual.isAir() && target.isAir()) {
+        if (matches(id, origin, pos, actual, target) || actual.isAir() && target.isAir()) {
             existing.add(new Cell(pos, target));
             continue;
         }
@@ -296,7 +298,7 @@ public final class SchedulerCatalog {
         for (var cell : existing) {
             if (!level.hasChunkAt(cell.pos)) return reject(p, unloaded);
             var actual = level.getBlockState(cell.pos);
-            if (!matches(id, actual, cell.state) && !(actual.isAir() && cell.state.isAir()))
+            if (!matches(id, origin, cell.pos, actual, cell.state) && !(actual.isAir() && cell.state.isAir()))
                 return reject(p, "搭建期间方块已改变  " + cell.pos.toShortString());
         }
         for (var cell : missing)
@@ -315,6 +317,8 @@ public final class SchedulerCatalog {
             if (!level.hasChunkAt(pos) || !level.getBlockState(pos).isAir() || !level.setBlock(pos, cell.state, 3)
                     || !level.getBlockState(pos).equals(cell.state))
                 return reject(p, "无法放置  " + pos.toShortString());
+            if (id == BOND_BREAKER && pos.equals(origin) && level.getBlockEntity(pos) instanceof UnificationControllerEntity controller)
+                controller.node().setOwningPlayer(p);
             materials.placed(item);
             placed++;
         }

@@ -19,6 +19,7 @@ public abstract class SpatialStructureChangeMixin {
         if(cir.getReturnValue()!=null&&cir.getReturnValue()!=state)
             org.ae2ts.ae2ts.hollow.HollowInvalidation.changed(((LevelChunk)(Object)this).getLevel(),pos);
         if(cir.getReturnValue()!=null&&cir.getReturnValue().getBlock()!=state.getBlock()) {
+            org.ae2ts.ae2ts.block.UnificationStructure.changed(((LevelChunk)(Object)this).getLevel(),pos);
             SpatialInvalidation.changed(((LevelChunk)(Object)this).getLevel(),pos);
             org.ae2ts.ae2ts.block.TimeArrayImmediateInvalidation.changed(((LevelChunk)(Object)this).getLevel(),pos);
         }
