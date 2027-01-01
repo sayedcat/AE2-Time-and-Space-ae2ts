@@ -1,0 +1,36 @@
+// Run with gradlew --no-configuration-cache -I scripts/planner-regression.gradle runGameTestServer
+allprojects {
+    afterEvaluate {
+        sourceSets {
+            plannerRegression {
+                java.srcDir 'src/test/java'
+                java.include '**/PlannerGrowthGameTests.java', '**/PackPlanningRegressionGameTests.java',
+                        '**/SeedCycleGameTests.java', '**/GeneralCyclePlannerGameTests.java',
+                        '**/TemplateCycleGameTests.java', '**/TimeCycleEntryGameTests.java',
+                        '**/TimePlanningGameTests.java', '**/VideoPlanningGameTests.java',
+                        '**/LargeExactPlannerGameTests.java', '**/ExactOrderGameTests.java',
+                        '**/MemoryAssistGameTests.java', '**/TimeCraftingAccessGameTests.java',
+                        '**/ExactCountCheck.java', '**/GameTestPlayers.java', '**/OptionalCpuTestSupport.java'
+                resources.srcDir 'src/test/resources'
+                compileClasspath = sourceSets.test.compileClasspath
+                runtimeClasspath = output + sourceSets.main.runtimeClasspath
+            }
+        }
+        tasks.named('compilePlannerRegressionJava', JavaCompile) {
+            classpath = tasks.named('compileTestJava', JavaCompile).get().classpath
+            dependsOn tasks.named('compileTestJavaDependencies'), tasks.named('classes')
+        }
+        neoForge.mods {
+            plannerRegression {
+                sourceSet(sourceSets.main)
+                sourceSet(sourceSets.plannerRegression)
+            }
+        }
+        neoForge.runs.gameTestServer {
+            loadedMods = [neoForge.mods.getByName('plannerRegression')]
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'ae2ts,ae2ts_time_planning_tests'
+            gameDirectory = project.file('build/planner-regression/server')
+            jvmArgument '-Xmx4G'
+        }
+    }
+}
