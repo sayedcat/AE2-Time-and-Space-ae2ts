@@ -66,24 +66,24 @@ public final class SophisticatedBulkGameTests {
             });
         });
     }
-    @GameTest(template="empty",timeoutTicks=130) public static void screenshotTimeBarrelTransfersMillion(GameTestHelper h){rate(h,0,1_366_528,1_048_576,false);}
-    @GameTest(template="empty",timeoutTicks=130) public static void catchupBarrelUsesTenMillion(GameTestHelper h){rate(h,1,20_000_000,10_000_000,false);}
-    @GameTest(template="empty",timeoutTicks=130) public static void surpassBarrelDrainsRealIntMaximum(GameTestHelper h){rate(h,2,Integer.MAX_VALUE,Integer.MAX_VALUE,false);}
-    @GameTest(template="empty",timeoutTicks=130) public static void limitedNetheriteBarrelSupportsBulk(GameTestHelper h){rate(h,0,1_366_528,1_048_576,true);}
-    private static void rate(GameTestHelper h,int tier,int amount,long first,boolean limited){
+    @GameTest(template="empty",timeoutTicks=130) public static void timeBarrelDrainsRealIntMaximum(GameTestHelper h){rate(h,0,Integer.MAX_VALUE,false);}
+    @GameTest(template="empty",timeoutTicks=130) public static void catchupBarrelDrainsRealIntMaximum(GameTestHelper h){rate(h,1,Integer.MAX_VALUE,false);}
+    @GameTest(template="empty",timeoutTicks=130) public static void surpassBarrelDrainsRealIntMaximum(GameTestHelper h){rate(h,2,Integer.MAX_VALUE,false);}
+    @GameTest(template="empty",timeoutTicks=130) public static void limitedNetheriteBarrelSupportsBulk(GameTestHelper h){rate(h,0,1_366_528,true);}
+    private static void rate(GameTestHelper h,int tier,int amount,boolean limited){
         var host=VectorEnergyGameTests.host(h,tier);var barrel=barrel(h,limited);
         h.runAtTickTime(8,()->{
             seed(barrel,amount);var inv=barrel.getStorageWrapper().getInventoryHandler();
             var external=h.getLevel().getCapability(Capabilities.ItemHandler.BLOCK,h.absolutePos(POS),Direction.UP);
             h.assertTrue(external!=null&&external.extractItem(0,Integer.MAX_VALUE,true).getCount()==64,"Outside vector scope native storage remains limited to one stack");
             VectorTransfer.pull(host,port(h),0,VectorResourceMode.ITEMS);
-            h.assertTrue(stored(host)==first&&inv.getSlotStack(0).getCount()==amount-first,"Actual native barrel bulk debit and tier cap exact: got="+stored(host)+" source="+inv.getSlotStack(0).getCount());
+            h.assertTrue(stored(host)==amount&&inv.getSlotStack(0).isEmpty(),"Actual native barrel bulk debit and tier cap exact: got="+stored(host)+" source="+inv.getSlotStack(0).getCount());
             VectorTransfer.pull(host,port(h),1,VectorResourceMode.ITEMS);
-            h.assertTrue(stored(host)==first,"Same real tick cannot exceed shared limit or duplicate empty barrel");
+            h.assertTrue(stored(host)==amount,"Same round cannot duplicate empty barrel");
             h.assertTrue(!VectorBulkExtraction.active()&&external.extractItem(0,Integer.MAX_VALUE,true).getCount()<=64,"Scoped batch override leaves no native extraction change");
             h.runAfterDelay(1,()->{
                 VectorTransfer.pull(host,port(h),2,VectorResourceMode.ITEMS);
-                h.assertTrue(stored(host)==amount&&inv.getSlotStack(0).isEmpty(),"Next tick drains remaining real barrel content without duplication");h.succeed();
+                h.assertTrue(stored(host)==amount&&inv.getSlotStack(0).isEmpty(),"Next tick cannot duplicate empty barrel");h.succeed();
             });
         });
     }
@@ -93,10 +93,11 @@ public final class SophisticatedBulkGameTests {
         h.runAtTickTime(8,()->{
             seed(barrel,1_366_528);int n=VectorEnergyGameTests.link(h,host,POS,false);
             h.runAfterDelay(1,()->{
-                h.assertTrue(stored(host)==1_048_576,"Real world vector ticker transfers full million instead of 64");
+                h.assertTrue(stored(host)==1_366_528,"Real world vector ticker drains the barrel in one round");
                 host.vectorConnections().disconnect(n);
+                seed(barrel,317_952);
                 h.runAfterDelay(2,()->{
-                    h.assertTrue(stored(host)==1_048_576&&barrel.getStorageWrapper().getInventoryHandler().getSlotStack(0).getCount()==317_952,"Disconnect immediately stops batch extraction");barrel.clearContent();h.succeed();
+                    h.assertTrue(stored(host)==1_366_528&&barrel.getStorageWrapper().getInventoryHandler().getSlotStack(0).getCount()==317_952,"Disconnect immediately stops batch extraction");barrel.clearContent();h.succeed();
                 });
             });
         });
@@ -121,7 +122,7 @@ public final class SophisticatedBulkGameTests {
             h.assertTrue(stored(host)==0,"Native blocked slot prevents extraction through batch path");
             inv.setSlotBlockedPredicate(slot->false,slot->false);
             VectorTransfer.pull(host,port(h),2,VectorResourceMode.ITEMS);
-            h.assertTrue(stored(host)==1_048_576,"Permitted native filter and unblocked slot restore tiered bulk extraction");barrel.clearContent();h.succeed();
+            h.assertTrue(stored(host)==1_366_528,"Permitted native filter and unblocked slot restore tiered bulk extraction");barrel.clearContent();h.succeed();
         });
     }
     @GameTest(template="empty",timeoutTicks=130) public static void fullReturnsAndNativeNbtKeepExactSource(GameTestHelper h){

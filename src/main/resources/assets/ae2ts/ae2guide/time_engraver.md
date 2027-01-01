@@ -13,6 +13,10 @@ item_ids:
 
 <Recipe id="ae2ts:progression/i06" />
 
-时间镌刻机是你能做的第二台机器，精细程度为原子等级，本身可以存储 16M FE 电量。
+时间镌刻机是原子级加工设备，能储存 16M FE，也兼容[时间注入器](time_injector.md)的分子级配方。
+
+首次试机可以用下面的配方。放入 1 个赛特斯石英块，一轮就能得到 4 个运算处理器。
 
 <Recipe id="ae2ts:time_engraving/calculation_processor" />
+
+再往上一级是[超时空装配单元](processing_machines.md)。

@@ -72,17 +72,18 @@ public final class TimeInterfaceReturnGameTests {
             be.returnItemsToNetwork();
             h.assertTrue(buffer.getAmount(0) == 4 && received.get(IRON) == 3, "Partial network space removes only accepted items");
 
-            buffer.setStack(0, new GenericStack(IRON, Integer.MAX_VALUE));
-            buffer.setStack(1, new GenericStack(GOLD, Integer.MAX_VALUE));
+            long limit = variant == 2 ? Long.MAX_VALUE : Integer.MAX_VALUE;
+            buffer.setStack(0, new GenericStack(IRON, limit));
+            buffer.setStack(1, new GenericStack(GOLD, limit));
             var restored = new TimeTechInterfaceBlockEntity(be.getBlockPos(), be.getBlockState());
             restored.setLevel(h.getLevel());
             try {
                 restored.loadWithComponents(be.saveWithFullMetadata(h.getLevel().registryAccess()), h.getLevel().registryAccess());
-                h.assertTrue(restored.getReturnInventory().getAmount(0) == Integer.MAX_VALUE
-                        && restored.getReturnInventory().getAmount(1) == Integer.MAX_VALUE,
-                        "Two int-max real item amounts survive save/load exactly");
+                h.assertTrue(restored.getReturnInventory().getAmount(0) == limit
+                        && restored.getReturnInventory().getAmount(1) == limit,
+                        "Two maximum real item amounts survive save/load exactly");
                 restored.returnItemsToNetwork();
-                h.assertTrue(restored.getReturnInventory().getAmount(0) == Integer.MAX_VALUE,
+                h.assertTrue(restored.getReturnInventory().getAmount(0) == limit,
                         "Offline node keeps persisted material");
             } finally { restored.setRemoved(); }
 
@@ -95,22 +96,24 @@ public final class TimeInterfaceReturnGameTests {
             placed.setLevel(h.getLevel());
             try {
                 placed.importSettings(appeng.util.SettingsFrom.DISMANTLE_ITEM, packedDrops.getFirst().getComponents(), null);
-                h.assertTrue(placed.getReturnInventory().getAmount(0) == Integer.MAX_VALUE
-                        && placed.getReturnInventory().getAmount(1) == Integer.MAX_VALUE,
+                h.assertTrue(placed.getReturnInventory().getAmount(0) == limit
+                        && placed.getReturnInventory().getAmount(1) == limit,
                         "Re-placing the packed interface restores every real item");
             } finally { placed.setRemoved(); }
 
-            room[0] = Long.MAX_VALUE;
+            received.clear();
+            room[0] = limit;
             tickAmount[0] = 0;
-            long before = received.get(IRON) + received.get(GOLD);
             // Let the registered block ticker run, rather than calling the method twice in a tick.
             h.runAfterDelay(1, () -> {
-                h.assertTrue(tickAmount[0] == Integer.MAX_VALUE, "One real server tick moves exactly the shared int maximum");
-                h.assertTrue(buffer.getAmount(0) + buffer.getAmount(1) == Integer.MAX_VALUE,
+                h.assertTrue(tickAmount[0] == limit, "One real server tick moves the tier's maximum");
+                h.assertTrue(buffer.getAmount(0) + buffer.getAmount(1) == limit,
                         "All return slots share one tick budget");
+                room[0] = limit;
+                tickAmount[0] = 0;
                 h.runAfterDelay(1, () -> {
-                    h.assertTrue(buffer.isEmpty() && received.get(IRON) + received.get(GOLD)
-                            == before + 2L * Integer.MAX_VALUE, "Next tick drains remainder without overflow or duplication");
+                    h.assertTrue(buffer.isEmpty() && received.get(IRON) == limit && received.get(GOLD) == limit
+                            && tickAmount[0] == limit, "Next tick drains remainder without overflow or duplication");
                     // Guard a return callback routing into this same automation inventory.
                     buffer.setStack(0, new GenericStack(IRON, 8));
                     var generic = h.getLevel().getCapability(AECapabilities.GENERIC_INTERNAL_INV, be.getBlockPos(), Direction.UP);

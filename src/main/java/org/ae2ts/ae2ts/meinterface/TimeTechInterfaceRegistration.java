@@ -50,9 +50,11 @@ public final class TimeTechInterfaceRegistration {
         return Ae2ts.ITEMS.register(id, () -> new appeng.items.parts.PartItem<>(new Item.Properties(),
                 TimeTechInterfacePart.class, TimeTechInterfacePart::new));
     }
+    public static final int CATCHUP_UNITS = 4096;
+
     public static int units(Item item) {
         return item == SURPASS_ITEM.get() || item == SURPASS_PART.get() ? 8192
-                : item == CATCHUP_ITEM.get() || item == CATCHUP_PART.get() ? 4096 : 2048;
+                : item == CATCHUP_ITEM.get() || item == CATCHUP_PART.get() ? CATCHUP_UNITS : 2048;
     }
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<InterfaceBlockEntity>> ENTITY =

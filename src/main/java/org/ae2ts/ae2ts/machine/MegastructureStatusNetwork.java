@@ -21,26 +21,52 @@ import org.ae2ts.ae2ts.hollow.*;
 /** Snapshots are read-only. Changes require a separate validated server action. */
 public final class MegastructureStatusNetwork {
     public static final int PAGE_SIZE=32;
+    public static final int RIPPER_ROWS = 4;
     public record Row(ResourceLocation recipe,List<GenericStack> inputs,List<GenericStack> outputs,long remaining,int left,int total,boolean awaitingOutput,ProcessingTask control){
         public Row{inputs=List.copyOf(inputs);outputs=List.copyOf(outputs);}
     }
     public record View(boolean hollow,long parallel,long taskLimit,int matched,int required,boolean formed,boolean loaded,boolean online,int totalTasks,int offset,List<Row> rows, ReverseView reverse){
         public View{rows=List.copyOf(rows);}
     }
-    public record ReverseView(boolean portOutput, ResourceLocation item, long count,
+    // Serialize the path browser once per page, independently of the number of work rows.
+    public record ReverseView(List<ReverseRow> rows, MolecularPaths.Page paths) {
+        public ReverseView { rows = List.copyOf(rows); }
+
+        static ReverseView of(UnificationControllerEntity host, int offset, MolecularPaths.Query query) {
+            var rows = host.unweaver().jobs(offset, RIPPER_ROWS).stream().map(ReverseRow::of).toList();
+            return new ReverseView(rows, MolecularPaths.snapshot(host, query));
+        }
+
+        void write(RegistryFriendlyByteBuf b) {
+            b.writeVarInt(rows.size());
+            for (var row : rows) row.write(b);
+            b.writeBoolean(paths != null);
+            if (paths != null) paths.write(b);
+        }
+
+        static ReverseView read(RegistryFriendlyByteBuf b) {
+            int count = b.readVarInt();
+            if (count < 0 || count > RIPPER_ROWS) throw new IllegalArgumentException("Invalid unweaving page");
+            var rows = new ArrayList<ReverseRow>(count);
+            for (int i=0; i<count; i++) rows.add(ReverseRow.read(b));
+            return new ReverseView(rows, b.readBoolean() ? MolecularPaths.Page.read(b) : null);
+        }
+    }
+
+    public record ReverseRow(boolean portOutput, ResourceLocation item, long count,
                               ResourceLocation selection, int required, boolean missingEntropy, boolean returning,
                               boolean locked, boolean unavailable, boolean toPort, List<GenericStack> products,
-                              MolecularPaths.Page paths, ProcessingTask control) {
-        static ReverseView of(UnificationControllerEntity host, MolecularPaths.Query query) {
-            var state = host.unweaver();
-            var selected = !state.invalidOrder() ? state.selected() : null;
+                              boolean online, ProcessingTask control) {
+        static ReverseRow of(MolecularUnweaver.Job state) {
+            boolean invalid = state.invalidOrder();
+            var selected = invalid ? null : state.selected();
             var products = state.returning() || state.task() != null && state.task().refunding() ? state.bufferedProducts()
                     : state.count() > 0 && selected != null ? selected.materials() : List.<GenericStack>of();
-            return new ReverseView(state.portOutput(), state.target(), state.count(),
+            return new ReverseRow(state.portOutput(), state.target(), state.count(),
                     selected == null ? null : selected.id(), selected == null ? 0 : selected.required(),
                     state.missingEntropy(), state.returning(), state.ordered() && selected != null,
-                    state.invalidOrder() || state.recipes().isEmpty(), state.routesToPort(), products,
-                    MolecularPaths.snapshot(host, query), state.task());
+                    invalid || state.recipes().isEmpty(), state.routesToPort(), products,
+                    state.online(), state.task());
         }
         void write(RegistryFriendlyByteBuf b) {
             b.writeBoolean(portOutput);
@@ -50,27 +76,32 @@ public final class MegastructureStatusNetwork {
             b.writeVarInt(required); b.writeBoolean(missingEntropy); b.writeBoolean(returning); b.writeBoolean(locked);
             b.writeBoolean(unavailable); b.writeBoolean(toPort);
             writeStacks(b, products);
-            b.writeBoolean(paths != null);
-            if (paths != null) paths.write(b);
-            b.writeNullable(control, (buf, task) -> task.write(buf));
+            b.writeBoolean(online);
+            control.write(b);
         }
-        static ReverseView read(RegistryFriendlyByteBuf b) {
-            return new ReverseView(b.readBoolean(), b.readNullable(buf -> buf.readResourceLocation()),
+        static ReverseRow read(RegistryFriendlyByteBuf b) {
+            return new ReverseRow(b.readBoolean(), b.readNullable(buf -> buf.readResourceLocation()),
                     b.readVarLong(), b.readNullable(buf -> buf.readResourceLocation()), b.readVarInt(),
                     b.readBoolean(), b.readBoolean(), b.readBoolean(), b.readBoolean(), b.readBoolean(),
-                    readStacks(b), b.readBoolean() ? MolecularPaths.Page.read(b) : null, b.readNullable(ProcessingTask::read));
+                    readStacks(b), b.readBoolean(), ProcessingTask.read(b));
         }
     }
     public enum Action { CHOOSE, WITHDRAW }
     public record Control(ResourceLocation dimension, BlockPos pos, Action action, ResourceLocation item,
-                          ResourceLocation recipe) implements CustomPacketPayload {
+                          ResourceLocation recipe, UUID taskId, int offset) implements CustomPacketPayload {
+        public Control(ResourceLocation dimension, BlockPos pos, Action action, ResourceLocation item, ResourceLocation recipe) {
+            this(dimension, pos, action, item, recipe, null, 0);
+        }
         public static final Type<Control> TYPE = new Type<>(ResourceLocation.parse("ae2ts:bond_ripper_control"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Control> CODEC = StreamCodec.of((b, p) -> {
             b.writeResourceLocation(p.dimension); b.writeBlockPos(p.pos); b.writeEnum(p.action);
             b.writeNullable(p.item, (buf, id) -> buf.writeResourceLocation(id));
             b.writeNullable(p.recipe, (buf, id) -> buf.writeResourceLocation(id));
+            b.writeNullable(p.taskId, (buf, id) -> buf.writeUUID(id));
+            b.writeVarInt(p.offset);
         }, b -> new Control(b.readResourceLocation(), b.readBlockPos(), b.readEnum(Action.class),
-                b.readNullable(buf -> buf.readResourceLocation()), b.readNullable(buf -> buf.readResourceLocation())));
+                b.readNullable(buf -> buf.readResourceLocation()), b.readNullable(buf -> buf.readResourceLocation()),
+                b.readNullable(buf -> buf.readUUID()), b.readVarInt()));
         public Type<Control> type() { return TYPE; }
     }
     public static void control(ServerPlayer player, Control p) {
@@ -80,10 +111,10 @@ public final class MegastructureStatusNetwork {
         var state = host.unweaver();
         boolean ok = switch (p.action) {
             case CHOOSE -> state.choose(p.item, p.recipe);
-            case WITHDRAW -> state.withdraw(player, p.item);
+            case WITHDRAW -> state.withdraw(player, p.item, p.taskId);
         };
         if (!ok) player.displayClientMessage(Component.translatable("gui.ae2ts.unweave.rejected"), true);
-        send(player, p.pos, false, snapshot(host, 0));
+        send(player, p.pos, false, snapshot(host, p.offset));
     }
 
     public record TaskCommand(ResourceLocation dimension, BlockPos pos, UUID taskId, ProcessingTask.Action action,
@@ -146,9 +177,9 @@ public final class MegastructureStatusNetwork {
     static List<GenericStack> readStacks(RegistryFriendlyByteBuf b){int n=b.readVarInt();if(n<0||n>64)throw new IllegalArgumentException("Invalid recipe display");var out=new ArrayList<GenericStack>(n);for(int i=0;i<n;i++)out.add(GenericStack.STREAM_CODEC.decode(b));return out;}
     public static void register(RegisterPayloadHandlersEvent event){var r=event.registrar("5");
         r.playToServer(TaskCommand.TYPE,TaskCommand.CODEC,(p,c)->{if(c.player() instanceof ServerPlayer player)controlTask(player,p);});
-        event.registrar("3").playToServer(Control.TYPE,Control.CODEC,(p,c)->{if(c.player() instanceof ServerPlayer player)control(player,p);});
+        event.registrar("5").playToServer(Control.TYPE,Control.CODEC,(p,c)->{if(c.player() instanceof ServerPlayer player)control(player,p);});
         r.playToServer(Request.TYPE,Request.CODEC,(p,c)->{if(c.player() instanceof ServerPlayer player)refresh(player,p);});
-        r.playToClient(Update.TYPE,Update.CODEC,(p,c)->MegastructureStatusScreen.receive(p));
+        event.registrar("6").playToClient(Update.TYPE,Update.CODEC,(p,c)->MegastructureStatusScreen.receive(p));
     }
     public static boolean allowed(ServerPlayer player,BlockPos pos){return player.isAlive()&&player.serverLevel().hasChunkAt(pos)&&player.distanceToSqr(pos.getCenter())<=64&&SpatialAccess.mayEdit(player,pos);}
     public static void open(ServerPlayer player,BlockPos pos){
@@ -167,13 +198,15 @@ public final class MegastructureStatusNetwork {
         if(host==null||host.isRemoved()||host.getLevel()==null||host.getLevel().isClientSide)return null;
         if (host instanceof UnificationControllerEntity ripper) {
             var state = ripper.unweaver();
-            var reverse = ReverseView.of(ripper, paths);
+            int offset = Math.clamp(requestedOffset, 0, Math.max(0, state.taskCount()-1));
+            var reverse = ReverseView.of(ripper, offset, paths);
             int size = UnificationStructure.cells().size();
             boolean complete = ripper.formed();
             var progress = complete ? new UnificationStructure.Progress(size, true)
                     : UnificationStructure.progress(host.getLevel(), host.getBlockPos());
-            return new View(false, 1, 1, progress.matched(), size, complete, progress.loaded(), state.online(),
-                    state.busy() ? 1 : 0, 0, List.of(), reverse);
+            return new View(false, MolecularUnweaver.WORK_PARALLEL, MolecularUnweaver.CROSS_THREAD_PARALLEL,
+                    progress.matched(), size, complete, progress.loaded(), state.controllerOnline(),
+                    state.taskCount(), offset, List.of(), reverse);
         }
         boolean hollow=host instanceof HollowBlockEntity;if(!hollow&&!(host instanceof FactoryBlockEntity))return null;
         var level=host.getLevel();var pos=host.getBlockPos();var facing=hollow?((HollowBlockEntity)host).facing():((FactoryBlockEntity)host).facing();

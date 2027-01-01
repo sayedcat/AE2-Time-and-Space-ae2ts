@@ -19,11 +19,14 @@ final class JointMaterialPlanner {
     private final Map<AEKey,BigInteger> stock=new LinkedHashMap<>();
     private BigInteger[] diagnosticCounts;
     private int blockedCount;
+    private int replayAttempts;
+    private boolean seedBlocked;
     private BigInteger blockedOperations=BigInteger.ZERO;
     private Set<Integer> blockedRecipes=Set.of();
     String diagnostics() {
         return "jointRecipes=" + recipes.size() + " jointBlocked=" + blockedCount
-                + " blockedRecipes=" + blockedRecipes.size() + " blockedOperations=" + blockedOperations;
+                + " blockedRecipes=" + blockedRecipes.size() + " blockedOperations=" + blockedOperations
+                + " jointReplays=" + replayAttempts + " jointSeedBlocked=" + seedBlocked;
     }
     JointMaterialPlanner(ExactCraftingPlanner.Source source,Runnable check,long deadline){this.source=source;this.check=check;this.deadline=deadline;}
     Result plan(AEKey root,BigInteger amount){
@@ -94,6 +97,10 @@ final class JointMaterialPlanner {
         diagnosticCounts=counts.clone();
         if(Boolean.getBoolean("ae2ts.jointPlannerTrace"))System.out.println("JOINT_COUNTS_READY active="+Arrays.stream(counts).filter(n->n.signum()>0).count());
         var random=new Random(1739);var order=new ArrayList<Integer>();for(int j=0;j<counts.length;j++)if(counts[j].signum()>0)order.add(j);
+        if(!hasStartupSupply(order,supplied,counts)){
+            seedBlocked=true;
+            return null;
+        }
         var gains=new BigInteger[counts.length];for(int j=0;j<counts.length;j++){var r=recipes.get(j);int group=owner.get(r.pattern.getPrimaryOutput().what());var gain=BigInteger.ZERO;for(var e:r.out.entrySet())if(owner.get(e.getKey())==group)gain=gain.add(e.getValue());for(var e:r.in.entrySet())if(owner.get(e.getKey())==group)gain=gain.subtract(e.getValue());gains[j]=gain;}
         List<Integer> bestOrder=null;int bestBlocked=Integer.MAX_VALUE;BigInteger bestOperations=null;Set<Integer> focus=Set.of();
         for(int attempt=0;attempt<2048;attempt++){
@@ -101,7 +108,8 @@ final class JointMaterialPlanner {
             if(attempt%4==0)shuffled.sort(Comparator.comparingInt(j->owner.get(recipes.get(j).pattern.getPrimaryOutput().what())));
             if(attempt%4==1)shuffled.sort(Comparator.<Integer>comparingInt(j->owner.get(recipes.get(j).pattern.getPrimaryOutput().what())).thenComparing(j->gains[j],Comparator.reverseOrder()));
             if(attempt>64&&attempt%3!=0&&bestOrder!=null){shuffled=new ArrayList<>(bestOrder);var focused=new ArrayList<>(focus);for(int swap=0;swap<1+attempt%17;swap++){int a=focused.isEmpty()?random.nextInt(shuffled.size()):shuffled.indexOf(focused.get(random.nextInt(focused.size())));Collections.swap(shuffled,a,random.nextInt(shuffled.size()));}}
-            var result=replay(root,amount,counts,supplied,emit,shuffled);if(result!=null)return result;
+            replayAttempts++;
+            var result=replay(root,amount,counts,supplied,shuffled);if(result!=null)return result;
             if(blockedCount<bestBlocked||(blockedCount==bestBlocked&&(bestOperations==null||blockedOperations.compareTo(bestOperations)<0))){bestBlocked=blockedCount;bestOperations=blockedOperations;bestOrder=List.copyOf(shuffled);focus=blockedRecipes;if(Boolean.getBoolean("ae2ts.jointPlannerTrace"))System.out.println("JOINT_BEST blocked="+bestBlocked+" attempt="+attempt);}
             if(Boolean.getBoolean("ae2ts.jointPlannerTrace")&&attempt%16==0)System.out.println("JOINT_ORDER attempt="+attempt);
         }
@@ -163,22 +171,69 @@ final class JointMaterialPlanner {
         }
         if(Boolean.getBoolean("ae2ts.jointPlannerTrace"))System.out.println("JOINT_ROUNDING_LIMIT");return null;
     }
-    private Result replay(AEKey root,BigInteger amount,BigInteger[] counts,Map<AEKey,BigInteger> supplied,Map<AEKey,BigInteger> emit,List<Integer> order){
-        var held=new LinkedHashMap<>(supplied);var left=counts.clone();var sequence=new ArrayList<ExactSchedule.Part>();
-        var recipeByPattern=new IdentityHashMap<IPatternDetails,Recipe>();for(var r:recipes)recipeByPattern.put(r.pattern,r);
+    // Necessary condition only. Grant every reachable recipe all of its output
+    // without spending inputs. If even this upper bound cannot fund the first
+    // firing, shuffling the same firings cannot possibly supply a seed.
+    private boolean hasStartupSupply(List<Integer> order,Map<AEKey,BigInteger> supplied,BigInteger[] counts){
+        var upper=new HashMap<>(supplied);
+        var waiting=new HashMap<AEKey,List<Integer>>();
+        var pending=new ArrayDeque<>(order);
+        var left=counts.clone();
+        while(!pending.isEmpty()){
+            check.run();
+            int j=pending.removeFirst();var recipe=recipes.get(j);
+            AEKey blocked=null;
+            for(var e:recipe.in.entrySet())if(upper.getOrDefault(e.getKey(),BigInteger.ZERO).compareTo(e.getValue())<0){
+                blocked=e.getKey();break;
+            }
+            if(blocked!=null){
+                waiting.computeIfAbsent(blocked,k->new ArrayList<>()).add(j);
+                continue;
+            }
+            left[j]=BigInteger.ZERO;
+            for(var e:recipe.out.entrySet()){
+                upper.merge(e.getKey(),e.getValue().multiply(counts[j]),BigInteger::add);
+                var dependents=waiting.remove(e.getKey());
+                if(dependents!=null)pending.addAll(dependents);
+            }
+        }
+        if(waiting.isEmpty())return true;
+        setBlocked(left);return false;
+    }
+
+    private record Firing(Recipe recipe,BigInteger count){}
+    private Result replay(AEKey root,BigInteger amount,BigInteger[] counts,Map<AEKey,BigInteger> supplied,List<Integer> order){
+        var held=new LinkedHashMap<>(supplied);var left=counts.clone();var firings=new ArrayList<Firing>();
         for(int round=0;round<512;round++){
             check.run();boolean progress=false;
             for(int j:order){if(left[j].signum()==0)continue;var r=recipes.get(j);var n=left[j];
-                for(var e:r.in.entrySet())n=n.min(held.getOrDefault(e.getKey(),BigInteger.ZERO).divide(e.getValue()));
+                for(var e:r.in.entrySet()){
+                    var first=held.getOrDefault(e.getKey(),BigInteger.ZERO).subtract(e.getValue());
+                    if(first.signum()<0){n=BigInteger.ZERO;break;}
+                    var drain=e.getValue().subtract(r.out.getOrDefault(e.getKey(),BigInteger.ZERO));
+                    if(drain.signum()>0)n=n.min(first.divide(drain).add(BigInteger.ONE));
+                }
                 if(n.signum()==0)continue;final var batch=n;
                 r.in.forEach((k,q)->held.merge(k,q.multiply(batch).negate(),BigInteger::add));r.out.forEach((k,q)->held.merge(k,q.multiply(batch),BigInteger::add));
-                left[j]=left[j].subtract(n);sequence.add(ExactSchedule.step(r.pattern,ExactCount.of(n)));progress=true;
+                left[j]=left[j].subtract(n);firings.add(new Firing(r,n));progress=true;
             }
             if(Arrays.stream(left).allMatch(n->n.signum()==0)){
                 if(held.getOrDefault(root,BigInteger.ZERO).compareTo(stock.getOrDefault(root,BigInteger.ZERO).add(amount))<0)return null;
                 var prefix=new LinkedHashMap<AEKey,BigInteger>();var used=new LinkedHashMap<AEKey,BigInteger>();
-                for(var part:sequence){var r=recipeByPattern.get(part.pattern());var n=part.count().toBigInteger(100);
-                    for(var e:r.in.entrySet()){prefix.merge(e.getKey(),e.getValue().multiply(n).negate(),BigInteger::add);used.merge(e.getKey(),prefix.get(e.getKey()).negate().max(BigInteger.ZERO),BigInteger::max);}
+                var sequence=new ArrayList<ExactSchedule.Part>();
+                for(var part:firings){var r=part.recipe;var n=part.count;
+                    boolean serial=false;
+                    for(var e:r.in.entrySet()){
+                        var returned=r.out.getOrDefault(e.getKey(),BigInteger.ZERO);
+                        var drain=e.getValue().subtract(returned).max(BigInteger.ZERO);
+                        var need=e.getValue().add(drain.multiply(n.subtract(BigInteger.ONE)));
+                        var previous=prefix.getOrDefault(e.getKey(),BigInteger.ZERO);
+                        used.merge(e.getKey(),need.subtract(previous).max(BigInteger.ZERO),BigInteger::max);
+                        prefix.put(e.getKey(),previous.subtract(e.getValue().multiply(n)));
+                        serial|=returned.signum()>0&&n.compareTo(BigInteger.ONE)>0;
+                    }
+                    sequence.add(serial?ExactSchedule.repeat(List.of(ExactSchedule.step(r.pattern,ExactCount.ONE)),ExactCount.of(n))
+                            :ExactSchedule.step(r.pattern,ExactCount.of(n)));
                     r.out.forEach((k,q)->prefix.merge(k,q.multiply(n),BigInteger::add));
                 }
                 var emitted=new LinkedHashMap<AEKey,BigInteger>();var surplus=new LinkedHashMap<AEKey,BigInteger>();

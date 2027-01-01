@@ -15,7 +15,7 @@ public final class SpatialShaderCompat {
             return null;
         }
     }
-    static boolean shaderPackActive() {
+    public static boolean shaderPackActive() {
         if (SHADER_PACK == null) return false;
         try { return (boolean) SHADER_PACK.invokeExact(); } catch (Throwable ignored) { return false; }
     }

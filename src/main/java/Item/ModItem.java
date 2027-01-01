@@ -48,6 +48,8 @@ public class ModItem {
             () -> new Item(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<Item> GRAVITY_PROBE = ITEMS.register("gravity_probe",
             () -> new org.ae2ts.ae2ts.equipment.gravity.GravityProbeItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<Item> SPATIAL_DISTORTER = ITEMS.register("spatial_distorter",
+            () -> new org.ae2ts.ae2ts.wormhole.SpatialDistorterItem(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<Item> PARITY_POCKET_WATCH = ITEMS.register("parity_pocket_watch",
             () -> new org.ae2ts.ae2ts.equipment.parity.ParityPocketWatchItem(new Item.Properties().stacksTo(1)));
     // 动态指针通过服务端罗盘服务追踪完整的陨星核心。

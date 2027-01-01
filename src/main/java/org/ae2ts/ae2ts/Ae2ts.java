@@ -171,6 +171,7 @@ public class Ae2ts {
         output.accept(TRIANGULAR_PRISM_ITEM.get());
         output.accept(SPACETIME_CONTROLLER_ITEM.get());
         output.accept(ModItem.GRAVITY_PROBE.get());
+        output.accept(ModItem.SPATIAL_DISTORTER.get());
         output.accept(ModItem.PARITY_POCKET_WATCH.get());
         output.accept(ModItem.VANISHING_COMPASS.get());
         if(ModItem.ANOMALOUS_SEEDS!=null)output.accept(ModItem.ANOMALOUS_SEEDS.get());
@@ -301,6 +302,7 @@ public class Ae2ts {
         modEventBus.addListener(this::commonSetup);
         modEventBus.addListener(BrainInterfaceNetwork::register);
         modEventBus.addListener(org.ae2ts.ae2ts.equipment.gravity.GravityProbeNetwork::register);
+        modEventBus.addListener(org.ae2ts.ae2ts.wormhole.WormholeNetwork::register);
         modEventBus.addListener(org.ae2ts.ae2ts.equipment.travel.TravelArmorNetwork::register);
         modEventBus.addListener(org.ae2ts.ae2ts.genesis.GenesisNetwork::register);
         modEventBus.addListener(org.ae2ts.ae2ts.equipment.parity.ParityWatchNetwork::register);

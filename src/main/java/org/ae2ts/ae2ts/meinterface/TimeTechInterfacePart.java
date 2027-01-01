@@ -135,7 +135,10 @@ public final class TimeTechInterfacePart extends InterfacePart implements TimeTe
         var port = adjacentPort();
         int inputs=inputClock.due(now,InterfaceTransferConfig.interval(this,false));
         int outputs=outputClock.due(now,InterfaceTransferConfig.interval(this,true));
-        for(int i=0;i<inputs;i++)org.ae2ts.ae2ts.vector.VectorTransfer.pull(this, port, inputScan++, inputMode);
+        for (int i = 0; i < inputs; i++) {
+            keyTransfers.beginInputRound(this, now);
+            org.ae2ts.ae2ts.vector.VectorTransfer.pull(this, port, inputScan++, inputMode);
+        }
         for(int i=0;i<outputs;i++)org.ae2ts.ae2ts.vector.VectorTransfer.push(this, port, outputScan++, outputMode);
     }
     private void writeModes(CompoundTag tag) {
@@ -153,7 +156,7 @@ public final class TimeTechInterfacePart extends InterfacePart implements TimeTe
     }
     private static final String RETURN_TAG = "Ae2tsReturnBuffer";
     private static final String STOCK_TAG = "Ae2tsOwnedStock";
-    private final TimeInterfaceReturnInventory returns = new TimeInterfaceReturnInventory(this::returnsChanged);
+    private final TimeInterfaceReturnInventory returns = new TimeInterfaceReturnInventory(this, this::returnsChanged);
     private final GenericInternalInventory automation = new TimeInterfaceAutomationInventory(getStorage(), returns);
     private static ResourceLocation base(String kind) { return ResourceLocation.fromNamespaceAndPath("ae2ts", "part/me_" + kind + "_interface"); }
     private static final ResourceLocation[] BASES = {base("time"), base("catchup"), base("surpass")};
@@ -233,13 +236,7 @@ public final class TimeTechInterfacePart extends InterfacePart implements TimeTe
         }
     }
     @Override public boolean packReturnsInItem() {
-        if(attachedProduction.hasPending())return true;
-        long count = timeLogic().ownedItemCount();
-        for (int i = 0; i < returns.size(); i++) {
-            if (returns.getKey(i) != null && !(returns.getKey(i) instanceof appeng.api.stacks.AEItemKey)) return true;
-            count += returns.getAmount(i);
-        }
-        return count > 4096 || timeLogic().ownsNonItems();
+        return attachedProduction.hasPending() || TimeTechInterfaceHost.super.packReturnsInItem();
     }
     @Override public void exportSettings(SettingsFrom mode, DataComponentMap.Builder builder) {
         super.exportSettings(mode, builder);

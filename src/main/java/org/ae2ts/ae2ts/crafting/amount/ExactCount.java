@@ -28,11 +28,15 @@ public final class ExactCount implements Comparable<ExactCount> {
     };
     public static final int MAX_TERMS = 4096;
     public static final int MAX_COMPONENT_DIGITS = 20000;
-    public static final ExactCount ZERO = of(0);
-    public static final ExactCount ONE = of(1);
+    private static final OrderAmount.Exponent UNITS = OrderAmount.Exponent.ordinary(BigInteger.ZERO);
+    public static final ExactCount ZERO = new ExactCount(Map.of(), Map.of());
+    public static final ExactCount ONE = new ExactCount(Map.of(UNITS, BigInteger.ONE), Map.of());
     private final TreeMap<OrderAmount.Exponent, BigInteger> numerator;
     private final TreeMap<BigInteger, Integer> factors;
     private final BigInteger denominator;
+    // Most ledger entries are ordinary integers. Keep their value alongside the
+    // sparse representation so comparisons and rounding do not expand a tree.
+    private final BigInteger integer;
 
     private ExactCount(Map<OrderAmount.Exponent, BigInteger> numerator, Map<BigInteger, Integer> factors) {
         this.numerator = new TreeMap<>(EXPONENTS);
@@ -79,16 +83,23 @@ public final class ExactCount implements Comparable<ExactCount> {
             checkDigits(divisor);
         }
         denominator = divisor;
+        integer = this.numerator.isEmpty() ? BigInteger.ZERO
+                : this.numerator.size() == 1 && this.factors.isEmpty() ? this.numerator.get(UNITS) : null;
     }
 
     public static ExactCount of(long value) { return of(BigInteger.valueOf(value)); }
     public static ExactCount of(BigInteger value) {
-        return new ExactCount(Map.of(OrderAmount.Exponent.ordinary(BigInteger.ZERO), value), Map.of());
+        if (value.signum() == 0) return ZERO;
+        if (value.equals(BigInteger.ONE)) return ONE;
+        return new ExactCount(Map.of(UNITS, value), Map.of());
     }
     public static ExactCount of(OrderAmount amount) {
         return new ExactCount(Map.of(amount.exponent(), amount.coefficient()), Map.of());
     }
     public ExactCount add(ExactCount other) {
+        if (other.numerator.isEmpty()) return this;
+        if (numerator.isEmpty()) return other;
+        if (integer != null && other.integer != null) return of(integer.add(other.integer));
         var mergedFactors = new TreeMap<>(factors);
         other.factors.forEach((prime, power) -> mergedFactors.merge(prime, power, Math::max));
         var gcd = denominator.gcd(other.denominator);
@@ -100,11 +111,18 @@ public final class ExactCount implements Comparable<ExactCount> {
         return new ExactCount(terms, mergedFactors);
     }
     public ExactCount add(long value) { return add(of(value)); }
-    public ExactCount subtract(ExactCount other) { return add(other.multiply(-1)); }
+    public ExactCount subtract(ExactCount other) {
+        if (this == other) return ZERO;
+        if (integer != null && other.integer != null) return of(integer.subtract(other.integer));
+        return add(other.multiply(-1));
+    }
     public ExactCount subtract(long value) { return add(of(value).multiply(-1)); }
     public ExactCount multiply(long value) { return multiply(BigInteger.valueOf(value)); }
     public ExactCount multiply(BigInteger value) {
         checkDigits(value);
+        if (value.signum() == 0 || numerator.isEmpty()) return ZERO;
+        if (value.equals(BigInteger.ONE)) return this;
+        if (integer != null) return of(integer.multiply(value));
         var terms = new TreeMap<OrderAmount.Exponent, BigInteger>(EXPONENTS);
         numerator.forEach((e, c) -> terms.put(e, c.multiply(value)));
         return new ExactCount(terms, factors);
@@ -112,6 +130,8 @@ public final class ExactCount implements Comparable<ExactCount> {
 
     public long remainder(long divisor) {
         if (divisor <= 0) throw new IllegalArgumentException("Divisor must be positive");
+        if (Thread.currentThread().isInterrupted()) throw new java.util.concurrent.CancellationException("Exact calculation canceled");
+        if (integer != null) return integer.mod(BigInteger.valueOf(divisor)).longValueExact();
         var newFactors = multiplyFactors(factors, divisor);
         var modulus = denominator.multiply(BigInteger.valueOf(divisor));
         var residue = numeratorRemainder(modulus, newFactors);
@@ -122,26 +142,34 @@ public final class ExactCount implements Comparable<ExactCount> {
     public ExactCount divideFloor(long divisor) {
         if(divisor==1)return this;
         long remainder = remainder(divisor);
+        if (integer != null) return of(integer.subtract(BigInteger.valueOf(remainder)).divide(BigInteger.valueOf(divisor)));
         var reduced = subtract(remainder);
         return new ExactCount(reduced.numerator, multiplyFactors(reduced.factors, divisor));
     }
     public ExactCount divideCeiling(long divisor) {
         if(divisor==1)return this;
         long remainder = remainder(divisor);
+        if (integer != null) return of(integer.add(BigInteger.valueOf(remainder == 0 ? 0 : divisor - remainder))
+                .divide(BigInteger.valueOf(divisor)));
         var adjusted = remainder == 0 ? this : add(divisor - remainder);
         return new ExactCount(adjusted.numerator, multiplyFactors(adjusted.factors, divisor));
     }
-    public int signum() { return numeratorSign(numerator); }
+    public int signum() { return integer != null ? integer.signum() : numeratorSign(numerator); }
     public boolean isZero() { return signum() == 0; }
     public ExactCount min(ExactCount other) { return compareTo(other) <= 0 ? this : other; }
     public ExactCount max(ExactCount other) { return compareTo(other) >= 0 ? this : other; }
-    @Override public int compareTo(ExactCount other) { return subtract(other).signum(); }
+    @Override public int compareTo(ExactCount other) {
+        if (this == other) return 0;
+        if (integer != null && other.integer != null) return integer.compareTo(other.integer);
+        return subtract(other).signum();
+    }
 
     public long transferAmount(long maximum) {
         if (maximum < 0 || signum() < 0) throw new IllegalArgumentException("Negative transfer");
         return compareTo(of(maximum)) >= 0 ? maximum : asLong().orElseThrow();
     }
     public OptionalLong asLong() {
+        if (integer != null) return integer.bitLength() <= 63 ? OptionalLong.of(integer.longValue()) : OptionalLong.empty();
         if (compareForLong(Long.MIN_VALUE) < 0 || compareForLong(Long.MAX_VALUE) > 0) return OptionalLong.empty();
         // Cancel equal decimal powers and expand only after proving the result is bounded.
         return OptionalLong.of(toBigInteger(MAX_COMPONENT_DIGITS).longValueExact());

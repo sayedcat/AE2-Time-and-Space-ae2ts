@@ -68,6 +68,7 @@ public final class TemplateCycleGameTests {
         h.setBlock(1,1,1,appeng.core.definitions.AEBlocks.CREATIVE_ENERGY_CELL.block());
         h.setBlock(2,1,1,appeng.core.definitions.AEBlocks.INTERFACE.block());
         h.setBlock(3,1,1,appeng.core.definitions.AEBlocks.CRAFTING_STORAGE_64K.block());
+        h.setBlock(1,2,1,org.ae2ts.ae2ts.crafting.spacetime.SpacetimeCraftingRegistration.BLOCK.get());
         h.runAtTickTime(80,()->{
             var host=(appeng.blockentity.misc.InterfaceBlockEntity)h.getBlockEntity(new net.minecraft.core.BlockPos(2,1,1));
             var block=(appeng.blockentity.crafting.CraftingBlockEntity)h.getBlockEntity(new net.minecraft.core.BlockPos(3,1,1));

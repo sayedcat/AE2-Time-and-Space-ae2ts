@@ -66,11 +66,12 @@ public final class LargeExactPlannerGameTests {
     @GameTest(template="empty",batch="large_snapshot",timeoutTicks=20000)
     public static void realNetworkSnapshotBeyond8192AndExplicitKeyLimit(GameTestHelper h){
         h.setBlock(1,1,1,appeng.core.definitions.AEBlocks.CREATIVE_ENERGY_CELL.block());
-        h.setBlock(2,1,1,org.ae2ts.ae2ts.block.AccessPortRegistration.TIME_CUBE.block().get());
-        var host=(org.ae2ts.ae2ts.block.AccessPortBlockEntity)h.getBlockEntity(new net.minecraft.core.BlockPos(2,1,1));
-        host.setSwitchedOn(true);
+        h.setBlock(2,1,1,appeng.core.definitions.AEBlocks.INTERFACE.block());
+        h.setBlock(3,1,1,org.ae2ts.ae2ts.crafting.spacetime.SpacetimeCraftingRegistration.BLOCK.get());
+        var host=(appeng.blockentity.misc.InterfaceBlockEntity)h.getBlockEntity(new net.minecraft.core.BlockPos(2,1,1));
         h.runAtTickTime(30,()->{
-            var f=tree(h,9000);var grid=host.mainNode().getGrid();
+            var f=tree(h,9000);var grid=host.getMainNode().getGrid();
+            h.assertTrue(TimePlanning.available(grid),"Online AE2TS CPU required for async planning");
             var patterns=f.recipes.values().stream().flatMap(List::stream).toList();
             grid.getCraftingService().addGlobalCraftingProvider(new appeng.api.networking.crafting.ICraftingProvider(){
                 public List<IPatternDetails> getAvailablePatterns(){return patterns;}
@@ -83,7 +84,9 @@ public final class LargeExactPlannerGameTests {
                 Config.exactPlannerMaxSnapshotKeys=100;var small=ExactCraftingPlanner.snapshot(grid,source,h.getLevel(),f.output);
                 try{while(!small.step()){}h.fail("Resource budget must abort");}catch(ExactCraftingPlanner.BudgetExceeded ex){h.assertTrue(ex.getMessage().contains("snapshot resource")&&ex.getMessage().contains("100"),"Snapshot-specific resource diagnostics");}
             }finally{Config.exactPlannerMaxSnapshotKeys=old;}
-            var future=TimePlanning.submitExact(grid,source,h.getLevel(),f.output,ExactCount.ONE,false);
+            // Ordinary snapshots are solved directly. Only time mode can enter the async queue.
+            var ordinary=ExactCraftingPlanner.prepare(grid,source,h.getLevel(),f.output,ExactCount.ONE,false);
+            var future=java.util.concurrent.CompletableFuture.completedFuture(ordinary.get());
             awaitNetworkPlan(h,future,f,()->{
                 var timed=TimePlanning.submitExact(grid,source,h.getLevel(),f.output,ExactCount.ONE,true);
                 awaitNetworkPlan(h,timed,f,h::succeed);

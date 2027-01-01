@@ -7,7 +7,23 @@ public interface TimeTechInterfaceHost extends InterfaceLogicHost {
     TimeTechInterfaceLogic timeLogic();
     TimeInterfaceReturnInventory getReturnInventory();
     org.ae2ts.ae2ts.vector.VectorKeyTransfer keyTransfers();
-    boolean packReturnsInItem();
+    default long inputLimit() {
+        return timeLogic().units() == 8192 ? Long.MAX_VALUE : Integer.MAX_VALUE;
+    }
+    default boolean packReturnsInItem() {
+        var logic = timeLogic();
+        if (logic.ownsNonItems()) return true;
+        long remaining = 4096 - logic.ownedItemCount();
+        var returns = getReturnInventory();
+        for (int i = 0; i < returns.size(); i++) {
+            var stack = returns.getStack(i);
+            if (stack == null) continue;
+            // Even two return slots can exceed Long.MAX_VALUE together.
+            if (!(stack.what() instanceof appeng.api.stacks.AEItemKey) || stack.amount() > remaining) return true;
+            remaining -= stack.amount();
+        }
+        return remaining < 0;
+    }
     default boolean supportsInfinityMode() { return timeLogic().units() == 8192; }
     default boolean infinityMode() { return false; }
     default void setInfinityMode(boolean enabled) {}

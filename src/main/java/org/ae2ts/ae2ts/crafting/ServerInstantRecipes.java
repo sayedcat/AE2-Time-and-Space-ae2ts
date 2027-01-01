@@ -146,17 +146,7 @@ public final class ServerInstantRecipes {
                 try{fees.add(new GenericStack((AEKey)Class.forName("com.moakiee.ae2lt.me.key.LightningKey").getField(field).get(null),cost));}
                 catch(ReflectiveOperationException unsupported){return null;}
             }
-            // Reject unknown fields rather than silently discard research, pressure, catalyst,
-            // probabilistic outputs, dynamic components or hidden consumables.
-            for(var field:json.entrySet())if(!FIELDS.contains(field.getKey()))return null;
-            for(String field:List.of("ingredients","inputs","input_items","item_inputs","inputItems","ingredient","input","input_a","input_b","input_c"))
-                if(json.has(field))readInputs(level,json.get(field),inputs);
-            for(String field:List.of("fluid_input","input_fluid","fluidInput","inputFluid","fluid_inputs"))
-                if(json.has(field))readFluidInputs(level,json.get(field),inputs);
-            for(String field:List.of("results","outputs","result","output","output_items","item_results","itemOutput"))
-                if(json.has(field))readOutputs(level,json.get(field),outputs,false);
-            for(String field:List.of("fluid_result","fluid_output","output_fluid","fluid_results","fluidOutput"))
-                if(json.has(field))readOutputs(level,json.get(field),outputs,true);
+            if (!readMaterials(level,json,inputs,outputs)) return null;
             energy=number(json,"energy",number(json,"totalEnergy",number(json,"energy_required",number(json,"input_energy",0))));
             var serializer=net.minecraft.core.registries.BuiltInRegistries.RECIPE_SERIALIZER.getKey(recipe.getSerializer());
             if(serializer!=null&&Set.of("neoecoae","advanced_ae").contains(serializer.getNamespace()))energy=PowerUnit.AE.convertTo(PowerUnit.FE,energy);
@@ -167,6 +157,21 @@ public final class ServerInstantRecipes {
         if(inputs.isEmpty()||outputs.isEmpty()||inputs.size()>64||outputs.size()>64)return null;
         // Tier 5 is only an internal arithmetic carrier; no physical machine tier is inferred.
         return new TierRecipeCatalog.Entry(holder.id(),5,List.copyOf(inputs),List.copyOf(outputs),1,PowerUnit.FE.convertTo(PowerUnit.AE,energy),time,true,fees);
+    }
+    /** Shared strict decoder for server machine recipes. The caller handles machine-specific costs. */
+    public static boolean readMaterials(Level level,JsonObject json,List<TierRecipeCatalog.Input> inputs,List<GenericStack> outputs){
+        // Reject unknown fields rather than silently discard research, pressure, catalyst,
+        // probabilistic outputs, dynamic components or hidden consumables.
+        for(var field:json.entrySet())if(!FIELDS.contains(field.getKey()))return false;
+        for(String field:List.of("ingredients","inputs","input_items","item_inputs","inputItems","ingredient","input","input_a","input_b","input_c"))
+            if(json.has(field))readInputs(level,json.get(field),inputs);
+        for(String field:List.of("fluid_input","input_fluid","fluidInput","inputFluid","fluid_inputs"))
+            if(json.has(field))readFluidInputs(level,json.get(field),inputs);
+        for(String field:List.of("results","outputs","result","output","output_items","item_results","itemOutput"))
+            if(json.has(field))readOutputs(level,json.get(field),outputs,false);
+        for(String field:List.of("fluid_result","fluid_output","output_fluid","fluid_results","fluidOutput"))
+            if(json.has(field))readOutputs(level,json.get(field),outputs,true);
+        return true;
     }
     private static final Set<String> FIELDS=Set.of("type","group","category","priority","ingredients","inputs","input_items","item_inputs",
             "ingredient","input","input_a","input_b","input_c","fluid_input","input_fluid","fluidInput","fluid_inputs",

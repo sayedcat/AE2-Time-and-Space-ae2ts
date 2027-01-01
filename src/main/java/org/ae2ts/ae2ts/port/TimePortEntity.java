@@ -1,6 +1,7 @@
 package org.ae2ts.ae2ts.port;
 
 import java.util.List;
+import appeng.api.stacks.*;
 import net.minecraft.core.*;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -26,29 +27,88 @@ public final class TimePortEntity extends BlockEntity {
     private final ItemStackHandler inventory = new ItemStackHandler(SLOTS) {
         @Override protected void onContentsChanged(int slot) { setChanged(); }
     };
+    final PortChemicals chemicals = PortRegistration.MEK ? new PortChemicals(this) : null;
     private final FluidTank[] tanks = new FluidTank[TANKS];
     private final Access incoming = new Access(true), outgoing = new Access(false);
 
     public TimePortEntity(BlockPos pos, BlockState state) {
         super(PortRegistration.PORT.get(), pos, state);
         input = state.is(Ae2ts.TIME_INPUT_PORT.get());
-        for (int i = 0; i < TANKS; i++) tanks[i] = new FluidTank(CAPACITY) {
-            @Override protected void onContentsChanged() { setChanged(); }
-        };
+        for (int i = 0; i < TANKS; i++) {
+            int slot = i;
+            tanks[i] = new FluidTank(CAPACITY, stack -> chemicals == null || chemicals.empty(slot)) {
+                @Override protected void onContentsChanged() { setChanged(); }
+            };
+        }
     }
 
     public boolean automatic() { return automatic; }
     void toggle() { automatic = !automatic; setChanged(); }
     /** The controller uses the machine side internally, independent of the external arrow face. */
     public IItemHandler machineItems() { return input ? outgoing : incoming; }
+    public static boolean isTankKey(AEKey key) {
+        return key instanceof AEFluidKey || PortRegistration.MEK && PortChemicals.isChemical(key);
+    }
+    public GenericStack content(int slot) {
+        var fluid = tanks[slot].getFluid();
+        if (!fluid.isEmpty()) return new GenericStack(AEFluidKey.of(fluid), fluid.getAmount());
+        return chemicals == null ? null : chemicals.content(slot);
+    }
+    public long machineDrain(AEKey key, int amount, boolean simulate) {
+        if (!input || amount <= 0) return 0;
+        if (key instanceof AEItemKey item) {
+            int remaining = amount;
+            for (int i = 0; i < SLOTS && remaining > 0; i++)
+                if (item.matches(inventory.getStackInSlot(i)))
+                    remaining -= inventory.extractItem(i, remaining, simulate).getCount();
+            return amount - remaining;
+        }
+        if (key instanceof AEFluidKey fluid) return outgoing.drain(fluid.toStack(amount),
+                simulate ? IFluidHandler.FluidAction.SIMULATE : IFluidHandler.FluidAction.EXECUTE).getAmount();
+        return chemicals == null ? 0 : chemicals.drain(key, amount, simulate);
+    }
+    /** Upper bound for one product. Different products can compete for the same empty slots. */
+    public long outputRoom(AEKey key) {
+        if (input) return 0;
+        long free = 0;
+        if (key instanceof AEItemKey item) {
+            var stack = item.toStack(item.getMaxStackSize());
+            for (int i = 0; i < SLOTS; i++)
+                free += stack.getCount() - inventory.insertItem(i, stack, true).getCount();
+        } else if (isTankKey(key)) {
+            for (int i = 0; i < TANKS; i++) {
+                var stored = content(i);
+                if (stored == null) free += CAPACITY;
+                else if (stored.what().equals(key)) free += CAPACITY - stored.amount();
+            }
+        }
+        return free;
+    }
+
+    public long machineFill(AEKey key, long amount) {
+        return input ? 0 : fillTank(key, amount);
+    }
+    /** Explicit player recovery of unprocessed controller input. */
+    public long restoreInput(AEKey key, long amount) {
+        return input ? fillTank(key, amount) : 0;
+    }
+    private long fillTank(AEKey key, long amount) {
+        if (amount <= 0) return 0;
+        if (key instanceof AEFluidKey fluid) return incoming.fill(fluid.toStack((int)Math.min(Integer.MAX_VALUE, amount)),
+                IFluidHandler.FluidAction.EXECUTE);
+        return chemicals == null ? 0 : chemicals.fill(key, amount);
+    }
     public boolean isInput() { return input; }
     ItemStackHandler inventory() { return inventory; }
     FluidTank tank(int i) { return tanks[i]; }
 
     // The back is the machine side. The arrow and lateral faces are for external pipes.
-    private Access access(Direction side) {
+    boolean accepts(Direction side) {
         boolean back = side == getBlockState().getValue(TimePortBlock.FACING).getOpposite();
-        return input != back ? incoming : outgoing;
+        return input != back;
+    }
+    private Access access(Direction side) {
+        return accepts(side) ? incoming : outgoing;
     }
     public IItemHandler items(Direction side) { return access(side); }
     public IFluidHandler fluids(Direction side) { return access(side); }
@@ -110,6 +170,7 @@ public final class TimePortEntity extends BlockEntity {
         if (items != null) be.moveItems(items);
         var fluids = level.getCapability(Capabilities.FluidHandler.BLOCK, target, front.getOpposite());
         if (fluids != null) be.moveFluid(fluids);
+        if (be.chemicals != null) be.chemicals.move(front);
     }
 
     private void moveItems(IItemHandler neighbor) {
@@ -178,6 +239,7 @@ public final class TimePortEntity extends BlockEntity {
         }
     }
     private void writeTanks(CompoundTag tag, HolderLookup.Provider registries) {
+        if (chemicals != null) chemicals.save(tag, registries);
         for (int i = 0; i < TANKS; i++) if (!tanks[i].isEmpty())
             tag.put("Tank" + i, tanks[i].writeToNBT(registries, new CompoundTag()));
     }
@@ -197,5 +259,6 @@ public final class TimePortEntity extends BlockEntity {
             tanks[i].readFromNBT(registries, tag.getCompound("Tank" + i));
             if (tanks[i].getFluidAmount() > CAPACITY) tanks[i].getFluid().setAmount(CAPACITY);
         }
+        if (chemicals != null) chemicals.load(tag, registries);
     }
 }

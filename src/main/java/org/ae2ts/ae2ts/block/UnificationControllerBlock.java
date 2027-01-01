@@ -20,6 +20,13 @@ public final class UnificationControllerBlock extends BaseEntityBlock {
      if (!level.isClientSide && placer instanceof net.minecraft.world.entity.player.Player player
              && level.getBlockEntity(pos) instanceof UnificationControllerEntity be) be.node().setOwningPlayer(player);
  }
+ @Override protected java.util.List<net.minecraft.world.item.ItemStack> getDrops(BlockState state,
+         net.minecraft.world.level.storage.loot.LootParams.Builder builder) {
+     var drops = super.getDrops(state, builder);
+     if (builder.getOptionalParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.BLOCK_ENTITY)
+             instanceof UnificationControllerEntity be) be.unweaver().preserveTanks(drops);
+     return drops;
+ }
  @Override protected void onRemove(BlockState state, net.minecraft.world.level.Level level, BlockPos pos,
          BlockState next, boolean moving) {
      if (!level.isClientSide && !state.is(next.getBlock()) && level.getBlockEntity(pos) instanceof UnificationControllerEntity be)
