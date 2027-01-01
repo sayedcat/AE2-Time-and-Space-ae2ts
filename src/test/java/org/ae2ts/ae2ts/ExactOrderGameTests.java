@@ -86,7 +86,7 @@ public final class ExactOrderGameTests {
     public static void greaterThanIntOrderExecutesAsOneRealCpuJobAndSaves(GameTestHelper h) {
         h.setBlock(1,1,1,AEBlocks.CREATIVE_ENERGY_CELL.block());
         h.setBlock(2,1,1,AEBlocks.INTERFACE.block());
-        h.setBlock(3,1,1,AEBlocks.CRAFTING_STORAGE_64K.block());
+        h.setBlock(3,1,1,org.ae2ts.ae2ts.crafting.spacetime.SpacetimeCraftingRegistration.BLOCK.get());
         h.runAtTickTime(90,() -> {
             var target=(appeng.blockentity.misc.InterfaceBlockEntity)h.getBlockEntity(new BlockPos(2,1,1));
             var block=(appeng.blockentity.crafting.CraftingBlockEntity)h.getBlockEntity(new BlockPos(3,1,1));
@@ -362,6 +362,7 @@ public final class ExactOrderGameTests {
     @GameTest(template = "empty", timeoutTicks = 150)
     public static void realAmountMenuRejectsWrongContainerAndShowsExactCapacity(GameTestHelper h) {
         h.setBlock(1,1,1,AEBlocks.CREATIVE_ENERGY_CELL.block());
+        h.setBlock(1,2,1,org.ae2ts.ae2ts.crafting.spacetime.SpacetimeCraftingRegistration.BLOCK.get());
         h.setBlock(2,1,1,AEBlocks.INTERFACE.block());
         h.setBlock(3,1,1,AEBlocks.PATTERN_PROVIDER.block());
         h.runAtTickTime(80,() -> {
@@ -375,6 +376,7 @@ public final class ExactOrderGameTests {
                     List.of(stack(Items.IRON_INGOT,1)),List.of(stack(Items.DIAMOND,1))));
             provider.getLogic().updatePatterns();
             var player=GameTestPlayers.create(h);
+            player.setPos(target.getBlockPos().getCenter());
             target.openMenu(player,MenuLocators.forBlockEntity(target));
             CraftAmountMenu.open(player,MenuLocators.forBlockEntity(target),AEItemKey.of(Items.DIAMOND),1);
             var menu=(CraftAmountMenu)player.containerMenu;

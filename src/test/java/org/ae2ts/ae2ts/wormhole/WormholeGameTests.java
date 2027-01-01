@@ -1,0 +1,306 @@
+package org.ae2ts.ae2ts.wormhole;
+
+import Item.ModItem;
+import appeng.core.definitions.AEItems;
+import io.netty.buffer.Unpooled;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import org.ae2ts.ae2ts.GameTestPlayers;
+import org.ae2ts.ae2ts.entity.LargeDrop;
+
+@GameTestHolder("ae2ts")
+@PrefixGameTestTemplate(false)
+public final class WormholeGameTests {
+    @GameTest(template="empty", timeoutTicks=150)
+    public static void singularityToss(GameTestHelper h) {
+        var world=h.getLevel();
+        var p=GameTestPlayers.create(h);
+        var data=WormholeData.get(p.server);
+        var a=h.absolutePos(new BlockPos(2,30,3));
+        floor(world,a);
+        var here=GlobalPos.of(world.dimension(),a.above(2));
+        var there=GlobalPos.of(Level.NETHER,new BlockPos(183,85,396));
+        var link=data.place(p.getUUID(),data.place(p.getUUID(),null,there),here);
+        p.setGameMode(GameType.SURVIVAL);
+        var start=a.getBottomCenter().add(0,1,-2.5);
+        p.setPos(start);
+        p.setXRot(0);p.setYRot(0);
+        var guest=GameTestPlayers.create(h);
+        try {
+            guest.setGameMode(GameType.SURVIVAL);
+            guest.setPos(start.add(1,0,0));
+            var denied=guest.drop(AEItems.SINGULARITY.stack(),false);
+            denied.setPos(here.pos().getCenter());
+            var wrong=p.drop(AEItems.QUANTUM_ENTANGLED_SINGULARITY.stack(),false);
+            wrong.setPos(here.pos().getCenter());
+            var miss=p.drop(AEItems.SINGULARITY.stack(),false);
+            miss.setPos(here.pos().getCenter().add(1.4,0,1.4));
+            data.travel.update(p.server,data);
+            h.assertTrue(data.find(link.id())!=null && denied.isAlive() && wrong.isAlive() && miss.isAlive(),
+                    "guest, entangled singularity and corner outside sphere do not close or consume");
+            denied.discard();wrong.discard();miss.discard();
+        } finally {
+            p.server.getPlayerList().remove(guest);
+        }
+        p.setItemInHand(InteractionHand.MAIN_HAND,AEItems.SINGULARITY.stack(5));
+        h.assertTrue(p.drop(true),"ordinary player stack toss");
+        var drops=world.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                p.getBoundingBox().inflate(1),e->e.isAlive() && e.getItem().is(AEItems.SINGULARITY.asItem()));
+        h.assertTrue(drops.size()==1 && data.find(link.id())!=null,"toss alone is not a hit");
+        var stack=drops.getFirst();
+        h.runAfterDelay(10,()->{
+            try {
+                h.assertTrue(data.find(link.id())==null && data.nearby(there.dimension(),there.pos().getCenter(),1).isEmpty()
+                        && data.nearby(here.dimension(),here.pos().getCenter(),1).isEmpty(),"flight into second endpoint closes both dimensions");
+                h.assertTrue(stack.isAlive() && ((LargeDrop)stack).ae2ts$count()==4,"consume one from dropped stack");
+                var saved=WormholeData.load(data.save(new CompoundTag(),world.registryAccess()),world.registryAccess());
+                h.assertTrue(saved.find(link.id())==null,"closed pair remains removed after reload");
+                var next=data.place(p.getUUID(),data.place(p.getUUID(),null,here),there);
+                stack.setPos(here.pos().getCenter());
+                data.travel.update(p.server,data);
+                h.assertTrue(data.find(next.id())!=null && ((LargeDrop)stack).ae2ts$count()==4,"remaining stack cannot close another pair");
+                stack.discard();
+                var one=p.drop(AEItems.SINGULARITY.stack(),false);
+                one.setPos(here.pos().getCenter());
+                data.travel.update(p.server,data);
+                h.assertTrue(!one.isAlive() && data.find(next.id())==null,"inventory toss at first endpoint consumes final singularity");
+                var tool=new ItemStack(ModItem.SPATIAL_DISTORTER.get());
+                p.setItemInHand(InteractionHand.MAIN_HAND,tool);
+                place(p,a);
+                h.assertTrue(!data.nearby(here.dimension(),here.pos().getCenter(),1).isEmpty(),"pending endpoint placed");
+                var pile=p.drop(AEItems.SINGULARITY.stack(),false);
+                pile.setPos(here.pos().getCenter());
+                ((LargeDrop)pile).ae2ts$count(4096);
+                data.travel.update(p.server,data);
+                h.assertTrue(data.nearby(here.dimension(),here.pos().getCenter(),1).isEmpty()
+                        && ((LargeDrop)pile).ae2ts$count()==4095
+                        && !tool.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                                net.minecraft.world.item.component.CustomData.EMPTY).contains("ae2ts:open_wormhole"),
+                        "pending endpoint cleared and large drop preserved");
+                pile.discard();
+                h.succeed();
+            } finally {
+                data.remove(link);
+                p.server.getPlayerList().remove(p);
+            }
+        });
+    }
+
+    @GameTest(template="empty", timeoutTicks=300)
+    public static void throughLens(GameTestHelper h) {
+        var p=GameTestPlayers.create(h);
+        var data=WormholeData.get(p.server);
+        var world=h.getLevel();
+        var a=h.absolutePos(new BlockPos(2,18,4));
+        var b=a.east(22);
+        var entrance=GlobalPos.of(world.dimension(),a.above(2));
+        var exit=GlobalPos.of(world.dimension(),b.above(2));
+        var pair=data.place(p.getUUID(),data.place(p.getUUID(),null,entrance),exit);
+        try {
+            // Even if the server switches a tick earlier than the interpolated
+            // camera, the last view should line up with the exit, including strafe.
+            var forward=new Vec3(0,0,1);
+            for (double side : new double[]{-.65,0,.65}) {
+                double half=Math.sqrt(WormholeData.RADIUS*WormholeData.RADIUS-side*side-.12*.12);
+                var lastEye=entrance.pos().getCenter().add(side,.12,-half-.23);
+                var sight=WormholeLens.project(new WormholeNetwork.Opening(entrance,exit),lastEye,forward,4.5);
+                var onExit=exit.pos().getCenter().add(side,.12,half);
+                h.assertTrue(sight!=null && sight.direction().distanceTo(forward)<1e-6
+                        && sight.origin().distanceTo(onExit)<.15 && sight.origin().z<=onExit.z,
+                        "walking view follows the exit chord before transfer");
+                var atSurface=WormholeLens.camera(new Vec3(-side,-.12,half),forward);
+                h.assertTrue(atSurface.distanceTo(new Vec3(side,.12,half))<1e-6,"exact off-center surface alignment");
+            }
+            floor(world,a);floor(world,b);
+            for(int dx=-1;dx<=1;dx++) for(int dz=-1;dz<=1;dz++) world.getChunk((b.getX()>>4)+dx,(b.getZ()>>4)+dz);
+            var pos=b.above(2).south(3);
+            var before=a.getBottomCenter().add(0,1,-2.8);
+            p.setGameMode(GameType.SURVIVAL);
+            p.setPos(before);p.setXRot(0);p.setYRot(0);p.setOnGround(true);
+            p.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
+            var barrel=Blocks.BARREL.defaultBlockState();
+            world.setBlock(pos,barrel,3);
+            var open=new WormholeNetwork.Act(entrance.pos(),pos,net.minecraft.world.level.block.Block.getId(barrel),false);
+            var shield=a.above(2).north(2);
+            world.setBlock(shield,Blocks.STONE.defaultBlockState(),3);
+            WormholeInteraction.handle(p,open);
+            h.assertTrue(p.containerMenu==p.inventoryMenu,"wall blocks remote use");
+            world.removeBlock(shield,false);
+            p.tickCount+=5;
+            WormholeInteraction.handle(p,new WormholeNetwork.Act(entrance.pos(),pos.east(),open.stateId(),false));
+            h.assertTrue(p.containerMenu==p.inventoryMenu,"client cannot pick an arbitrary block");
+            p.tickCount+=5;
+            WormholeInteraction.handle(p,open);
+            h.assertTrue(p.containerMenu instanceof net.minecraft.world.inventory.ChestMenu,"remote barrel opens");
+            h.assertTrue(p.position().equals(before) && p.getYRot()==0 && p.getXRot()==0 && p.level()==world,"pose restored");
+            var menu=p.containerMenu;
+            h.assertTrue(!menu.stillValid(p) && WormholeInteraction.inMenu(menu,p,()->menu.stillValid(p)),"validity scoped to link");
+            menu.setCarried(new ItemStack(net.minecraft.world.item.Items.EMERALD,3));
+            menu.clicked(0,0,net.minecraft.world.inventory.ClickType.PICKUP,p);
+            h.assertTrue(((net.minecraft.world.Container)world.getBlockEntity(pos)).getItem(0).getCount()==3,"stack arrives once");
+            p.setPos(before.add(0,0,-8));
+            h.assertTrue(!WormholeInteraction.inMenu(menu,p,()->menu.stillValid(p)),"walking away revokes access");
+            p.setPos(before);
+            p.closeContainer();
+            var stone=Blocks.STONE.defaultBlockState();
+            world.setBlock(pos,stone,3);
+            p.tickCount+=5;
+            p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Blocks.DIRT,2));
+            WormholeInteraction.handle(p,new WormholeNetwork.Act(entrance.pos(),pos,net.minecraft.world.level.block.Block.getId(stone),false));
+            var placed=pos.north();
+            h.assertTrue(world.getBlockState(placed).is(Blocks.DIRT) && p.getMainHandItem().getCount()==1,"place on front face, consume one");
+            p.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
+            var dig=new WormholeNetwork.Act(entrance.pos(),placed,net.minecraft.world.level.block.Block.getId(Blocks.DIRT.defaultBlockState()),true);
+            p.tickCount+=5;
+            for(int i=0;i<50;i++)WormholeInteraction.handle(p,dig);
+            h.assertTrue(world.getBlockState(placed).is(Blocks.DIRT),"spam cannot insta-break");
+            int ticks=(int)Math.ceil(1.0/Blocks.DIRT.defaultBlockState().getDestroyProgress(p,world,placed));
+            h.assertTrue(ticks>1 && ticks<100,"sensible break time");
+            for(int i=0;i<ticks+3;i++) { p.tickCount++; WormholeInteraction.handle(p,dig); }
+            h.assertTrue(world.getBlockState(placed).isAir() && world.getBlockState(pos).is(Blocks.STONE),"normal survival mining and stale state protection");
+            p.tickCount+=6;
+            WormholeInteraction.handle(p,open);
+            h.assertTrue(p.containerMenu==p.inventoryMenu,"stale barrel click after replacement rejected");
+            world.removeBlock(pos,false);
+            var side=pos.west();
+            world.setBlock(side,barrel,3);
+            // The curved ray, unlike a straight one, can see the barrel to the right of the axis.
+            p.setYRot(14);
+            var look=p.getLookAngle();
+            var lens=WormholeLens.project(new WormholeNetwork.Opening(entrance,exit),p.getEyePosition(),look,4.5);
+            var hit=lens.pick(world,p);
+            h.assertTrue(hit!=null && hit.getBlockPos().equals(side),"off-axis lens targets adjacent barrel");
+            p.tickCount+=5;
+            WormholeInteraction.handle(p,new WormholeNetwork.Act(entrance.pos(),side,open.stateId(),false));
+            var other=p.containerMenu;
+            h.assertTrue(other instanceof net.minecraft.world.inventory.ChestMenu,"oblique remote use");
+            data.remove(pair);
+            h.assertTrue(!WormholeInteraction.inMenu(other,p,()->true),"removed link revokes the remote menu");
+            p.closeContainer();
+            h.succeed();
+        } finally {
+            data.remove(pair);
+            p.server.getPlayerList().remove(p);
+        }
+    }
+    private static void floor(ServerLevel world,BlockPos base) {
+        for (var pos:BlockPos.betweenClosed(base.offset(-3,0,-3),base.offset(3,3,3)))
+            world.setBlock(pos,pos.getY()==base.getY()?Blocks.STONE.defaultBlockState():Blocks.AIR.defaultBlockState(),2);
+    }
+    private static void place(ServerPlayer p,BlockPos pos) {
+        p.setPos(pos.getBottomCenter().add(0,1,-2.7));
+        var click=new UseOnContext(p,InteractionHand.MAIN_HAND,new BlockHitResult(pos.getCenter().add(0,.5,0),Direction.UP,pos,false));
+        p.getMainHandItem().useOn(click);
+    }
+
+    @GameTest(template="empty", timeoutTicks=300)
+    public static void spatialDistorter(GameTestHelper h) {
+        ServerLevel world=h.getLevel();
+        var p=GameTestPlayers.create(h);
+        try {
+            var a=h.absolutePos(new BlockPos(3,8,3));
+            var b=a.east(10);
+            floor(world,a); floor(world,b);
+            p.setGameMode(GameType.CREATIVE);
+            p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(ModItem.SPATIAL_DISTORTER.get()));
+            var data=WormholeData.get(p.server);
+            place(p,a);
+            var first=data.nearby(world.dimension(),a.above(2).getCenter(),1);
+            h.assertTrue(first.size()==1&&first.getFirst().to()==null,"one unpaired mouth");
+            place(p,a);
+            world.setBlock(b.above(2),Blocks.GLASS.defaultBlockState(),2);
+            place(p,b);
+            h.assertTrue(data.nearby(world.dimension(),b.above(2).getCenter(),1).isEmpty(),"overlap/obstruction rejection");
+            world.removeBlock(b.above(2),false);
+            place(p,b);
+            var ga=GlobalPos.of(world.dimension(),a.above(2));
+            var gb=GlobalPos.of(world.dimension(),b.above(2));
+            var reloaded=WormholeData.load(data.save(new CompoundTag(),world.registryAccess()),world.registryAccess());
+            h.assertTrue(gb.equals(reloaded.nearby(world.dimension(),ga.pos().getCenter(),1).getFirst().to())
+                    && ga.equals(reloaded.nearby(world.dimension(),gb.pos().getCenter(),1).getFirst().to()),"two ends saved atomically");
+            for (int dx=-1;dx<=1;dx++) for (int dz=-1;dz<=1;dz++) world.getChunk((b.getX()>>4)+dx,(b.getZ()>>4)+dz);
+            var snap=WormholeView.capture(world,gb);
+            h.assertTrue(snap!=null,"remote chunks ready");
+            var buf=new RegistryFriendlyByteBuf(Unpooled.buffer(),world.registryAccess());
+            try {
+                WormholeView.CODEC.encode(buf,snap);
+                h.assertTrue(snap.sameAs(WormholeView.CODEC.decode(buf)) && !buf.isReadable(),"terrain payload roundtrip");
+            } finally {buf.release();}
+            world.setBlock(b.south(3).above(),Blocks.DIAMOND_BLOCK.defaultBlockState(),2);
+            h.assertTrue(!snap.sameAs(WormholeView.capture(world,gb)),"destination edits detected");
+            var from=a.getBottomCenter().add(.2,1,-1.7);
+            p.setPos(from);p.setYRot(37);p.setXRot(8);
+            data.travel.update(p.server,data);
+            p.setDeltaMovement(.01,0,.2);
+            p.setPos(from.add(0,0,.4));
+            data.travel.update(p.server,data);
+            h.assertTrue(p.getX()==from.x+10 && p.getZ()>b.getZ()+.5 && p.getY()==from.y,
+                    "travel through and preserve lateral/vertical offsets: "+p.position());
+            h.assertTrue(p.getYRot()==37 && p.getXRot()==8 && p.getDeltaMovement().z==.2,"orientation and momentum");
+            var arrived=p.position();
+            data.travel.update(p.server,data);
+            h.assertTrue(p.position().equals(arrived),"no ping pong");
+            p.setPos(arrived.add(0,0,-.51));
+            data.travel.update(p.server,data);
+            h.assertTrue(Math.abs(p.getX()-from.x)<.0001 && p.getZ()<a.getZ()+.5,"immediate reverse");
+            var guest=GameTestPlayers.create(h);
+            try {
+                guest.setGameMode(GameType.SURVIVAL);
+                guest.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(ModItem.SPATIAL_DISTORTER.get()));
+                guest.setShiftKeyDown(true);
+                place(guest,a);
+                h.assertTrue(data.nearby(world.dimension(),ga.pos().getCenter(),14).size()==2,"guest cannot close pair");
+                guest.setShiftKeyDown(false);
+                guest.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
+                guest.setPos(from.add(-.8,0,0));
+                data.travel.update(p.server,data);
+                guest.setPos(from.add(-.8,0,.55));
+                data.travel.update(p.server,data);
+                h.assertTrue(guest.getX()>b.getX()-1 && guest.getZ()>b.getZ()+.5,"second player walks through empty-handed");
+                h.assertTrue(Math.abs(p.getX()-from.x)<.0001,"first player remains in place");
+            } finally {
+                p.server.getPlayerList().remove(guest);
+            }
+            for(var pos:BlockPos.betweenClosed(b.offset(-2,1,-2),b.offset(2,2,2))) world.setBlock(pos,Blocks.STONE.defaultBlockState(),2);
+            p.setPos(from.add(0,0,.5));
+            data.travel.update(p.server,data);
+            h.assertTrue(Math.abs(p.getX()-from.x)<.0001,"blocked arrival does not move player into wall");
+            var fast=WormholeTravel.crossing(new Vec3(0,0,-4),new Vec3(0,0,4),Vec3.ZERO);
+            h.assertTrue(fast!=null && fast.z>1.5 && fast.z<2,"fast sweep exits near the sphere, not beyond a wall");
+            h.assertTrue(WormholeTravel.crossing(new Vec3(0,0,-20),new Vec3(0,0,4),Vec3.ZERO)==null,"ignore unrelated long jumps");
+            h.assertTrue(WormholeTravel.crossing(new Vec3(1.6,0,-4),new Vec3(1.6,0,4),Vec3.ZERO)==null,"near miss");
+            floor(world,b);
+            for (var pos:BlockPos.betweenClosed(b.offset(-2,0,-2),b.offset(2,0,2))) world.removeBlock(pos,false);
+            p.setPos(from);
+            p.setOnGround(false);
+            p.getAbilities().flying=false;
+            data.travel.update(p.server,data);
+            p.setPos(from.add(0,.1,.5));
+            data.travel.update(p.server,data);
+            h.assertTrue(Math.abs(p.getX()-from.x)<.0001,"jumping into the gate cannot land over a hole");
+            p.setShiftKeyDown(true);
+            place(p,a);
+            h.assertTrue(data.nearby(world.dimension(),ga.pos().getCenter(),14).isEmpty(),"both endpoints removed");
+            h.succeed();
+        } finally {
+            p.server.getPlayerList().remove(p);
+        }
+    }
+}

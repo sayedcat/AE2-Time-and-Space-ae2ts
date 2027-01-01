@@ -23,15 +23,23 @@ public final class VectorKeyTransfer {
     private long inputTick = Long.MIN_VALUE;
     private long inputRemaining;
     public long inputLimit(TimeTechInterfaceHost host) {
-        return switch (host.timeLogic().units()) {
-            case 2048 -> 1_048_576L;
-            case 4096 -> 10_000_000L;
-            default -> Long.MAX_VALUE;
-        };
+        return host.inputLimit();
+    }
+    /** The clock grants one allowance per round, shared by every port and non-time key. */
+    public void beginInputRound(TimeTechInterfaceHost host, long tick) {
+        long limit = inputLimit(host);
+        if (inputTick == tick && inputRemaining < limit && host.getMainNode().isActive()) {
+            // At sub-tick intervals, make room for the next round before the normal end-of-tick return.
+            var grid = host.getMainNode().getGrid();
+            if (grid != null) host.getReturnInventory().returnInputToNetwork(
+                    grid.getStorageService().getInventory(), host.timeLogic().source(), limit - inputRemaining);
+        }
+        inputTick = tick;
+        inputRemaining = limit;
     }
     public long inputRemaining(TimeTechInterfaceHost host) {
         long tick = host.getBlockEntity().getLevel().getGameTime();
-        if (inputTick != tick) { inputTick = tick; inputRemaining = inputLimit(host); }
+        if (inputTick != tick) beginInputRound(host, tick);
         return inputRemaining;
     }
     public long receiveInput(TimeTechInterfaceHost host, AEKey key, long offered, java.util.function.LongUnaryOperator extract) {
@@ -39,7 +47,7 @@ public final class VectorKeyTransfer {
         if (reserved == 0) return 0;
         inputRemaining -= reserved;
         long moved = 0;
-        try { return moved = host.getReturnInventory().receive(key, reserved, extract); }
+        try { return moved = host.getReturnInventory().receiveInput(key, reserved, extract); }
         finally { inputRemaining += reserved - moved; }
     }
 
@@ -67,7 +75,7 @@ public final class VectorKeyTransfer {
 
     public void pull(TimeTechInterfaceHost host, VectorConnections.Port port, long scan,
                      VectorResourceMode mode, GenericInternalInventory generic) {
-        if (mode == VectorResourceMode.TIME || mode == VectorResourceMode.REJECT) return;
+        if (mode == VectorResourceMode.TIME || mode == VectorResourceMode.REJECT || inputRemaining(host) == 0) return;
         var level = (ServerLevel) host.getBlockEntity().getLevel();
         var source = host.timeLogic().source();
         for (var entry : adapters(level, port).storage().entrySet()) {
@@ -84,7 +92,9 @@ public final class VectorKeyTransfer {
                 int offset = Math.floorMod(index++ - first, size);
                 AEKey key = stack.getKey();
                 if (offset >= 64 || key.getType() != type || !mode.accepts(key) || bridgedEnergy(host,key)) continue;
-                long available = storage.extract(key, Math.min(inputRemaining(host), stack.getLongValue()), Actionable.SIMULATE, source);
+                long remaining = inputRemaining(host);
+                if (remaining == 0) return;
+                long available = storage.extract(key, Math.min(remaining, stack.getLongValue()), Actionable.SIMULATE, source);
                 receiveInput(host, key, available,
                         n -> storage.extract(key, n, Actionable.MODULATE, source));
             }

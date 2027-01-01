@@ -74,6 +74,7 @@ public final class VectorTransfer {
             if (stack == null || !mode.accepts(stack.what()) || VectorKeyTransfer.bridgedEnergy(host,stack.what())) continue;
             if (stack.what() instanceof AEFluidKey && protectFuel(host, machine)) continue;
             long limit = inputRemaining(host, stack.what());
+            if (limit <= 0) continue; // Later slots may still contain time.
             long available = source.extract(slot, stack.what(), Math.min(limit, stack.amount()), Actionable.SIMULATE);
             receiveInput(host, dest, stack.what(), available, n -> source.extract(slot, stack.what(), n, Actionable.MODULATE));
         }

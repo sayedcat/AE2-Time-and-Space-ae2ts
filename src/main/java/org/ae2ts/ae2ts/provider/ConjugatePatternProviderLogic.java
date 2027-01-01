@@ -72,7 +72,9 @@ public class ConjugatePatternProviderLogic extends PatternProviderLogic implemen
         // which must not block independent recipes from the same CPU order.
         if(!refreshFactoryMode()||!node.isActive()||getCraftingLockedReason()!=LockCraftingMode.NONE
                 ||!super.getAvailablePatterns().contains(pattern)||pattern.getClass()!=appeng.crafting.pattern.AEProcessingPattern.class)return 0;
-        if (reverse != null && (!reverse.supports(pattern) || reverse.busy())) return 0;
+        long limit = reverse == null ? Long.MAX_VALUE
+                : reverse.orderRoom((PatternProviderBlockEntity)host.getBlockEntity(), pattern);
+        if (limit <= 0) return 0;
         long copies=Long.MAX_VALUE;
         try{
             var amounts=new KeyCounter();
@@ -80,7 +82,6 @@ public class ConjugatePatternProviderLogic extends PatternProviderLogic implemen
                 var candidate=input.getPossibleInputs()[0];long n=Math.multiplyExact(candidate.amount(),input.getMultiplier());
                 if(n<=0)return 0;amounts.set(candidate.what(),Math.addExact(amounts.get(candidate.what()),n));
             }
-            long limit = reverse == null ? Long.MAX_VALUE : org.ae2ts.ae2ts.hollow.MolecularUnweaver.CAPACITY;
             for(var e:amounts)copies=Math.min(copies,limit/e.getLongValue());
             for(var output:pattern.getOutputs()){if(output.amount()<=0)return 0;copies=Math.min(copies,Long.MAX_VALUE/output.amount());}
         }catch(ArithmeticException invalid){return 0;}

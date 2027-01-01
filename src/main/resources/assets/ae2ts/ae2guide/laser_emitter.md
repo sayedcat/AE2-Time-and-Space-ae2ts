@@ -9,8 +9,10 @@ item_ids:
 
 # 激光发射器
 
-用于[光刻机](lithography.md)和[激光加工中心](laser_processing_center.md)。放置时发射口朝向玩家。在激光加工中心里，发射口朝下对准履带，底座从上方接收光束。
+放下发射器时，发射口朝着你。给[激光加工中心](laser_processing_center.md)装的时候，记得让发射口朝下，对准履带。光从上方照进底座。
 
-空手右键发射器可查看实际收到的频率、光强和当前工位的加工要求。
+基底停在工位上时，先空手右键发射器。面板会同时显示实际收到的频率、光强和当前工位的要求，便于逐项核对。
+
+[光刻机](lithography.md)里也会用到它。
 
 <Recipe id="ae2ts:progression/laser_emitter" />

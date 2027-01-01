@@ -25,6 +25,7 @@ public final class VideoPlanningGameTests {
     private record Fixture(appeng.api.networking.IGrid grid,KeyCounter stock,boolean[] deny){}
     private static void ready(GameTestHelper h,java.util.function.Consumer<Fixture> action){
         var p=new BlockPos(1,2,1);h.setBlock(p,AEBlocks.CREATIVE_ENERGY_CELL.block());h.setBlock(p.east(),AEBlocks.INTERFACE.block());
+        h.setBlock(p.east(2),org.ae2ts.ae2ts.crafting.spacetime.SpacetimeCraftingRegistration.BLOCK.get());
         h.runAtTickTime(15,()->{
             var host=(appeng.blockentity.misc.InterfaceBlockEntity)h.getBlockEntity(p.east());var grid=host.getMainNode().getGrid();
             var stock=new KeyCounter();var deny=new boolean[1];grid.getStorageService().addGlobalStorageProvider(m->m.mount(new MEStorage(){

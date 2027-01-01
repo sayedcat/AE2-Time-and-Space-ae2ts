@@ -35,12 +35,14 @@ public final class InterfaceKeyGameTests {
         tank.getChemicalTank().setStack(key.withAmount(2_000_000));
         h.runAtTickTime(8,()->{
             var iron=AEItemKey.of(net.minecraft.world.item.Items.IRON_INGOT);
-            host.keyTransfers().receiveInput(host,iron,1_000_000,n->n);
+            host.keyTransfers().receiveInput(host,iron,Integer.MAX_VALUE-48_576L,n->n);
             VectorTransfer.pull(host,port(h,pos),0,VectorResourceMode.ITEMS);
             h.assertTrue(tank.getChemicalTank().getStored()==1_951_424&&host.keyTransfers().inputRemaining(host)==0,"Native chemical adapter shares remaining 48576 units with item input: "+tank.getChemicalTank().getStored());
             h.runAfterDelay(1,()->{
                 VectorTransfer.pull(host,port(h,pos),1,VectorResourceMode.ITEMS);
-                h.assertTrue(tank.getChemicalTank().getStored()==902_848,"Next real tick chemical input resets to exact 1048576");h.succeed();
+                h.assertTrue(tank.getChemicalTank().isEmpty() && host.getReturnInventory().getAmount(1)==2_000_000
+                        && host.keyTransfers().inputRemaining(host)==Integer.MAX_VALUE-1_951_424L,
+                        "Next allowance drains the remaining chemicals and charges only the actual amount");h.succeed();
             });
         });
     }
@@ -145,20 +147,21 @@ public final class InterfaceKeyGameTests {
             h.assertTrue(tank.getChemicalTank().isEmpty() && host.getReturnInventory().getAmount(0)==amount,"Native chemical extracted once into real return buffer");
             VectorTransfer.pull(host,link,1,VectorResourceMode.BOTH);
             h.assertTrue(host.getReturnInventory().getAmount(0)==amount,"No duplicate extraction");
-            for(int i=0;i<9;i++) host.getReturnInventory().setStack(i,new GenericStack(key,Integer.MAX_VALUE));
+            long limit=tier==2?Long.MAX_VALUE:Integer.MAX_VALUE;
+            for(int i=0;i<9;i++) host.getReturnInventory().setStack(i,new GenericStack(key,limit));
             tank.getChemicalTank().setStack(key.withAmount(333));
             VectorTransfer.pull(host,link,2,VectorResourceMode.BOTH);
             h.assertTrue(tank.getChemicalTank().getStored()==333,"Full returns do not consume source chemicals");
             if(host instanceof TimeTechInterfaceBlockEntity block) {
                 var data=block.saveWithFullMetadata(h.getLevel().registryAccess());
                 var copy=new TimeTechInterfaceBlockEntity(block.getBlockPos(),block.getBlockState());copy.setLevel(h.getLevel());
-                try { copy.loadWithComponents(data,h.getLevel().registryAccess());h.assertTrue(copy.getReturnInventory().getAmount(8)==Integer.MAX_VALUE && copy.getConfig().getKey(0).equals(key),"Chemical key and full long quantity survive native NBT"); }
+                try { copy.loadWithComponents(data,h.getLevel().registryAccess());h.assertTrue(copy.getReturnInventory().getAmount(8)==limit && copy.getConfig().getKey(0).equals(key),"Chemical key and full long quantity survive native NBT"); }
                 finally { copy.setRemoved(); }
             } else {
                 var original=(TimeTechInterfacePart)host;var data=new net.minecraft.nbt.CompoundTag();
                 original.writeToNBT(data,h.getLevel().registryAccess());
                 original.getReturnInventory().clear();original.readFromNBT(data,h.getLevel().registryAccess());
-                h.assertTrue(original.getReturnInventory().getAmount(8)==Integer.MAX_VALUE,"Part chemical buffer survives native NBT");
+                h.assertTrue(original.getReturnInventory().getAmount(8)==limit,"Part chemical buffer survives native NBT");
             }
             h.succeed();
         });

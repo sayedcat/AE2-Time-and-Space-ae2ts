@@ -32,10 +32,19 @@ public final class PortRegistration {
     public static final DeferredHolder<MenuType<?>, MenuType<PortMenu>> MENU = MENUS.register(
             "time_io_port", () -> IMenuTypeExtension.create(PortMenu::new));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<PortAmountMenu>> AMOUNT = MENUS.register(
+            "port_amount", () -> IMenuTypeExtension.create(PortAmountMenu::new));
+
+    public static final boolean MEK = net.neoforged.fml.ModList.get().isLoaded("mekanism");
+    static final boolean APP_MEK = net.neoforged.fml.ModList.get().isLoaded("appmek");
+
     public static void register(IEventBus bus) {
+        if (MEK && !APP_MEK) PortChemicalKey.register(bus);
         ENTITIES.register(bus);
         MENUS.register(bus);
+        bus.addListener(PortSampleEdit::register);
         bus.addListener((RegisterCapabilitiesEvent event) -> {
+            if (MEK) PortChemicals.register(event);
             event.registerBlockEntity(AECapabilities.IN_WORLD_GRID_NODE_HOST, ASSEMBLY.get(), (be, side) -> be);
             event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, PORT.get(), TimePortEntity::items);
             event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, PORT.get(), TimePortEntity::fluids);
@@ -47,11 +56,15 @@ public final class PortRegistration {
         if (player instanceof ServerPlayer server && SpatialAccess.mayEdit(player, pos)) {
             var be = level.getBlockEntity(pos);
             if (!(be instanceof TimePortEntity || be instanceof MEAssemblyEntity)) return InteractionResult.PASS;
-            var kind = PortMenu.Kind.of(be.getBlockState());
-            server.openMenu(new SimpleMenuProvider((id, inv, p) -> new PortMenu(id, inv, be),
-                    be.getBlockState().getBlock().getName()), buf -> buf.writeEnum(kind));
+            openPage(server, be, 0);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    static void openPage(ServerPlayer player, net.minecraft.world.level.block.entity.BlockEntity be, int page) {
+        var kind = PortMenu.Kind.of(be.getBlockState());
+        player.openMenu(new SimpleMenuProvider((id, inv, p) -> new PortMenu(id, inv, be, page),
+                be.getBlockState().getBlock().getName()), buf -> buf.writeEnum(kind));
     }
 
     private PortRegistration() {}

@@ -10,7 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** Common per-task actions for the two work lists and the ripper's single intake. */
+/** Common per-task actions for the two work lists and the selected ripper task. */
 final class ProcessingTaskButton extends Button {
     static final int WIDTH = 48, GAP = 4, PAIR = 2 * WIDTH + GAP;
     private final boolean stop;

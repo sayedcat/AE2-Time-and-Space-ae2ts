@@ -1,6 +1,8 @@
 package org.ae2ts.ae2ts.port;
 
 import appeng.api.stacks.*;
+import appeng.api.behaviors.ContainerItemStrategies;
+import java.util.Objects;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -31,7 +33,7 @@ public final class PortMenu extends AbstractContainerMenu {
         }
     }
 
-    public static final int MODE = 0, PREVIOUS = 1, NEXT = 2, TANK = 4, CONFIG = 16, CLEAR = 32;
+    public static final int MODE = 0, PREVIOUS = 1, NEXT = 2, TANK = 4, CONFIG = 16, CLEAR = 32, RIGHT = 48, SINGLE = 64, AMOUNT = 80;
     private final Kind kind;
     private final BlockEntity host;
     private final Inventory inventory;
@@ -43,12 +45,15 @@ public final class PortMenu extends AbstractContainerMenu {
     private long lastRead = Long.MIN_VALUE, revision = -1;
 
     public PortMenu(int id, Inventory inventory, RegistryFriendlyByteBuf buffer) {
-        this(id, inventory, null, buffer.readEnum(Kind.class));
+        this(id, inventory, null, buffer.readEnum(Kind.class), 0);
     }
     public PortMenu(int id, Inventory inventory, BlockEntity host) {
-        this(id, inventory, host, Kind.of(host.getBlockState()));
+        this(id, inventory, host, 0);
     }
-    private PortMenu(int id, Inventory inventory, BlockEntity host, Kind kind) {
+    PortMenu(int id, Inventory inventory, BlockEntity host, int initialPage) {
+        this(id, inventory, host, Kind.of(host.getBlockState()), initialPage);
+    }
+    private PortMenu(int id, Inventory inventory, BlockEntity host, Kind kind, int initialPage) {
         super(PortRegistration.MENU.get(), id);
         this.host = host;
         this.kind = kind;
@@ -75,8 +80,8 @@ public final class PortMenu extends AbstractContainerMenu {
 
         // Use menu slot delta synchronization for AE keys and 64-bit amounts. Never expose a real stack.
         snapshot = new GenericStack[kind == Kind.ME ? MEAssemblyEntity.PAGE_SIZE : TimePortEntity.TANKS];
-        display = new SimpleContainer(snapshot.length);
-        for (int i = 0; i < snapshot.length; i++) {
+        display = new SimpleContainer(kind == Kind.ME ? snapshot.length * 2 : snapshot.length);
+        for (int i = 0; i < display.getContainerSize(); i++) {
             addSlot(new Slot(display, i, -1000, -1000) {
                 @Override public boolean isActive() { return false; }
                 @Override public boolean mayPlace(ItemStack stack) { return false; }
@@ -84,6 +89,7 @@ public final class PortMenu extends AbstractContainerMenu {
                 @Override public ItemStack remove(int count) { return ItemStack.EMPTY; }
             });
         }
+        page.set(initialPage);
         addDataSlot(page);
         addDataSlot(mode);
         addDataSlot(online);
@@ -98,13 +104,27 @@ public final class PortMenu extends AbstractContainerMenu {
     public boolean online() { return online.get() != 0; }
     public GenericStack display(int slot) { return GenericStack.unwrapItemStack(display.getItem(slot)); }
 
+    public GenericStack sample(int slot) { return display(slot + MEAssemblyEntity.PAGE_SIZE); }
+
+    /** Manual slots show how much of the configured amount is available, without reserving it. */
+    public GenericStack stock(int slot) {
+        var available = display(slot);
+        if (available == null || available.amount() <= 0) return null;
+        if (kind != Kind.ME || mode() != MEAssemblyEntity.Mode.MANUAL.ordinal()) return available;
+        var requested = sample(slot);
+        if (!online() || requested == null || !requested.what().equals(available.what())) return null;
+        return available.amount() < requested.amount() ? available : requested;
+    }
+    private void sync(int slot, GenericStack value) {
+        if (!Objects.equals(value, display(slot))) display.setItem(slot, GenericStack.wrapInItemStack(value));
+    }
+
     private void refresh() {
         if (host == null || host.isRemoved() || host.getLevel() == null) return;
         if (host instanceof TimePortEntity port) {
             mode.set(port.automatic() ? 1 : 0);
             for (int i = 0; i < snapshot.length; i++) {
-                var stack = port.tank(i).getFluid();
-                snapshot[i] = stack.isEmpty() ? null : new GenericStack(AEFluidKey.of(stack), stack.getAmount());
+                snapshot[i] = port.content(i);
             }
         } else if (host instanceof MEAssemblyEntity assembly) {
             long now = host.getLevel().getGameTime();
@@ -115,12 +135,13 @@ public final class PortMenu extends AbstractContainerMenu {
             online.set(active ? 1 : 0);
             held.set(assembly.heldOnPage(page()));
             assembly.readPage(page(), snapshot);
+            for (int i = 0; i < snapshot.length; i++)
+                sync(i + snapshot.length, assembly.sample(page() * snapshot.length + i));
             revision = assembly.revision();
             lastRead = now;
         }
         for (int i = 0; i < snapshot.length; i++) {
-            if (!java.util.Objects.equals(snapshot[i], display(i)))
-                display.setItem(i, GenericStack.wrapInItemStack(snapshot[i]));
+            sync(i, snapshot[i]);
         }
     }
 
@@ -132,12 +153,45 @@ public final class PortMenu extends AbstractContainerMenu {
                 && p.distanceToSqr(pos.getCenter()) <= 64 && p.level().hasChunkAt(pos)
                 && p.level().getBlockEntity(pos) == host && SpatialAccess.mayEdit(p, pos);
     }
-    private static AEKey filterKey(ItemStack stack) {
-        if (stack.isEmpty()) return null;
-        var fluid = FluidUtil.getFluidContained(stack);
-        if (fluid.isPresent()) return AEFluidKey.of(fluid.get());
-        var generic = GenericStack.fromItemStack(stack);
-        return generic == null ? null : generic.what();
+    // Match AE2 fake slots. A right-click on a filled container selects its contents without emptying it.
+    private void clickSample(MEAssemblyEntity assembly, int slot, int action) {
+        var hand = getCarried();
+        var current = assembly.sample(slot);
+        if (action == CLEAR || hand.isEmpty()) {
+            assembly.configure(slot, null);
+            return;
+        }
+        if (action == RIGHT) {
+            var contents = ContainerItemStrategies.getContainedStack(hand);
+            if (contents == null && PortRegistration.MEK) contents = PortChemicals.contained(hand);
+            if (contents != null) {
+                assembly.configure(slot, contents);
+                return;
+            }
+        }
+        var sample = GenericStack.fromItemStack(hand);
+        if (sample == null) return;
+        boolean same = current != null && current.what().equals(sample.what());
+        long amount;
+        if (action == RIGHT) {
+            if (current != null && !same) return;
+            amount = current == null ? 1 : current.amount() - sample.amount();
+        } else {
+            long add = action == SINGLE ? 1 : sample.amount();
+            amount = same ? current.amount() + Math.min(Long.MAX_VALUE - current.amount(), add) : add;
+        }
+        assembly.configure(slot, amount <= 0 ? null : new GenericStack(sample.what(), amount));
+    }
+
+    public boolean editSample(Player player, int index, GenericStack sample) {
+        if (!(host instanceof MEAssemblyEntity assembly) || player.containerMenu != this || !stillValid(player)
+                || assembly.mode() != MEAssemblyEntity.Mode.MANUAL || index < 0 || index >= MEAssemblyEntity.PAGES * MEAssemblyEntity.PAGE_SIZE
+                || index / MEAssemblyEntity.PAGE_SIZE != page() || sample == null || sample.amount() <= 0) return false;
+        if (!(sample.what() instanceof AEItemKey) && !TimePortEntity.isTankKey(sample.what()))
+            return false;
+        assembly.configure(index, sample);
+        broadcastChanges();
+        return true;
     }
     @Override public boolean clickMenuButton(Player player, int button) {
         if (host == null || player.containerMenu != this || !stillValid(player)) return false;
@@ -146,27 +200,38 @@ public final class PortMenu extends AbstractContainerMenu {
             else if (button >= TANK && button < TANK + TimePortEntity.TANKS) {
                 var held = getCarried();
                 if (held.isEmpty()) return false;
-                var tank = port.tank(button - TANK);
-                boolean pour = FluidUtil.getFluidContained(held).isPresent();
-                if (pour && kind == Kind.OUTPUT) return false;
-                var result = pour ? FluidUtil.tryEmptyContainer(held, tank, Integer.MAX_VALUE, player, true)
-                        : FluidUtil.tryFillContainer(held, tank, Integer.MAX_VALUE, player, true);
-                if (!result.isSuccess()) return false;
-                if (held.getCount() == 1) setCarried(result.getResult());
+                int slot = button - TANK;
+                var replacement = held.copyWithCount(1);
+                if (port.chemicals == null || !port.chemicals.interact(slot, replacement)) {
+                    var tank = port.tank(slot);
+                    boolean pour = FluidUtil.getFluidContained(held).isPresent();
+                    if (pour && kind == Kind.OUTPUT) return false;
+                    var result = pour ? FluidUtil.tryEmptyContainer(held, tank, Integer.MAX_VALUE, player, true)
+                            : FluidUtil.tryFillContainer(held, tank, Integer.MAX_VALUE, player, true);
+                    if (!result.isSuccess()) return false;
+                    replacement = result.getResult();
+                }
+                if (held.getCount() == 1) setCarried(replacement);
                 else {
                     setCarried(held.copyWithCount(held.getCount() - 1));
-                    player.getInventory().placeItemBackInInventory(result.getResult());
+                    player.getInventory().placeItemBackInInventory(replacement);
                 }
             } else return false;
         } else if (host instanceof MEAssemblyEntity assembly) {
             if (button == MODE) assembly.nextMode();
             else if (button == PREVIOUS && page() > 0) page.set(page() - 1);
             else if (button == NEXT && page() < MEAssemblyEntity.PAGES - 1) page.set(page() + 1);
-            else if (button >= CONFIG && button < CLEAR + MEAssemblyEntity.PAGE_SIZE
+            else if (button >= AMOUNT && button < AMOUNT + MEAssemblyEntity.PAGE_SIZE
+                    && player instanceof net.minecraft.server.level.ServerPlayer server) {
+                int index = page() * MEAssemblyEntity.PAGE_SIZE + button - AMOUNT;
+                var sample = assembly.sample(index);
+                if (sample == null) return false;
+                PortAmountMenu.open(server, assembly, index, sample);
+                return true;
+            } else if (button >= CONFIG && button < SINGLE + MEAssemblyEntity.PAGE_SIZE
                     && assembly.mode() == MEAssemblyEntity.Mode.MANUAL) {
-                boolean clear = button >= CLEAR;
-                int slot = page() * MEAssemblyEntity.PAGE_SIZE + button - (clear ? CLEAR : CONFIG);
-                assembly.configure(slot, clear ? null : filterKey(getCarried()));
+                int offset = button % MEAssemblyEntity.PAGE_SIZE;
+                clickSample(assembly, page() * MEAssemblyEntity.PAGE_SIZE + offset, button - offset);
             } else return false;
             lastRead = Long.MIN_VALUE;
         } else return false;
@@ -188,8 +253,8 @@ public final class PortMenu extends AbstractContainerMenu {
         var stack = from.getItem();
         if (kind == Kind.ME) {
             if (host instanceof MEAssemblyEntity assembly && assembly.mode() == MEAssemblyEntity.Mode.MANUAL) {
-                for (int i = 0; i < snapshot.length; i++) if (display(i) == null) {
-                    assembly.configure(page() * MEAssemblyEntity.PAGE_SIZE + i, filterKey(stack));
+                for (int i = 0; i < snapshot.length; i++) if (sample(i) == null) {
+                    assembly.configure(page() * MEAssemblyEntity.PAGE_SIZE + i, GenericStack.fromItemStack(stack));
                     broadcastChanges();
                     break;
                 }

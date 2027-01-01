@@ -6,7 +6,7 @@ import appeng.api.client.AEKeyRendering;
 import appeng.api.stacks.GenericStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
+import org.ae2ts.ae2ts.machine.ProcessingTaskList.FlatButton;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -17,14 +17,13 @@ public final class MegastructureStatusScreen extends Screen {
     private final ResourceLocation dimension;
     private final BlockPos pos;
     private MegastructureStatusNetwork.View view;
-    private int left,top,panelWidth,panelHeight,visibleRows,offset,refresh;
-    private Button previous,next;
-    private final List<ProcessingTaskButton> controls = new ArrayList<>();
+    private int left,top,panelWidth,panelHeight,refresh;
+    private ProcessingTaskList tasks;
     private final List<Icon> icons=new ArrayList<>();
     private record Icon(int x,int y,GenericStack stack){}
     public MegastructureStatusScreen(ResourceLocation dimension,BlockPos pos,MegastructureStatusNetwork.View view){
         super(Component.translatable(view.hollow()?"block.ae2ts.geometric_deconstruction_dimension_cube":"block.ae2ts.spacetime_factory_nucleus"));
-        this.dimension=dimension;this.pos=pos.immutable();this.view=view;offset=view.offset();
+        this.dimension=dimension;this.pos=pos.immutable();this.view=view;
     }
     public static void receive(MegastructureStatusNetwork.Update update){
         var mc=Minecraft.getInstance();if(mc.level==null||!mc.level.dimension().location().equals(update.dimension()))return;
@@ -39,49 +38,27 @@ public final class MegastructureStatusScreen extends Screen {
         }
         if(mc.screen instanceof MegastructureStatusScreen screen&&screen.pos.equals(update.pos())&&screen.dimension.equals(update.dimension())){
             if(update.view()==null || screen.view.hollow()!=update.view().hollow()
-                    || update.view().reverse()!=null){screen.onClose();return;}screen.view=update.view();screen.offset=update.view().offset();screen.updateNavigation();
+                    || update.view().reverse()!=null){screen.onClose();return;}screen.view=update.view();screen.tasks.bind(screen.view);
         }
     }
     @Override protected void init(){
-        panelWidth=Math.min(520,width-12);panelHeight=Math.min(326,height-12);left=(width-panelWidth)/2;top=(height-panelHeight)/2;
-        visibleRows=Math.max(1,(panelHeight-148)/50);
+        panelWidth=Math.min(ProcessingTaskList.MAX_WIDTH,width-12);panelHeight=Math.min(ProcessingTaskList.MAX_HEIGHT,height-12);left=(width-panelWidth)/2;top=(height-panelHeight)/2;
         addRenderableWidget(new FlatButton(left+panelWidth-28,top+1,27,27,Component.literal("×"),b->onClose(),true));
         if (view.hollow()) {
             addRenderableWidget(new FlatButton(left+panelWidth-86,top+35,74,20,
                     Component.translatable("gui.ae2ts.mega.manage"),b->request(-1),false));
         }
-        previous=addRenderableWidget(new FlatButton(left+panelWidth-62,top+panelHeight-25,24,18,Component.literal("↑"),b->move(-visibleRows),false));
-        next=addRenderableWidget(new FlatButton(left+panelWidth-36,top+panelHeight-25,24,18,Component.literal("↓"),b->move(visibleRows),false));
-        controls.clear();
-        for (int i=0; i<visibleRows; i++) {
-            int x = left+panelWidth-25-ProcessingTaskButton.PAIR;
-            int y = top+139+i*50;
-            controls.add(addRenderableWidget(new ProcessingTaskButton(x,y,false,dimension,pos,()->view.offset())));
-            controls.add(addRenderableWidget(new ProcessingTaskButton(x+ProcessingTaskButton.WIDTH+ProcessingTaskButton.GAP,
-                    y,true,dimension,pos,()->view.offset())));
-        }
-        updateNavigation();
-    }
-    private void updateNavigation() {
-        if (previous == null) return;
-        for (int i=0; i<controls.size(); i++) {
-            var button = controls.get(i);
-            button.visible = i/2 < view.rows().size();
-            button.bind(button.visible ? view.rows().get(i/2).control() : null);
-        }
-        previous.active=offset>0;
-        next.active=(long)offset+visibleRows<view.totalTasks();
+        tasks = new ProcessingTaskList(left, top+122, panelWidth, top+panelHeight, dimension, pos, view,
+                this::addRenderableWidget, this::request);
     }
     private void request(int first){PacketDistributor.sendToServer(new MegastructureStatusNetwork.Request(dimension,pos,first));}
-    private void move(int delta){int target=(int)Math.min(Math.max(0,(long)offset+delta),Math.max(0,view.totalTasks()-visibleRows));if(target!=offset){offset=target;request(offset);}}
     @Override public boolean mouseScrolled(double x,double y,double horizontal,double vertical){
-        if(x>=left&&x<left+panelWidth&&y>=top+110&&y<top+panelHeight-28){move(vertical>0?-1:vertical<0?1:0);return true;}
-        return super.mouseScrolled(x,y,horizontal,vertical);
+        return tasks.scroll(x,y,vertical) || super.mouseScrolled(x,y,horizontal,vertical);
     }
     @Override public void tick(){
         if(minecraft.player==null||minecraft.level==null||!minecraft.level.dimension().location().equals(dimension)||minecraft.player.distanceToSqr(pos.getCenter())>64
                 ||!minecraft.level.hasChunkAt(pos)||!(minecraft.level.getBlockEntity(pos) instanceof org.ae2ts.ae2ts.factory.FactoryBlockEntity||minecraft.level.getBlockEntity(pos) instanceof org.ae2ts.ae2ts.hollow.HollowBlockEntity)){onClose();return;}
-        if(++refresh>=10){refresh=0;request(offset);}
+        if(++refresh>=10){refresh=0;request(tasks.offset());}
     }
     @Override public boolean isPauseScreen(){return false;}
     private static String number(long value){return NumberFormat.getIntegerInstance(Locale.ROOT).format(value);}
@@ -97,15 +74,12 @@ public final class MegastructureStatusScreen extends Screen {
         var status=Component.translatable("gui.ae2ts.mega."+(!view.loaded()?"unloaded":view.formed()?"formed":"incomplete"));
         status.append(" · ").append(Component.translatable("gui.ae2ts.mega."+(view.online()?"online":"offline")));
         g.drawString(font,status,left+12,top+85,view.formed()?0xff286b86:0xff875c43,false);
-        g.drawString(font,Component.translatable("gui.ae2ts.mega.recipes",number(view.totalTasks())),left+12,top+105,0xff243a4a,false);
+        tasks.render(g,top+105);
         icons.clear();
-        if(view.rows().isEmpty())g.drawString(font,Component.translatable("gui.ae2ts.mega.empty"),left+18,top+132,0xff677b89,false);
-        for(int i=0;i<Math.min(visibleRows,view.rows().size());i++)drawRow(g,view.rows().get(i),i);
-        int last=Math.min(view.totalTasks(),view.offset()+Math.min(visibleRows,view.rows().size()));
-        if(view.totalTasks()>0)g.drawString(font,Component.translatable("gui.ae2ts.mega.range",number(view.offset()+1L),number(last),number(view.totalTasks())),left+12,top+panelHeight-20,0xff677b89,false);
+        for(int i=0;i<tasks.size();i++)drawRow(g,view.rows().get(i),i);
     }
     private void drawRow(GuiGraphics g,MegastructureStatusNetwork.Row row,int index){
-        int x=left+12,y=top+122+index*50,w=panelWidth-24;g.fill(x,y,x+w-7,y+46,0xffbecdd8);
+        int x=left+12,y=tasks.rowY(index),w=panelWidth-24;
         var name=row.outputs().isEmpty()?Component.literal(row.recipe().toString()):row.outputs().getFirst().what().getDisplayName();
         g.drawString(font,font.plainSubstrByWidth(number(view.offset()+index+1L)+". "+name.getString(),Math.max(50,w-170)),x+6,y+4,0xff286b86,false);
         String phase = row.control().refunding() ? "refunding" : row.control().paused() ? "paused"
@@ -128,19 +102,11 @@ public final class MegastructureStatusScreen extends Screen {
     }
     @Override public void render(GuiGraphics g,int mx,int my,float partial){
         super.render(g,mx,my,partial);
-        for (var button : controls) if (button.visible && button.isMouseOver(mx,my)) return;
+        if (tasks.overControl(mx,my)) return;
         for(var icon:icons)if(mx>=icon.x&&mx<icon.x+16&&my>=icon.y&&my<icon.y+16){var lines=new ArrayList<>(AEKeyRendering.getTooltip(icon.stack.what()));lines.add(Component.literal("× "+number(icon.stack.amount())));g.renderTooltip(font,lines,Optional.empty(),mx,my);return;}
-        for(int i=0;i<Math.min(visibleRows,view.rows().size());i++){int y=top+122+i*50;if(mx>=left+12&&mx<left+panelWidth-12&&my>=y&&my<y+46){var row=view.rows().get(i);var lines=new ArrayList<Component>();lines.add(row.outputs().isEmpty()?Component.literal(row.recipe().toString()):row.outputs().getFirst().what().getDisplayName());
+        for(int i=0;i<tasks.size();i++){if(tasks.overRow(i,mx,my)){var row=view.rows().get(i);var lines=new ArrayList<Component>();lines.add(row.outputs().isEmpty()?Component.literal(row.recipe().toString()):row.outputs().getFirst().what().getDisplayName());
             for(var input:row.inputs())lines.add(Component.literal("← ").append(input.what().getDisplayName()).append(" × "+number(input.amount())));
             for(var output:row.outputs())lines.add(Component.literal("→ ").append(output.what().getDisplayName()).append(" × "+number(output.amount())));
             g.renderTooltip(font,lines,Optional.empty(),mx,my);return;}}
-    }
-    private static final class FlatButton extends Button {
-        private final boolean close;
-        FlatButton(int x,int y,int w,int h,Component text,OnPress action,boolean close){super(x,y,w,h,text,action,DEFAULT_NARRATION);this.close=close;}
-        @Override protected void renderWidget(GuiGraphics g,int mx,int my,float partial){
-            if(!close||isHoveredOrFocused())g.fill(getX(),getY(),getX()+width,getY()+height,close?0xff344d5d:isHoveredOrFocused()?0xffcbdce7:0xffbecdd8);
-            g.drawCenteredString(Minecraft.getInstance().font,getMessage(),getX()+width/2,getY()+(height-8)/2,close?0xffe7f0f7:active?0xff286b86:0xff8295a0);
-        }
     }
 }

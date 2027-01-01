@@ -13,14 +13,15 @@ import org.ae2ts.ae2ts.crafting.amount.*;
 public final class GeneralCyclePlannerGameTests {
     @GameTest(template="empty",timeoutTicks=3000) public static void realTimeSnapshotFindsSecondaryProducerAndJointRing(GameTestHelper h){
         h.setBlock(1,1,1,appeng.core.definitions.AEBlocks.CREATIVE_ENERGY_CELL.block());
-        h.setBlock(2,1,1,org.ae2ts.ae2ts.block.AccessPortRegistration.TIME_CUBE.block().get());
-        var host=(org.ae2ts.ae2ts.block.AccessPortBlockEntity)h.getBlockEntity(new net.minecraft.core.BlockPos(2,1,1));
-        host.setSwitchedOn(true);
+        h.setBlock(2,1,1,appeng.core.definitions.AEBlocks.INTERFACE.block());
+        h.setBlock(3,1,1,org.ae2ts.ae2ts.crafting.spacetime.SpacetimeCraftingRegistration.BLOCK.get());
+        var host=(appeng.blockentity.misc.InterfaceBlockEntity)h.getBlockEntity(new net.minecraft.core.BlockPos(2,1,1));
         h.runAtTickTime(30,()->{
             var keys=new ArrayList<AEKey>();for(int i=0;i<32;i++)keys.add(k(53000+i));var raw=k(54000);var sibling=k(54001);var fuel=k(54002);
             var rs=new ArrayList<IPatternDetails>();for(int i=0;i<32;i++)rs.add(p(h,List.of(s(keys.get(i),1),s(fuel,1)),List.of(s(keys.get((i+1)%32),i==31?2:1))));
             rs.add(p(h,List.of(s(raw,1)),List.of(s(sibling,1),s(fuel,320))));
-            var grid=host.mainNode().getGrid();var action=appeng.api.networking.security.IActionSource.ofMachine(host);
+            var grid=host.getMainNode().getGrid();var action=appeng.api.networking.security.IActionSource.ofMachine(host);
+            h.assertTrue(TimePlanning.available(grid),"Online AE2TS CPU required for async planning");
             var backing=new KeyCounter();backing.add(keys.get(0),1);backing.add(raw,1);
             var storage=new appeng.api.storage.MEStorage(){
                 public long insert(AEKey key,long amount,appeng.api.config.Actionable mode,appeng.api.networking.security.IActionSource source){if(mode==appeng.api.config.Actionable.MODULATE)backing.add(key,amount);return amount;}

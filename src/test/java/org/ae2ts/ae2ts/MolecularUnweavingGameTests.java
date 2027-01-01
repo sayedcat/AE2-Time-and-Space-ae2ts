@@ -75,6 +75,82 @@ public final class MolecularUnweavingGameTests {
         h.succeed();
     }
 
+    private static MolecularRecipe path(GameTestHelper h, String target, String recipe) {
+        var key = MolecularResources.key(ResourceLocation.parse(target));
+        return MolecularResources.recipes(h.getLevel(),key).stream().filter(r -> r.id().toString().equals(recipe))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing inverse " + target + " via " + recipe));
+    }
+
+    @GameTest(template="empty",batch="unweave_machine_catalog")
+    public static void serverMachineBatches(GameTestHelper h) {
+        var level = h.getLevel();
+        var mods = net.neoforged.fml.ModList.get();
+        var gold = path(h,"ae2:printed_logic_processor","ae2:inscriber/logic_processor_print");
+        h.assertTrue(gold.materials().equals(List.of(new GenericStack(AEItemKey.of(Items.GOLD_INGOT),1))),
+                "Resolve live gold tag, never return placeholder or non-consuming press");
+        var cell = path(h, "ae2:item_storage_cell_1k", "ae2:cell_upgrade/item_storage_cell_1k");
+        h.assertTrue(cell.required()==1 && cell.materials().size()==2
+                && cell.materials().stream().allMatch(s->s.amount()==1),"AE2 disassembly uses the cell and its parts");
+        if (mods.isLoaded("mekanism")) {
+            var acid = path(h, "ae2ts:chemical/mekanism/hydrogen_chloride", "mekanism:chemical_infusing/hydrogen_chloride");
+            h.assertTrue(acid.required()==1 && acid.materials().size()==2
+                    && acid.materials().get(0).what().getId().getPath().equals("hydrogen")
+                    && acid.materials().get(1).what().getId().getPath().equals("chlorine")
+                    && acid.materials().stream().allMatch(s->s.amount()==1), "Exact chemical infusing inverse");
+            var brine = path(h, "ae2ts:fluid/mekanism/brine", "mekanism:evaporating/brine");
+            h.assertTrue(brine.required()==1 && brine.materials().equals(List.of(
+                    new GenericStack(AEFluidKey.of(net.minecraft.world.level.material.Fluids.WATER),10))),"Source water once");
+            var crystal = path(h,"mekanism:crystal_iron","mekanism:processing/iron/crystal/from_slurry");
+            h.assertTrue(crystal.materials().size()==1 && crystal.materials().getFirst().amount()==200
+                    && crystal.materials().getFirst().what().getId().getPath().equals("clean_iron"),"Item to chemical");
+            var gilded = path(h,"minecraft:gilded_blackstone","mekanism:metallurgic_infusing/blackstone_to_gilded_blackstone");
+            h.assertTrue(gilded.materials().size()==2 && gilded.materials().getLast().amount()==100,
+                    "Fixed infusion cost and item both refunded");
+            var shard = MolecularResources.key(ResourceLocation.parse("mekanism:shard_copper"));
+            h.assertTrue(MolecularResources.recipes(level,shard).stream().noneMatch(r ->
+                    r.id().toString().equals("mekanism:processing/copper/shard/from_raw_ore")),"No invented per-tick gas");
+        }
+        if (mods.isLoaded("create")) {
+            var brass = path(h,"create:brass_ingot","create:mixing/brass_ingot");
+            h.assertTrue(brass.required()==2 && brass.materials().size()==2
+                    && brass.materials().stream().allMatch(s->s.amount()==1),"Full brass batch");
+            var wax = path(h,"minecraft:copper_block","create:deploying/copper_block_from_removing_wax");
+            h.assertTrue(wax.materials().equals(List.of(new GenericStack(AEItemKey.of(Items.WAXED_COPPER_BLOCK),1))),
+                    "No axe returned");
+            var tea = path(h,"create:builders_tea","create:filling/builders_tea");
+            h.assertTrue(tea.materials().size()==2 && tea.materials().getLast().what() instanceof AEFluidKey
+                    && tea.materials().getLast().amount()==250,"Filling returns bottle and fluid");
+            h.assertTrue(MolecularRecipe.forItem(level,Items.BLACK_DYE).stream().noneMatch(r ->
+                    r.id().toString().equals("create:milling/charcoal")),"Reject chance byproducts");
+        }
+        if (mods.isLoaded("mysticalagriculture")) {
+            var seeds = path(h,"mysticalagriculture:iron_seeds","mysticalagriculture:seed/infusion/iron");
+            h.assertTrue(seeds.materials().size()==3 && seeds.materials().stream().mapToLong(GenericStack::amount).sum()==9,
+                    "Crop recipe returns the seed base, four materials and four essences");
+        }
+        if (mods.isLoaded("neoecoae")) {
+            var cooler = path(h,"neoecoae:phase_change_air_cooler","neoecoae:phase_change_air_cooler");
+            h.assertTrue(cooler.materials().size()==6 && cooler.materials().getLast().amount()==1000
+                    && cooler.materials().getLast().what() instanceof AEFluidKey,"Workstation item and fluid counts");
+        }
+        var manager = level.getRecipeManager();
+        var original = new ArrayList<>(manager.getRecipes());
+        try {
+            var modified = new ArrayList<>(original);
+            var water = new GenericStack(AEFluidKey.of(net.minecraft.world.level.material.Fluids.WATER),750);
+            var iron = new GenericStack(AEItemKey.of(Items.IRON_INGOT),3);
+            var product = new GenericStack(AEItemKey.of(Items.BARRIER),128);
+            modified.add(new RecipeHolder<>(FIRST,new HollowRecipe(List.of(water,iron,iron),List.of(product),1,1)));
+            modified.add(new RecipeHolder<>(SECOND,new HollowRecipe(List.of(iron),List.of(product,water),1,1)));
+            manager.replaceRecipes(modified);
+            h.assertTrue(MolecularRecipe.forItem(level,Items.BARRIER).equals(List.of(new MolecularRecipe(FIRST,128,
+                    List.of(water,new GenericStack(iron.what(),6))))),"Counted mixed inverse excludes multi-output recipe");
+        } finally {
+            manager.replaceRecipes(original);
+        }
+        h.succeed();
+    }
+
     @GameTest(template="empty",batch="unweave_paths")
     public static void portPathsAreReadOnlyAndPersistByItem(GameTestHelper h) {
         var level=h.getLevel();
@@ -182,13 +258,14 @@ public final class MolecularUnweavingGameTests {
                 h.assertTrue(handler.insertItem(0,named,false).isEmpty() && state.count()==3,"Controller automation deposit");
                 var other=level.getCapability(Capabilities.ItemHandler.BLOCK,origin.south(),Direction.UP);
                 h.assertTrue(other!=null && other.insertItem(0,named,false).getCount()==3,"No mixing between providers");
-                h.assertTrue(state.withdraw(player,TARGET) && player.getInventory().contains(named),"Withdrawal preserves custom name");
+                h.assertFalse(state.withdraw(player,TARGET,java.util.UUID.randomUUID()),"Stale withdrawal rejected");
+                h.assertTrue(state.withdraw(player,TARGET,state.task().id()) && player.getInventory().contains(named),"Withdrawal preserves custom name");
                 h.assertTrue(handler.insertItem(0,named,false).isEmpty(),"Named stack accepted");
                 player.getInventory().setItem(1,entropy.toStack(64));
                 stock.add(entropy,255);
                 host.tick();
                 var view=MegastructureStatusNetwork.snapshot(host,0);
-                h.assertTrue(view.reverse().selection()==null && view.rows().isEmpty() && view.reverse().count()==3
+                h.assertTrue(view.reverse().rows().getFirst().selection()==null && view.rows().isEmpty() && view.reverse().rows().getFirst().count()==3
                         && view.reverse().paths()==null && view.totalTasks()==1, "Work page contains no path list");
                 var expectedInput=List.of(new GenericStack(AEItemKey.of(Items.BARRIER),4));
                 var dirQuery=MolecularPaths.Query.directory(0,0);
@@ -295,7 +372,7 @@ public final class MolecularUnweavingGameTests {
                 manager.replaceRecipes(changed);
                 host.tick();
                 h.assertTrue(state.invalidOrder() && state.count()==4 && stock.get(entropy)==256
-                        && !MegastructureStatusNetwork.snapshot(host,0).reverse().locked(),"Changed CPU route cannot charge after reload");
+                        && !MegastructureStatusNetwork.snapshot(host,0).reverse().rows().getFirst().locked(),"Changed CPU route cannot charge after reload");
                 manager.replaceRecipes(recipes);
                 host.tick();
                 h.assertTrue(stock.get(gold)==6 && stock.get(entropy)==0 && !inv.isEmpty(),"Provider owns the last paid output");
@@ -327,11 +404,89 @@ public final class MolecularUnweavingGameTests {
                 template.add(AEItemKey.of(Items.BARRIER),4);
                 h.assertTrue(extra.pushCopies(pattern,new KeyCounter[]{template},2)==0 && state.count()==8,
                         "Extended provider accepts a scaled order");
+                flush.run();
+                var primary = (ConjugatePatternProviderLogic)logic;
+                long copies = (1L << 32) + 3;
+                h.assertTrue(primary.pushCopies(pattern,new KeyCounter[]{template},copies)==0,
+                        "Same recipe from two grids and more than 32 bits of copies");
+                var concurrent = MegastructureStatusNetwork.snapshot(host,1);
+                h.assertTrue(concurrent.parallel()==Long.MAX_VALUE && concurrent.taskLimit()==Long.MAX_VALUE
+                        && concurrent.totalTasks()==2 && concurrent.offset()==1 && concurrent.reverse().rows().getFirst().count()==4*copies,
+                        "Full parallel limits and second task visible");
+                var secondId = concurrent.reverse().rows().getFirst().control().id();
+                var firstPage = MegastructureStatusNetwork.snapshot(host,0);
+                var rows = firstPage.reverse().rows();
+                h.assertTrue(rows.size()==2 && rows.getFirst().count()==8 && rows.getLast().count()==4*copies
+                        && !rows.getFirst().control().id().equals(secondId) && rows.getLast().control().id().equals(secondId),
+                        "Same recipe on different providers occupies two independently controlled rows");
+                var pagePacket = new Update(level.dimension().location(),origin,false,firstPage);
+                var take = new Control(level.dimension().location(),origin,Action.WITHDRAW,TARGET,null,secondId,1);
+                var wire = new RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),level.registryAccess());
+                try {
+                    Update.CODEC.encode(wire,pagePacket);
+                    h.assertTrue(pagePacket.equals(Update.CODEC.decode(wire)), "Multi-row snapshot round trip");
+                    Control.CODEC.encode(wire,take);
+                    h.assertTrue(take.equals(Control.CODEC.decode(wire)), "Withdrawal keeps UUID and viewport");
+                } finally { wire.release(); }
+                h.assertTrue(state.controlTask(secondId,ProcessingTask.Action.PAUSE),"Pause only the large order");
+                reload.run();
+                h.assertTrue(state.job(1).task().id().equals(secondId) && state.job(1).task().paused()
+                        && !state.task().paused(), "Pause, UUID and independent orders persist");
+                stock.add(entropy,512);
                 host.tick();
+                h.assertTrue(state.taskCount()==1 && state.count()==4*copies && stock.get(entropy)==512
+                        && extra.getReturnInv().getAvailableStacks().get(gold)==6, "Other grid finishes both copies in one tick");
+                h.assertTrue(state.controlTask(secondId,ProcessingTask.Action.RESUME),"Resume after page shifted");
+                host.tick();
+                flush.run();
+                h.assertTrue(state.count()==4*(copies-2) && stock.get(gold)==15 && stock.get(entropy)==0,
+                        "Only pay for and consume two copies");
+                h.assertTrue(state.controlTask(secondId,ProcessingTask.Action.STOP),"Cancel the remaining order");
                 reload.run();
                 host.tick();
+                h.assertTrue(!state.busy() && stock.get(AEItemKey.of(Items.BARRIER))==4*(copies-2)
+                        && secondStock.get(AEItemKey.of(Items.BARRIER))==0,"Exact 64-bit refund to originating grid");
                 h.assertTrue(secondStock.get(entropy)==0 && extra.getReturnInv().getAvailableStacks().get(gold)==6
                         && output.machineItems().getStackInSlot(0).isEmpty(),"Both batches bound to extended provider across reload");
+                // At the signed 64-bit boundary the fee cannot be multiplied by every copy at once.
+                var single = new ArrayList<>(recipes);
+                single.set(single.size()-1,new RecipeHolder<>(SECOND,new BatchRecipe("assembly",
+                        List.of(new BatchRecipe.Input(Ingredient.of(Items.APPLE),1)),new ItemStack(Items.BARRIER),1,1,0)));
+                manager.replaceRecipes(single);
+                var barrier = AEItemKey.of(Items.BARRIER);
+                var apple = AEItemKey.of(Items.APPLE);
+                var one = PatternDetailsHelper.encodeProcessingPattern(List.of(new GenericStack(barrier,1)),
+                        List.of(new GenericStack(apple,1)));
+                var unit = PatternDetailsHelper.decodePattern(one,level);
+                var sample = new KeyCounter();
+                sample.add(barrier,1);
+                for (var sender : List.of(primary,extra)) {
+                    sender.getPatternInv().setItemDirect(0,one.copy());
+                    sender.updatePatterns();
+                }
+                stock.remove(barrier,stock.get(barrier));
+                stock.add(entropy,Long.MAX_VALUE);
+                secondStock.add(entropy,3*256);
+                h.assertTrue(primary.capacity(unit)==Long.MAX_VALUE
+                        && primary.pushCopies(unit,new KeyCounter[]{sample},Long.MAX_VALUE)==0
+                        && primary.capacity(unit)==0 && extra.pushCopies(unit,new KeyCounter[]{sample},3)==0,
+                        "Accept MAX copies without overflowing, then close only this route");
+                reload.run();
+                h.assertTrue(state.count()==Long.MAX_VALUE && state.taskCount()==2,"MAX order persisted exactly");
+                host.tick();
+                long paidCopies = Long.MAX_VALUE / 256;
+                h.assertTrue(state.taskCount()==1 && state.count()==Long.MAX_VALUE-paidCopies && stock.get(entropy)==255
+                        && state.pendingReturns().get(apple)+inv.getAvailableStacks().get(apple)==paidCopies
+                        && secondStock.get(entropy)==0 && extra.getReturnInv().getAvailableStacks().get(apple)==3,
+                        "Both routes process in one tick, full 64-bit payment and output accounting");
+                reload.run();
+                h.assertTrue(state.controlTask(state.task().id(),ProcessingTask.Action.STOP),"Stop MAX order");
+                host.tick();
+                flush.run();
+                h.assertTrue(!state.busy() && stock.get(barrier)==Long.MAX_VALUE-paidCopies
+                        && stock.get(apple)==paidCopies && stock.get(entropy)==255,"Refund MAX remainder once");
+                stock.remove(entropy,255);
+                manager.replaceRecipes(recipes);
                 level.removeBlock(origin.above(20),false);
                 h.assertTrue(!host.formed() && handler.insertItem(0,named,false).getCount()==3
                         && inlet.insertItem(0,named,false).getCount()==3,"Broken frame rejects cached handlers immediately");
@@ -343,7 +498,7 @@ public final class MolecularUnweavingGameTests {
                 h.assertTrue(MolecularPaths.snapshot(host,dirQuery) instanceof MolecularPaths.Directory d
                         && d.chosen().total()==0 && d.pending().total()==1, "Removed selected path goes back to pending");
                 h.runAfterDelay(25,()->{
-                    h.assertTrue(inv.isEmpty() && stock.get(gold)==9 && stock.get(entropy)==0,"Native provider returned CPU output once");
+                    h.assertTrue(inv.isEmpty() && stock.get(gold)==15 && stock.get(entropy)==0,"Native provider returned CPU output once");
                     h.assertTrue(secondStock.get(gold)==6 && extra.getReturnInv().isEmpty(),"Extended provider returned to its own network");
                     h.assertTrue(output.machineItems().getStackInSlot(0).isEmpty(),"No duplicate in output port");
                     h.succeed();
@@ -353,6 +508,195 @@ public final class MolecularUnweavingGameTests {
                 level.getServer().getPlayerList().remove(player);
             }
         });
+    }
+
+    @GameTest(template="hollow_empty",batch="unweave_fluids",timeoutTicks=240)
+    public static void serverWaterRecipeAndSharedTanks(GameTestHelper h) {
+        var level = h.getLevel();
+        var water = AEFluidKey.of(net.minecraft.world.level.material.Fluids.WATER);
+        if (!PortRegistration.MEK) {
+            h.assertTrue(MolecularResources.recipes(level, water).isEmpty(), "No hardcoded water without a recipe");
+            h.succeed();
+            return;
+        }
+        var host = build(h);
+        var pos = host.getBlockPos();
+        level.setBlock(pos.below(), AEBlocks.CREATIVE_ENERGY_CELL.block().defaultBlockState(), 3);
+        level.setBlock(pos.north(), Ae2ts.ME_INTERFACE_ASSEMBLY.get().defaultBlockState(), 3);
+        h.runAtTickTime(70, () -> Chemicals.run(h, host, water));
+    }
+
+    private static final class Chemicals {
+        static void run(GameTestHelper h, UnificationControllerEntity host, AEFluidKey water) {
+            var l = h.getLevel();
+            var pos = host.getBlockPos();
+            var state = host.unweaver();
+            var input = (TimePortEntity)l.getBlockEntity(pos.east());
+            var output = (TimePortEntity)l.getBlockEntity(pos.west());
+            var manager = l.getRecipeManager();
+            var original = new ArrayList<>(manager.getRecipes());
+            var player = GameTestPlayers.create(h);
+            var exec = net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE;
+            var move = mekanism.api.Action.EXECUTE;
+            try {
+                var stock = new KeyCounter();
+                var entropy = AEItemKey.of(ModItem.ENTROPY.get());
+                stock.add(entropy, 768);
+                host.node().getGrid().getStorageService().addGlobalStorageProvider(m -> m.mount(new MEStorage() {
+                    public Component getDescription() { return Component.literal("Water test"); }
+                    public long extract(AEKey k,long n,Actionable a,IActionSource source) {
+                        long got = Math.min(n, stock.get(k));
+                        if (a == Actionable.MODULATE) stock.remove(k, got);
+                        return got;
+                    }
+                    public long insert(AEKey k,long n,Actionable a,IActionSource source) {
+                        if (a == Actionable.MODULATE) stock.add(k, n);
+                        return n;
+                    }
+                    public void getAvailableStacks(KeyCounter out) { out.addAll(stock); }
+                }));
+                var id = MolecularResources.id(water);
+                var fluids = input.fluids(Direction.UP);
+                h.assertTrue(fluids.fill(water.toStack(124000), exec)==124000, "124 B water");
+                var paths = (MolecularPaths.Directory)MolecularPaths.snapshot(host,MolecularPaths.Query.directory(0,0));
+                h.assertTrue(paths.pending().entries().stream().anyMatch(e->e.item().equals(id)),
+                        "Water with several paths waits for selection " + paths);
+                host.tick();
+                h.assertTrue(input.content(0).amount()==124000 && stock.get(entropy)==768 && !state.busy(),
+                        "No input or fee before choosing");
+                var options = state.recipes(id);
+                var condense = options.stream().filter(r -> r.id().equals(ResourceLocation.parse("mekanism:rotary/water_vapor")))
+                        .findFirst().orElseThrow();
+                var vapor = condense.materials().getFirst();
+                h.assertTrue(condense.required()==1 && vapor.amount()==1
+                        && vapor.what().getId().equals(ResourceLocation.parse("mekanism:water_vapor")), "Inverse condensation");
+                h.assertTrue(state.choose(id,condense.id()),"Choose condensation");
+                stock.add(entropy,256);
+                host.tick();
+                h.assertTrue(input.content(0).amount()==123996 && stock.get(entropy)==0
+                        && new GenericStack(vapor.what(),4).equals(output.content(0)),"Four paid batches in one tick");
+                var cap = mekanism.common.capabilities.Capabilities.CHEMICAL.block();
+                l.getCapability(cap,pos.west(),Direction.UP).extractChemical(0,4,move);
+                fluids.fill(water.toStack(4),exec);
+                if (net.neoforged.fml.ModList.get().isLoaded("neoecoprototype")) {
+                    var cooling = options.stream().filter(r -> r.id().equals(ResourceLocation.parse("neoecoprototype:cooling/powder_snow")))
+                            .findFirst().orElseThrow();
+                    var snow = cooling.materials().getFirst();
+                    h.assertTrue(cooling.required()==100 && snow.amount()==100 && snow.what() instanceof AEFluidKey
+                            && snow.what().getId().equals(ResourceLocation.parse("neoecoprototype:powder_snow")),
+                            "Cooling returns one source fluid from the tag");
+                    h.assertTrue(state.choose(id,cooling.id()), "Choose cooling");
+                    host.loadWithComponents(host.saveWithoutMetadata(l.registryAccess()),l.registryAccess());
+                    stock.add(entropy,256);
+                    host.tick();
+                    h.assertTrue(input.content(0).amount()==123900 && stock.get(entropy)==0
+                            && snow.equals(output.content(0)),"Cooling selected after reload, correct output");
+                    output.fluids(Direction.UP).drain(100,exec);
+                    fluids.fill(water.toStack(100),exec);
+                }
+                h.assertTrue(state.choose(id,ResourceLocation.parse("mekanism:separator/water")), "Select electrolysis");
+                var recipe = state.selected(id,state.recipes(id));
+                h.assertTrue(recipe.required()==2 && recipe.materials().size()==2, "MEK server separator");
+                var left = recipe.materials().getFirst();
+                var right = recipe.materials().getLast();
+                var source = l.getCapability(cap,pos.west(),Direction.UP);
+                var inlet = l.getCapability(cap,pos.east(),Direction.UP);
+                stock.add(entropy,256);
+                host.tick();
+                int hSlot = source.getChemicalInTank(0).getTypeRegistryName().getPath().equals("hydrogen") ? 0 : 1;
+                var hydrogen = source.getChemicalInTank(hSlot);
+                var oxygen = source.getChemicalInTank(1-hSlot);
+                h.assertTrue(fluids.getFluidInTank(0).getAmount()==123998 && stock.get(entropy)==0
+                        && hydrogen.getAmount()==2 && oxygen.getAmount()==1
+                        && hydrogen.getTypeRegistryName().getPath().equals("hydrogen")
+                        && oxygen.getTypeRegistryName().getPath().equals("oxygen"),"One paid batch, separate gas outputs");
+                h.assertTrue(inlet.insertChemical(0,hydrogen,move).getAmount()==2
+                        && inlet.insertChemical(1,hydrogen,mekanism.api.Action.SIMULATE).isEmpty()
+                        && input.content(1)==null && inlet.insertChemical(1,hydrogen,move).isEmpty()
+                        && inlet.extractChemical(1,2,move).isEmpty()
+                        && source.insertChemical(2,oxygen,move).getAmount()==1,"Shared slots, simulation, direction");
+                h.assertTrue(output.machineFill(water,1)==1 && output.content(2).what().equals(water),"Fluid skips both gas slots");
+                output.loadWithComponents(output.saveWithoutMetadata(l.registryAccess()),l.registryAccess());
+                h.assertTrue(output.content(hSlot).equals(left) && output.content(1-hSlot).equals(right),"Both chemicals persisted");
+                var packed = net.minecraft.world.level.block.Block.getDrops(output.getBlockState(), l, pos.west(), output)
+                        .getFirst().get(DataComponents.BLOCK_ENTITY_DATA).copyTag();
+                var restored = new TimePortEntity(pos.west(), output.getBlockState());
+                restored.loadWithComponents(packed,l.registryAccess());
+                h.assertTrue(restored.content(hSlot).equals(left) && restored.content(2).what().equals(water),
+                        "Port drop preserves gas and fluid");
+                // Hydrogen is itself eligible for a rotary recipe. Isolate water for the reload checks.
+                h.assertTrue(input.machineDrain(left.what(),2,false)==2 && input.content(1)==null, "Remove test hydrogen");
+                stock.add(entropy,512);
+                var changed = new ArrayList<>(original);
+                changed.removeIf(r -> r.id().equals(recipe.id()));
+                manager.replaceRecipes(changed);
+                host.tick();
+                h.assertTrue(state.recipes(id).contains(condense) && state.selected()==null && stock.get(entropy)==512
+                        && input.content(0).amount()==123998,"Deleted selection cannot fallback to another water recipe");
+                changed.add(new RecipeHolder<>(recipe.id(), new mekanism.api.recipes.basic.BasicElectrolysisRecipe(
+                        mekanism.api.recipes.ingredients.creator.IngredientCreatorAccess.fluid().from(water.getFluid(),7),
+                        1,oxygen.copyWithAmount(9),hydrogen.copyWithAmount(13))));
+                manager.replaceRecipes(changed);
+                l.setBlock(pos.west(),ConstraintCubeRegistration.TIME.get().defaultBlockState(),3);
+                host.tick();
+                h.assertTrue(input.content(0).amount()==123991 && stock.get(entropy)==256
+                        && state.pendingReturns().get(left.what())==13 && state.pendingReturns().get(right.what())==9,
+                        "Same ID new input and products, buffered with no port");
+                host.loadWithComponents(host.saveWithoutMetadata(l.registryAccess()),l.registryAccess());
+                l.setBlock(pos.west(),Ae2ts.TIME_OUTPUT_PORT.get().defaultBlockState(),3);
+                host.tick();
+                var result = l.getCapability(cap,pos.west(),Direction.UP);
+                h.assertTrue(!state.busy() && stock.get(entropy)==256
+                        && result.extractChemical(oxygen.copyWithAmount(9),move).getAmount()==9
+                        && result.extractChemical(hydrogen.copyWithAmount(13),move).getAmount()==13,"Reload and flush once");
+                input.machineDrain(water,124000,false);
+                stock.add(water,10);
+                player.setPos(pos.above().getCenter());
+                PortRegistration.open(l,pos.north(),player);
+                var menu = (PortMenu)player.containerMenu;
+                h.assertTrue(menu.editSample(player,0,new GenericStack(water,1000))
+                        && menu.editSample(player,1,left) && left.equals(menu.sample(1)), "Water and chemical ghost filters");
+                host.tick();
+                h.assertTrue(stock.get(water)==3 && stock.get(entropy)==0,"ME manual water follows server recipe");
+                h.assertTrue(inlet.insertChemical(1,hydrogen,move).isEmpty(), "Return gas to test the portable tank");
+                var tank = net.minecraft.core.registries.BuiltInRegistries.ITEM
+                        .get(ResourceLocation.parse("mekanism:basic_chemical_tank")).getDefaultInstance();
+                PortRegistration.open(l,pos.east(),player);
+                var portMenu = (PortMenu)player.containerMenu;
+                portMenu.setCarried(tank);
+                h.assertTrue(portMenu.clickMenuButton(player, PortMenu.TANK+1) && input.content(1)==null,
+                        "Empty MEK tank extracts chemical");
+                var full = portMenu.getCarried();
+                h.assertTrue(portMenu.clickMenuButton(player, PortMenu.TANK+3) && input.content(3).equals(left),
+                        "MEK tank deposits at clicked index");
+                portMenu.setCarried(ItemStack.EMPTY);
+                PortRegistration.open(l,pos.north(),player);
+                menu=(PortMenu)player.containerMenu;
+                menu.setCarried(full);
+                h.assertTrue(menu.clickMenuButton(player, PortMenu.RIGHT+2) && left.equals(menu.sample(2)),
+                        "Right-click MEK tank samples contents without consuming");
+                menu.setCarried(ItemStack.EMPTY);
+                var push = pos.above(3);
+                while (Math.floorMod(l.getGameTime()+push.asLong(),5)!=0) push=push.south();
+                var pull = push.east();
+                l.setBlock(push,Ae2ts.TIME_OUTPUT_PORT.get().defaultBlockState().setValue(TimePortBlock.FACING,Direction.EAST),3);
+                l.setBlock(pull,Ae2ts.TIME_INPUT_PORT.get().defaultBlockState().setValue(TimePortBlock.FACING,Direction.WEST),3);
+                var sender=(TimePortEntity)l.getBlockEntity(push);
+                var receiver=(TimePortEntity)l.getBlockEntity(pull);
+                sender.machineFill(left.what(),1800);
+                player.setPos(push.above().getCenter());
+                PortRegistration.open(l,push,player);
+                ((PortMenu)player.containerMenu).clickMenuButton(player,PortMenu.MODE);
+                TimePortEntity.tick(l,push,sender.getBlockState(),sender);
+                h.assertTrue(receiver.content(0).amount()==1000 && sender.content(0).amount()==800,
+                        "Automatic push transfers 1 B to matching neighbor");
+                h.succeed();
+            } finally {
+                manager.replaceRecipes(original);
+                player.closeContainer();
+                l.getServer().getPlayerList().remove(player);
+            }
+        }
     }
 
     @GameTest(template="hollow_empty",batch="unweave_ports",timeoutTicks=300)
@@ -427,7 +771,7 @@ public final class MolecularUnweavingGameTests {
                 host.tick();
                 h.assertTrue(state.pendingReturns().get(iron)==3 && sink.getStackInSlot(0).getCount()==64
                         && stock.get(iron)==0 && stock.get(entropy)==256,"Only partial output accepted, no rerouting");
-                var work=MegastructureStatusNetwork.snapshot(host,0).reverse();
+                var work=MegastructureStatusNetwork.snapshot(host,0).reverse().rows().getFirst();
                 h.assertTrue(work.products().equals(List.of(new GenericStack(iron,3))) && work.toPort() && work.returning(),
                         "Show only still-buffered output");
                 output.items(Direction.UP).extractItem(0,64,false);
@@ -472,6 +816,23 @@ public final class MolecularUnweavingGameTests {
                 restored.setCarried(ItemStack.EMPTY);
                 host.tick();
                 h.assertTrue(stock.get(item)==0 && stock.get(entropy)==0 && sink.getStackInSlot(0).getCount()==13,"Rearmed intake works");
+                var water = new GenericStack(AEFluidKey.of(net.minecraft.world.level.material.Fluids.WATER),750);
+                recipes.set(recipes.size()-1,new RecipeHolder<>(FIRST,new HollowRecipe(
+                        List.of(new GenericStack(iron,3),water),List.of(new GenericStack(item,4)),1,1)));
+                manager.replaceRecipes(recipes);
+                stock.add(item,4);
+                stock.add(entropy,256);
+                host.tick();
+                h.assertTrue(!state.busy() && stock.get(item)==0 && stock.get(entropy)==0
+                        && sink.getStackInSlot(0).getCount()==16 && water.equals(output.content(0)),
+                        "Same-ID replacement returns an item and liquid in one paid batch");
+                output.items(Direction.UP).extractItem(1,64,false);
+                stock.add(item, 32*4);
+                stock.add(entropy, 32*256);
+                host.tick();
+                h.assertTrue(!state.busy() && stock.get(item)==0 && stock.get(entropy)==0
+                        && sink.getStackInSlot(0).getCount()==64 && sink.getStackInSlot(1).getCount()==48
+                        && output.content(0).amount()==33*750, "One tick across item slots and shared fluid storage");
                 h.succeed();
             } finally {
                 manager.replaceRecipes(original);
@@ -534,6 +895,33 @@ public final class MolecularUnweavingGameTests {
                         "Named input returned intact to real ME cell");
                 h.assertTrue(inlet.insertItem(0,named,false).isEmpty() && !state.controlTask(task.id(),ProcessingTask.Action.STOP),
                         "Prior task id cannot affect same-item replacement");
+                h.assertTrue(state.controlTask(state.task().id(),ProcessingTask.Action.STOP),"Clear partial replacement");
+                host.tick();
+                stock.insert(entropy,32*256,Actionable.MODULATE,IActionSource.empty());
+                for(int i=0;i<2;i++)input.items(Direction.UP).insertItem(i,new ItemStack(Items.BARRIER,64),false);
+                host.tick();
+                h.assertTrue(!state.busy() && input.machineItems().getStackInSlot(0).isEmpty()
+                        && input.machineItems().getStackInSlot(1).isEmpty() && sink.getStackInSlot(2).getCount()==42
+                        && stock.extract(entropy, 1, Actionable.SIMULATE, IActionSource.empty())==0,
+                        "Two full input stacks processed together with 160 outputs");
+                var targets = List.of(Items.BARRIER, Items.COMMAND_BLOCK, Items.CHAIN_COMMAND_BLOCK,
+                        Items.STRUCTURE_VOID, Items.DEBUG_STICK, Items.REPEATING_COMMAND_BLOCK);
+                for (int i=1; i<targets.size(); i++)
+                    recipes.add(new RecipeHolder<>(ResourceLocation.parse("fixture:ripper_row_"+i),new BatchRecipe("assembly",
+                            List.of(new BatchRecipe.Input(Ingredient.of(Items.APPLE),1)),new ItemStack(targets.get(i)),1,1,0)));
+                manager.replaceRecipes(recipes);
+                for (var target : targets)
+                    h.assertTrue(inlet.insertItem(0,new ItemStack(target,4),false).isEmpty(),"Queue resource "+target);
+                var head = MegastructureStatusNetwork.snapshot(host,-1);
+                var tail = MegastructureStatusNetwork.snapshot(host,4);
+                h.assertTrue(head.totalTasks()==6 && head.offset()==0 && head.reverse().rows().size()==4
+                        && tail.offset()==4 && tail.reverse().rows().size()==2
+                        && MegastructureStatusNetwork.snapshot(host,Integer.MAX_VALUE).offset()==5,
+                        "Bounded task snapshots cover first and last pages, including clamped offsets");
+                var row = tail.reverse().rows().getLast();
+                h.assertTrue(state.controlTask(row.control().id(),ProcessingTask.Action.PAUSE)
+                        && MegastructureStatusNetwork.snapshot(host,4).reverse().rows().getLast().control().paused()
+                        && !state.task().paused(), "Last row is independent of the first page");
                 h.succeed();
             } finally {
                 manager.replaceRecipes(original);

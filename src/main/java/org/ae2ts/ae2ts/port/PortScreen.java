@@ -1,6 +1,9 @@
 package org.ae2ts.ae2ts.port;
 
 import appeng.api.client.AEKeyRendering;
+import appeng.client.gui.Icon;
+import net.minecraft.client.renderer.Rect2i;
+import net.neoforged.neoforge.network.PacketDistributor;
 import appeng.api.stacks.*;
 import appeng.client.gui.me.common.StackSizeRenderer;
 import java.util.ArrayList;
@@ -9,6 +12,7 @@ import java.util.Optional;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
@@ -21,12 +25,20 @@ import static org.ae2ts.ae2ts.client.AeGuiTheme.*;
 @EventBusSubscriber(modid="ae2ts", value=Dist.CLIENT)
 public final class PortScreen extends AbstractContainerScreen<PortMenu> {
     private static final int HINT = 0xff51556b, PURPLE = 0xff534385;
+    private static final ResourceLocation INTERFACE = ResourceLocation.parse("ae2:textures/guis/interface.png");
     private final boolean me, input;
     private final ItemStack icon;
     private final List<Component> tips = new ArrayList<>();
 
+    private int dragMask;
+
+    @SubscribeEvent public static void setup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
+        if (PortRegistration.MEK && !PortRegistration.APP_MEK) event.enqueueWork(PortChemicalRenderer::register);
+    }
     @SubscribeEvent public static void register(RegisterMenuScreensEvent event) {
         event.register(PortRegistration.MENU.get(), PortScreen::new);
+        appeng.init.client.InitScreens.register(event, PortRegistration.AMOUNT.get(), PortAmountScreen::new,
+                "/screens/set_stock_amount.json");
     }
     public PortScreen(PortMenu menu, Inventory inv, Component title) {
         super(menu, inv, title);
@@ -114,7 +126,8 @@ public final class PortScreen extends AbstractContainerScreen<PortMenu> {
             g.fill(123,y+1,139,y+17,LIGHT);
             g.fill(123,y+1,138,y+16,0xff71829b);
             g.fill(124,y+2,138,y+16,0xff93a6c0);
-            if (stack!=null && stack.what() instanceof AEFluidKey key) {
+            if (stack!=null) {
+                var key=stack.what();
                 tanks++;
                 g.pose().pushPose();
                 g.pose().translate(124,y+2,0);
@@ -125,8 +138,9 @@ public final class PortScreen extends AbstractContainerScreen<PortMenu> {
                 label(g,Component.literal(value),170-Math.min(30,font.width(value)),y+4,30,TEXT);
                 int fill=Math.clamp(Math.round(28f * amount / TimePortEntity.CAPACITY),1,28);
                 g.fill(141,y+13,169,y+15,0xff808ca5);
-                g.fill(141,y+13,141+fill,y+15,key.getFluid()==net.minecraft.world.level.material.Fluids.LAVA
-                        ? 0xffd96d30 : 0xff3a79ce);
+                g.fill(141,y+13,141+fill,y+15,key instanceof AEFluidKey fluid
+                        ? fluid.getFluid()==net.minecraft.world.level.material.Fluids.LAVA ? 0xffd96d30 : 0xff3a79ce
+                        : 0xff7652a6);
             } else {
                 drop(g,127,y+4);
                 g.fill(141,y+13,169,y+15,0xffa0abc1);
@@ -142,7 +156,7 @@ public final class PortScreen extends AbstractContainerScreen<PortMenu> {
         right(g,tanks+"/6",172,27,HINT);
     }
 
-    private void stock(GuiGraphics g, int x, int y, GenericStack stack) {
+    private void drawStack(GuiGraphics g, int x, int y, GenericStack stack) {
         var key=stack.what();
         long amount=stack.amount();
         if (amount>0 && key instanceof AEItemKey item && amount<=item.getMaxStackSize()) {
@@ -152,15 +166,7 @@ public final class PortScreen extends AbstractContainerScreen<PortMenu> {
             return;
         }
         AEKeyRendering.drawInGui(minecraft,g,x,y,key);
-        if (amount>0) {
-            StackSizeRenderer.renderSizeLabel(g,font,x-1,y-1,key.formatAmount(amount,AmountFormat.SLOT),false);
-        } else {
-            g.pose().pushPose();
-            g.pose().translate(0,0,200);
-            g.fill(x,y,x+16,y+16,0xaaadb0c4);
-            right(g,menu.online() ? "0" : "-",x+15,y+8,TEXT);
-            g.pose().popPose();
-        }
+        StackSizeRenderer.renderSizeLabel(g,font,x,y,key.formatAmount(amount,AmountFormat.SLOT),false);
     }
     private void pager(GuiGraphics g,int mx,int my,boolean forward) {
         int x=forward ? 109 : 59;
@@ -178,19 +184,27 @@ public final class PortScreen extends AbstractContainerScreen<PortMenu> {
         boolean manual=menu.mode()==0;
         int used=0;
         for (int row=0;row<2;row++) {
-            int y=29+46*row;
-            label(g,tr("config"),8,y+5,18,manual ? PURPLE : HINT);
-            label(g,tr("stock"),8,y+23,18,HINT);
-            grid(g,28,y,8,1,manual ? 0xffc5bfe1 : 0xffbabccb,manual ? 0xffa498cb : INSET);
-            grid(g,28,y+18,8,1,0xff9da3bb,0xff828aa6);
+            int y=configY(row);
+            label(g,tr("config"),8,y+5,18,TEXT);
+            label(g,tr("stock"),8,y+23,18,TEXT);
+            // Use the native two-row interface grid, skipping one inner column to keep both end caps.
+            g.blit(INTERFACE,28,y,7,52,7*18,36);
+            g.blit(INTERFACE,28+7*18,y,7+8*18,52,18,36);
             for(int i=0;i<8;i++) {
                 int x=28+18*i;
-                var item=menu.display(8*row+i);
+                int slot=8*row+i;
+                var item=manual ? menu.sample(slot) : menu.display(slot);
+                var stock=menu.stock(slot);
                 if (item!=null) {
                     used++;
-                    AEKeyRendering.drawInGui(minecraft,g,x+1,y+1,item.what());
-                    stock(g,x+1,y+19,item);
-                    if (menu.held(8*row+i)) {
+                    if (manual) {
+                        boolean over=inside(mx,my,x,y-10,18,10);
+                        (over ? Icon.COG : Icon.COG_DISABLED).getBlitter().dest(x+4,y-10,10,10).blit(g);
+                        if (over) tips.add(tr("edit"));
+                        drawStack(g,x+1,y+1,item);
+                    } else AEKeyRendering.drawInGui(minecraft,g,x+1,y+1,item.what());
+                    if (stock!=null) drawStack(g,x+1,y+19,stock);
+                    if (menu.held(slot)) {
                         g.pose().pushPose();
                         g.pose().translate(0,0,210);
                         g.fill(x+10,y+1,x+17,y+9,0xff923d38);
@@ -198,20 +212,26 @@ public final class PortScreen extends AbstractContainerScreen<PortMenu> {
                         g.fill(x+14,y+3,x+15,y+7,0xffffffff);
                         g.pose().popPose();
                     }
-                } else {
-                    int tint=manual ? 0xff9f95bf : INSET;
-                    for(int n=0;n<4;n++) g.fill(x+5+n,y+8+n,x+13-n,y+9+n,tint);
-                    g.fill(x+8,y+5,x+10,y+8,tint);
                 }
                 if (inside(mx,my,x,y,18,36)) {
                     boolean config=my<y+18;
                     int sy=config ? y : y+18;
-                    g.fill(x+1,sy+1,x+17,sy+17,0x55ffffff);
+                    g.renderOutline(x,sy,18,18,0xffdaffff);
+                    g.fillGradient(net.minecraft.client.renderer.RenderType.guiOverlay(),x+1,sy+1,x+17,sy+17,
+                            0x669cd3ff,0x669cd3ff,0);
                     if (item!=null) tips.addAll(AEKeyRendering.getTooltip(item.what()));
-                    if (menu.held(8*row+i)) tips.add(tr("held"));
-                    if (config) tips.add(tr(manual ? "hint_config" : "hint_auto"));
-                    else if (item!=null) tips.add(menu.online() ? tr("amount",
-                            item.what().formatAmount(item.amount(),AmountFormat.FULL)) : tr("offline"));
+                    if (menu.held(slot)) tips.add(tr("held"));
+                    if (config) {
+                        if (manual && item!=null) tips.add(tr("configured",item.what().formatAmount(item.amount(),AmountFormat.FULL)));
+                        tips.add(tr(manual ? "hint_config" : "hint_auto"));
+                        if (manual) tips.add(tr("hint_container"));
+                    } else if (item!=null) {
+                        var available=menu.display(slot);
+                        if (manual) tips.add(tr("configured",item.what().formatAmount(item.amount(),AmountFormat.FULL)));
+                        if (!menu.online()) tips.add(tr("offline"));
+                        else if (available!=null && available.what().equals(item.what()))
+                            tips.add(tr("amount",available.what().formatAmount(available.amount(),AmountFormat.FULL)));
+                    }
                 }
             }
         }
@@ -251,6 +271,7 @@ public final class PortScreen extends AbstractContainerScreen<PortMenu> {
     }
     @Override public boolean mouseClicked(double mouseX,double mouseY,int button) {
         double x=mouseX-leftPos,y=mouseY-topPos;
+        dragMask=0;
         if (button==0 || button==1) {
             if (!me) {
                 if (inside(x,y,statusLeft()-2,4,176-statusLeft(),16)) return send(PortMenu.MODE);
@@ -259,9 +280,15 @@ public final class PortScreen extends AbstractContainerScreen<PortMenu> {
                 if (inside(x,y,9,121,49,23)) return send(PortMenu.MODE);
                 if (inside(x,y,59,124,18,18)) return send(PortMenu.PREVIOUS);
                 if (inside(x,y,109,124,18,18)) return send(PortMenu.NEXT);
-                for (int row=0;row<2;row++) {
-                    if (inside(x,y,28,29+row*46,144,18))
-                        return send((button==1?PortMenu.CLEAR:PortMenu.CONFIG)+row*8+(int)((x-28)/18));
+                if (canConfigure()) for (int row=0;row<2;row++) {
+                    int slot=row*8+(int)((x-28)/18);
+                    if (inside(x,y,28,configY(row)-10,144,10) && menu.sample(slot)!=null) {
+                        return send(PortMenu.AMOUNT+slot);
+                    }
+                    if (inside(x,y,28,configY(row),144,18)) {
+                        dragMask=1<<slot;
+                        return send((button==1?PortMenu.RIGHT:PortMenu.CONFIG)+slot);
+                    }
                 }
             }
         }
@@ -271,5 +298,33 @@ public final class PortScreen extends AbstractContainerScreen<PortMenu> {
         if (me && dy!=0 && inside(mx-leftPos,my-topPos,0,0,182,145))
             return send(dy>0 ? PortMenu.PREVIOUS : PortMenu.NEXT);
         return super.mouseScrolled(mx,my,dx,dy);
+    }
+
+    private static int configY(int row) { return 34+46*row; }
+    public boolean canConfigure() { return me && menu.mode()==0; }
+    public Rect2i configArea(int slot) {
+        return new Rect2i(leftPos+28+slot%8*18,topPos+configY(slot/8),18,18);
+    }
+    public void ghost(int slot, GenericStack stack) {
+        if (!canConfigure()) return;
+        PacketDistributor.sendToServer(new PortSampleEdit(menu.containerId,menu.page()*MEAssemblyEntity.PAGE_SIZE+slot,
+                stack));
+    }
+
+    @Override public boolean mouseDragged(double x,double y,int button,double dx,double dy) {
+        if (dragMask!=0 && canConfigure() && !menu.getCarried().isEmpty()) {
+            for (int i=0;i<MEAssemblyEntity.PAGE_SIZE;i++) {
+                if ((dragMask & 1<<i)==0 && configArea(i).contains((int)x,(int)y)) {
+                    dragMask |= 1<<i;
+                    return send((button==1?PortMenu.SINGLE:PortMenu.CONFIG)+i);
+                }
+            }
+            return true;
+        }
+        return super.mouseDragged(x,y,button,dx,dy);
+    }
+    @Override public boolean mouseReleased(double x,double y,int button) {
+        if (dragMask!=0) { dragMask=0; return true; }
+        return super.mouseReleased(x,y,button);
     }
 }

@@ -171,10 +171,38 @@ public final class PortGuiGameTests {
             p.getInventory().setItem(9,new ItemStack(Items.DIAMOND,2));
             m.clicked(0,0,ClickType.QUICK_MOVE,p);
             h.assertTrue(m.display(0).amount()==6240&&p.getInventory().countItem(Items.DIAMOND)==2,"Sample does not consume");
+            h.assertTrue(m.sample(0).amount()==2 && m.stock(0).amount()==2,"Shift sample caps visible stock at two");
+            m.setCarried(new ItemStack(Items.DIAMOND,3));
+            m.clickMenuButton(p,PortMenu.CONFIG);
+            h.assertTrue(m.sample(0).amount()==5,"Left adds held count");
+            m.clickMenuButton(p,PortMenu.RIGHT);
+            h.assertTrue(m.sample(0).amount()==2&&m.getCarried().getCount()==3,"Right decreases without consumption");
             m.setCarried(new ItemStack(Items.WATER_BUCKET));
             m.clickMenuButton(p,PortMenu.CONFIG+1);
+            h.assertTrue(m.sample(1).what().equals(AEItemKey.of(Items.WATER_BUCKET)),"Left keeps container");
+            m.clickMenuButton(p,PortMenu.RIGHT+1);
+            h.assertTrue(m.sample(1).amount()==1000,"Right takes fluid sample");
+            h.assertTrue(!m.editSample(p,18,new GenericStack(key,1)),"Reject off-page edit");
             h.assertTrue(m.display(1).amount()==32000&&m.display(1).what() instanceof AEFluidKey&&m.getCarried().is(Items.WATER_BUCKET),"Fluid identity");
             m.setCarried(ItemStack.EMPTY);
+            h.assertTrue(m.editSample(p,1,new GenericStack(AEFluidKey.of(Fluids.WATER),4000))
+                    && m.stock(1).amount()==4000 && m.display(1).amount()==32000,"4 B configured shows 4 B from a 32 B network");
+            h.assertTrue(m.clickMenuButton(p,PortMenu.AMOUNT+1) && p.containerMenu instanceof PortAmountMenu,
+                    "Gear opens separate quantity menu");
+            var editor=(PortAmountMenu)p.containerMenu;
+            editor.confirm(4_096_001);
+            h.assertTrue(p.containerMenu==editor,"Reject a millibucket over the catch-up limit");
+            editor.confirm(4_096_000);
+            m=(PortMenu)p.containerMenu;
+            h.assertTrue(m.sample(1).amount()==4_096_000 && m.stock(1).amount()==32000,
+                    "4096 B is valid and a partially supplied slot reports only available buckets");
+            m.clickMenuButton(p,PortMenu.AMOUNT+1);
+            editor=(PortAmountMenu)p.containerMenu;
+            editor.confirm(2222);
+            m=(PortMenu)p.containerMenu;
+            h.assertTrue(m.sample(1).amount()==2222,"Quantity editor");
+            editor.confirm(1);
+            h.assertTrue(m.sample(1).amount()==2222,"Reject stale menu");
             m.clicked(36,0,ClickType.PICKUP,p);
             h.assertTrue(m.getCarried().isEmpty()&&m.display(0).amount()==6240,"Display stack cannot be picked up");
             for (int i=0;i<3;i++) m.clickMenuButton(p,PortMenu.NEXT);
@@ -185,16 +213,41 @@ public final class PortGuiGameTests {
             var save=be.saveWithoutMetadata(l.registryAccess());
             be.loadWithComponents(save,l.registryAccess());
             m.broadcastChanges();
-            h.assertTrue(m.display(15).what().equals(AEItemKey.of(Items.GOLD_INGOT))&&m.display(15).amount()==0,"64th filter persisted");
+            h.assertTrue(m.sample(15).what().equals(AEItemKey.of(Items.GOLD_INGOT)) && m.stock(15)==null,
+                    "Empty stock leaves the lower slot blank and preserves the last filter");
+            m.clickMenuButton(p,PortMenu.AMOUNT+15);
+            ((PortAmountMenu)p.containerMenu).back();
+            m=(PortMenu)p.containerMenu;
+            h.assertTrue(m.page()==3 && m.sample(15).amount()==1,"Back keeps page and amount");
             for (int i=0;i<3;i++) m.clickMenuButton(p,PortMenu.PREVIOUS);
             for (int i=1;i<=3;i++) {
                 m.clickMenuButton(p,PortMenu.MODE);
                 h.assertTrue(m.mode()==i&&!m.clickMenuButton(p,PortMenu.CLEAR),"Automatic pages are read-only");
-                if(i==2) h.assertTrue(m.display(0).what().equals(key),"Only items");
-                if(i==3) h.assertTrue(m.display(0).what() instanceof AEFluidKey,"Only fluids");
+                if(i==2) h.assertTrue(m.stock(0).what().equals(key) && m.stock(0).amount()==6240,"Automatic list shows all items");
+                if(i==3) h.assertTrue(m.stock(0).what() instanceof AEFluidKey && m.stock(0).amount()==32000,"Automatic list shows all fluid");
             }
             m.clickMenuButton(p,PortMenu.MODE);
-            h.assertTrue(m.display(0).amount()==6240&&m.display(1).amount()==32000,"Manual configuration preserved");
+            h.assertTrue(m.display(0).amount()==6240&&m.display(1).amount()==32000
+                    &&m.sample(1).amount()==2222,"Manual configuration preserved");
+            h.assertTrue(m.editSample(p,3,new GenericStack(key,999)) && m.sample(3).amount()==999
+                    &&m.sample(0).amount()==2,"Ghost sample exceeds a stack, duplicate slots independent");
+            m.clickMenuButton(p,PortMenu.AMOUNT+3);
+            editor=(PortAmountMenu)p.containerMenu;
+            editor.confirm(4097);
+            h.assertTrue(p.containerMenu==editor,"4097 items rejected");
+            editor.confirm(4096);
+            m=(PortMenu)p.containerMenu;
+            h.assertTrue(m.sample(3).amount()==4096 && m.stock(3).amount()==4096,"Gear accepts exactly 4096 items");
+            h.assertTrue(m.editSample(p,4,new GenericStack(AEItemKey.of(Items.DIAMOND_PICKAXE),Long.MAX_VALUE))
+                    && m.sample(4).amount()==4096 && m.stock(4)==null,"Unstackable ghost capped without phantom stock");
+            be.loadWithComponents(be.saveWithoutMetadata(l.registryAccess()),l.registryAccess());
+            m.broadcastChanges();
+            h.assertTrue(m.sample(3).amount()==4096 && m.sample(4).amount()==4096 && m.stock(4)==null,
+                    "Large configuration persists independently of stock");
+            m.clickMenuButton(p,PortMenu.AMOUNT+3);
+            ((PortAmountMenu)p.containerMenu).confirm(0);
+            m=(PortMenu)p.containerMenu;
+            h.assertTrue(m.sample(3)==null,"Zero clears");
             m.clickMenuButton(p,PortMenu.CLEAR);
             h.assertTrue(m.display(0)==null&&be.node().getGrid().getStorageService().getCachedInventory().get(key)==6240,
                     "Clear leaves network untouched");

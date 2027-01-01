@@ -57,6 +57,7 @@ public final class ExactCraftingPlanner {
     private record CycleShape(AEKey target,List<IPatternDetails> recipes){}
     private final Map<CycleShape,java.util.Optional<Cycle>> compiledCycles=new java.util.HashMap<>();
     private long cycleCompileHits;
+    private int fundedLoops, seedBootstraps, reusableTransitions, pooledSeeds;
     private JointMaterialPlanner jointDiagnostic;
     private String route;
 
@@ -64,6 +65,8 @@ public final class ExactCraftingPlanner {
         return "solver=" + route + " visits=" + visits + " treeNodes=" + treeNodes.size()
                 + " recipeQueries=" + recipeQueries.size() + " cycleCandidates=" + cycleCandidates.size()
                 + " cycleCacheHits=" + cycleCompileHits + " acyclicAborts=" + acyclicAborts
+                + " fundedLoops=" + fundedLoops + " seedBootstraps=" + seedBootstraps
+                + " reusableTransitions=" + reusableTransitions + " pooledSeeds=" + pooledSeeds
                 + (jointDiagnostic == null ? "" : " " + jointDiagnostic.diagnostics());
     }
     private Map<appeng.api.stacks.AEItemKey,ExactCount> branchCounts=Map.of();
@@ -246,6 +249,7 @@ public final class ExactCraftingPlanner {
         address.clear(); treeNodes.clear();solvingCycles.clear();bootstrapBlocked.clear();cycleComponents=null;ringCache.clear();materialSteps.clear();acyclicTrial=false;stockOnly=false;
         recipeQueries.clear();patternReferences.clear();sequentialPatterns.clear();acyclicAborts=0;
         cycleCandidates.clear();compiledCycles.clear();cycleCompileHits=0;
+        fundedLoops=seedBootstraps=reusableTransitions=pooledSeeds=0;
         address.add(output); rememberNode();
         var state = new State();
         if(branchCounts.isEmpty()&&timePlanning&&!Boolean.getBoolean("ae2ts.disableJointPlanner")){
@@ -283,6 +287,9 @@ public final class ExactCraftingPlanner {
         state.available.put(output, ExactCount.ZERO);
         if(!branchCounts.isEmpty()){
             route="explicit-branches";
+            // Edited growth branches may borrow real final stock to start. It
+            // must be paid back before any new output satisfies the order.
+            state.available.put(output,ExactCount.of(source.available(output)));
             // Explicit branch firings share one transactional inventory with the original order.
             // Their entire output remains available to subsequent steps; the root consumes only its request.
             var availablePatterns=new LinkedHashMap<appeng.api.stacks.AEItemKey,IPatternDetails>();
@@ -304,15 +311,22 @@ public final class ExactCraftingPlanner {
                 }
                 if(!progressed)throw new IllegalArgumentException("Edited branches form a dependency cycle; edit one branch at a time");
             }
-            request(state,output,amount,false,new HashSet<>(),0);state.cyclic=true;
+            var borrowed=state.used.getOrDefault(output,ExactCount.ZERO)
+                    .add(state.missing.getOrDefault(output,ExactCount.ZERO));
+            state.available.put(output,ExactCount.ZERO);
+            request(state,output,amount.add(borrowed),false,new HashSet<>(),0);
+            // The loan was already charged as a recipe input, not a second order.
+            add(state.byteAmounts,Math.max(1,output.getAmountPerByte()),borrowed.multiply(-8));
+            add(state.produced,output,borrowed);
+            state.cyclic=true;
         } else if (timePlanning && tryTimePlan(state, output, amount)) {
             route="deterministic";
             // The fast path has already filled the same exact ledger used by the
             // ordinary planner.  No display or execution quantity is approximated.
         } else {
             route="recursive";
-            visits=0;
             request(state, output, amount, true, new HashSet<>(), 0);
+            if(state.cyclic&&!state.missing.isEmpty())retrySharedSeeds(state,output,amount);
         }
         if(state.produced.values().stream().anyMatch(n->n.signum()<0))
             throw new IllegalArgumentException("Cyclic route could not establish a nonnegative material balance");
@@ -405,6 +419,7 @@ public final class ExactCraftingPlanner {
         path.remove(key);visited.add(key);order.add(key);return true;
     }
     private static final class State {
+        final Map<AEKey,ExactCount> pooled=new LinkedHashMap<>();
         final java.util.Set<AEKey> infiniteKeys = new HashSet<>();
         final Map<AEKey,ExactCount> infiniteCompletion = new LinkedHashMap<>();
         final Map<AEKey, ExactCount> available = new LinkedHashMap<>();
@@ -420,6 +435,7 @@ public final class ExactCraftingPlanner {
         final java.util.ArrayList<ExactSchedule.Part> schedule=new java.util.ArrayList<>();
         State() {}
         State(State old) {
+            pooled.putAll(old.pooled);
             infiniteKeys.addAll(old.infiniteKeys); infiniteCompletion.putAll(old.infiniteCompletion);
             available.putAll(old.available); produced.putAll(old.produced); used.putAll(old.used);
             missing.putAll(old.missing); emitted.putAll(old.emitted); tasks.putAll(old.tasks);
@@ -427,6 +443,7 @@ public final class ExactCraftingPlanner {
             cyclic=old.cyclic;schedule.addAll(old.schedule);
         }
         void apply(State from) {
+            replace(pooled,from.pooled);
             infiniteKeys.clear(); infiniteKeys.addAll(from.infiniteKeys); replace(infiniteCompletion,from.infiniteCompletion);
             replace(available, from.available); replace(produced, from.produced); replace(used, from.used);
             replace(missing, from.missing); replace(emitted, from.emitted); replace(tasks, from.tasks);
@@ -468,9 +485,55 @@ public final class ExactCraftingPlanner {
         add(state.used, key, taken);
         return remaining.subtract(taken);
     }
+    // A sibling can spend the last seed before a later branch discovers its
+    // need to amplify. Pool those consumers once, on a clean transaction. Do
+    // not count the growth recipe's own seed as downstream demand.
+    private void retrySharedSeeds(State state,AEKey output,ExactCount amount){
+        var growth=new HashSet<AEKey>();
+        for(var p:state.tasks.keySet()){
+            var key=p.getPrimaryOutput().what();
+            if(!key.equals(output)&&state.missing.containsKey(key)&&state.used.containsKey(key)
+                    &&consumesTarget(p,key)&&java.util.Arrays.stream(p.getInputs()).allMatch(in->source.templates(in).length==1)
+                    &&recipeDelta(p).get(key).signum()>0)growth.add(key);
+        }
+        if(growth.isEmpty())return;
+        var retry=new State();retry.available.put(output,ExactCount.ZERO);
+        var seen=new HashSet<AEKey>();var shared=new HashSet<AEKey>();
+        for(var task:state.tasks.entrySet()){
+            visit(0);
+            var p=task.getKey();
+            for(var input:p.getInputs()){
+                var options=source.templates(input);if(options.length!=1)continue;
+                var s=options[0];var k=s.what();
+                if(!growth.contains(k)||p.getOutputs().stream().anyMatch(o->o.what().equals(k))
+                        ||source.remaining(input,k)!=null)continue;
+                if(!seen.add(k))shared.add(k);
+                add(retry.pooled,k,task.getValue().multiply(input.getMultiplier()).multiply(s.amount()));
+            }
+        }
+        retry.pooled.keySet().retainAll(shared);
+        if(retry.pooled.isEmpty())return;
+        try{
+            request(retry,output,amount,true,new HashSet<>(),0);
+            if(fewerMissing(retry,state)&&retry.produced.values().stream().noneMatch(n->n.signum()<0)){
+                state.apply(retry);pooledSeeds=shared.size();
+            }
+        }catch(BudgetExceeded limit){throw limit;}
+        catch(IllegalArgumentException | ArithmeticException invalid){ /* keep the original shortage preview */ }
+    }
     private void request(State state, AEKey key, ExactCount amount, boolean root, Set<AEKey> path, int depth) {
         visit(depth);
         rememberNode();
+        if(!root&&!acyclicTrial&&!stockOnly&&!solvingCycles.contains(key)&&!state.pooled.isEmpty()){
+            var total=state.pooled.remove(key);
+            if(total!=null&&total.compareTo(amount)>0){
+                request(state,key,total,false,path,depth);
+                var retained=total.subtract(amount);
+                add(state.produced,key,retained);
+                add(state.byteAmounts,Math.max(1,key.getAmountPerByte()),retained.multiply(-8));
+                return;
+            }
+        }
         add(state.byteAmounts, Math.max(1, key.getAmountPerByte()), amount.multiply(8));
         if(stockOnly){var missing=root?amount:takeStored(state,key,amount);recordMissing(state,key,missing);return;}
         if(!root){
@@ -483,9 +546,37 @@ public final class ExactCraftingPlanner {
         }
         if(!acyclicTrial&&!solvingCycles.contains(key)){
             if(tryStoredRecipe(state,key,amount,root,path,depth))return;
-            if(cycleComponents!=null&&cycleComponents.containsKey(key)&&!path.contains(key)&&tryAcyclicRoute(state,key,amount,root,path,depth))return;
-            if(trySeededCycle(state,key,amount,root,path,depth))return;
+            boolean cyclic=cycleComponents!=null&&cycleComponents.containsKey(key);
+            boolean onlySelf=cyclic&&recipes(key).stream().allMatch(p->consumesTarget(p,key));
+            if(cyclic&&!onlySelf&&!path.contains(key)&&tryAcyclicRoute(state,key,amount,root,path,depth))return;
+            var cyclePreview=seededCycle(state,key,amount,root,path,depth);
+            if(cyclePreview!=null){
+                if(onlySelf||equalCounts(cyclePreview.missing,state.missing)||recipes(key).size()==1){
+                    state.apply(cyclePreview);return;
+                }
+                // An incomplete loop is still a valid shortage preview. Compare it
+                // with other producers from the very same unspent inventory.
+                var alternate=new State(state);
+                try{
+                    requestOrdinary(alternate,key,amount,root,path,depth);
+                    if(equalCounts(alternate.missing,state.missing)||betterCycle(alternate,cyclePreview,state)){
+                        state.apply(alternate);return;
+                    }
+                }catch(BudgetExceeded limit){throw limit;}
+                catch(IllegalArgumentException | ArithmeticException invalid){ /* retain the proven loop */ }
+                state.apply(cyclePreview);return;
+            }
         }
+        requestOrdinary(state,key,amount,root,path,depth);
+    }
+    private boolean consumesTarget(IPatternDetails pattern,AEKey key){
+        for(var input:pattern.getInputs()){
+            var choices=source.templates(input);
+            if(choices.length==1 && choices[0].what().equals(key))return true;
+        }
+        return false;
+    }
+    private void requestOrdinary(State state, AEKey key, ExactCount amount, boolean root, Set<AEKey> path, int depth) {
         // The requested final output must actually be crafted, even when it is already stored.
         var remaining = root ? amount : takeStored(state, key, amount);
         if (remaining.isZero()) return;
@@ -493,6 +584,9 @@ public final class ExactCraftingPlanner {
         if (path.contains(key)) {recordMissing(state,key,remaining);return;}
         var nextPath = new HashSet<>(path); nextPath.add(key);
         var patterns = recipes(key).stream().filter(pattern -> !bootstrapBlocked.contains(pattern))
+                // Gross output is never a valid divisor for a self-consuming
+                // pattern. In particular it cannot bootstrap its own first input.
+                .filter(pattern -> !consumesTarget(pattern,key))
                 .filter(pattern -> !referencesAncestor(pattern,path)).toList();
         for (var pattern : patterns) for (int i = 0; i < pattern.getInputs().length; i++) {
             address.add(pattern); address.add(i); rememberNode();
@@ -524,9 +618,6 @@ public final class ExactCraftingPlanner {
                     add(candidate.produced,key,remaining.multiply(-1));
                     state.apply(candidate);
                     return;
-                }
-                if (patterns.size() == 1) {
-                    add(candidate.produced,key,remaining.multiply(-1)); state.apply(candidate); return;
                 }
                 // All ordinary stored quantities are long-valued. Binary search a bounded
                 // feasible prefix; a full unbounded success was already checked above.
@@ -608,6 +699,7 @@ public final class ExactCraftingPlanner {
         });
     }
     private Cycle scheduleCycle(Cycle cycle,State state){
+        if(cycle.word().size()==1 && cycle.word().getFirst().copies()==1)return cycle;
         var held=new LinkedHashMap<AEKey,BigInteger>();var seed=new LinkedHashMap<AEKey,BigInteger>();
         var net=new LinkedHashMap<AEKey,BigInteger>();var left=new long[cycle.word().size()];
         for(var k:cycle.keys()){
@@ -780,6 +872,7 @@ public final class ExactCraftingPlanner {
     private Cycle compileCycle(AEKey target,List<IPatternDetails> recipes){
         var net=new LinkedHashMap<AEKey,BigInteger>();var seed=new LinkedHashMap<AEKey,BigInteger>();var keys=new java.util.LinkedHashSet<AEKey>();
         recipes.forEach(p->keys.add(p.getPrimaryOutput().what()));
+        keys.add(target);
         var changes=recipes.stream().map(this::recipeDelta).toList();var copies=new long[recipes.size()];java.util.Arrays.fill(copies,1);
         // Integer firing counts for the ring: repair internal deficits until the whole
         // ring preserves its seeds and yields a positive requested product.
@@ -826,21 +919,23 @@ public final class ExactCraftingPlanner {
         if(keys.stream().anyMatch(k->net.getOrDefault(k,BigInteger.ZERO).signum()<0))return null;
         return new Cycle(word,seed,net,keys);
     }
-    private boolean trySeededCycle(State state,AEKey key,ExactCount amount,boolean root,Set<AEKey> path,int depth){
-        if(recipes(key).isEmpty()||source.canEmit(key))return false;
+    private State seededCycle(State state,AEKey key,ExactCount amount,boolean root,Set<AEKey> path,int depth){
+        if(recipes(key).isEmpty()||source.canEmit(key))return null;
         if(cycleComponents==null)discoverCycles((AEKey)address.getFirst());
         boolean reusable=recipes(key).stream().anyMatch(p->java.util.Arrays.stream(p.getInputs()).anyMatch(in->
                 source.templates(in).length==1&&(source.remaining(in,source.templates(in)[0].what())!=null
                 ||p.getOutputs().stream().anyMatch(out->out.what().equals(source.templates(in)[0].what())))));
-        if(!cycleComponents.containsKey(key)&&!reusable)return false;
+        if(!cycleComponents.containsKey(key)&&!reusable)return null;
         var held=state.produced.getOrDefault(key,ExactCount.ZERO).add(state.available.getOrDefault(key,ExactCount.of(source.available(key))));
-        if(!root&&held.compareTo(amount)>=0)return false;
+        if(!root&&held.compareTo(amount)>=0)return null;
         var rotated=cycleCandidates.get(key);
         if(rotated==null){rotated=compileCycleCandidates(key,reusable);cycleCandidates.put(key,rotated);}
-        if(rotated.isEmpty())return false;
-        State best=null;boolean complete=false;
+        if(rotated.isEmpty())return null;
+        State best=null;
+        var amplifiers=new java.util.ArrayList<Cycle>();
         var evaluated=new HashSet<Cycle>();
         for(var word:rotated){
+            if(word.stream().anyMatch(bootstrapBlocked::contains))continue;
             Cycle cycle;
             try{
                 var shape=new CycleShape(key,word);var cached=compiledCycles.get(shape);
@@ -852,68 +947,174 @@ public final class ExactCraftingPlanner {
                 if(!evaluated.add(cycle))continue;
             }
             catch(BudgetExceeded e){throw e;}catch(IllegalArgumentException|ArithmeticException invalid){continue;}
+            if(!java.util.Collections.disjoint(cycle.keys(),solvingCycles))continue;
+            if(cycle.word().size()==1&&cycle.keys().size()==1&&cycle.seed().getOrDefault(key,BigInteger.ZERO).signum()>0)
+                amplifiers.add(cycle);
             var trial=new State(state);trial.cyclic|=cycleComponents.containsKey(key)||word.size()>1;
+            trial.multiplePaths|=recipes(key).size()>1;
             var guards=new HashSet<>(path);guards.addAll(cycle.keys());
             var oldSolving=new HashSet<>(solvingCycles);solvingCycles.addAll(cycle.keys());
             try{
-                // Root stock is ordinarily ignored; a cycle may physically use it as its seed.
+                // Reserve the whole startup prefix separately. A bootstrap for a
+                // second key must not be able to spend the first key's seed.
                 if(root)trial.available.put(key,ExactCount.of(source.available(key)));
+                var reserved=new LinkedHashMap<AEKey,ExactCount>();
                 for(var seed:cycle.seed().entrySet())if(cycle.keys().contains(seed.getKey())&&seed.getValue().signum()>0){
                     var n=ExactCount.of(seed.getValue());
-                    var deficit=takeStored(trial,seed.getKey(),n);
-                    if(!deficit.isZero()){
-                        var bootstrapPath=new HashSet<>(guards);bootstrapPath.remove(seed.getKey());
-                        var oldBlocked=new HashSet<>(bootstrapBlocked);bootstrapBlocked.addAll(word);
-                        try{request(trial,seed.getKey(),deficit,false,bootstrapPath,depth+1);add(trial.byteAmounts,Math.max(1,seed.getKey().getAmountPerByte()),deficit.multiply(-8));}
-                        finally{bootstrapBlocked.clear();bootstrapBlocked.addAll(oldBlocked);}
-                    }
-                    add(trial.produced,seed.getKey(),n);
+                    acquireSeed(trial,seed.getKey(),n,guards,word,depth);
+                    reserved.put(seed.getKey(),n);
                 }
+                var need=amount;
                 if(!root){
-                    var extra=amount.subtract(trial.produced.getOrDefault(key,ExactCount.ZERO)).max(ExactCount.ZERO);
-                    var stored=trial.available.computeIfAbsent(key,k->ExactCount.of(source.available(k))).min(extra);
-                    trial.available.put(key,trial.available.get(key).subtract(stored));add(trial.used,key,stored);add(trial.produced,key,stored);
+                    var extra=amount.subtract(reserved.getOrDefault(key,ExactCount.ZERO)).max(ExactCount.ZERO);
+                    need=takeStored(trial,key,extra);
+                    add(reserved,key,extra.subtract(need));
+                }else{
+                    // Remaining final-output stock is never ordinary supply.
+                    trial.available.put(key,ExactCount.ZERO);
                 }
-                var need=root?amount:amount.subtract(trial.produced.getOrDefault(key,ExactCount.ZERO));
-                var growth=cycle.net().get(key);
-                var rounds=need.signum()>0?divideCeiling(need,growth):ExactCount.ONE;
-                var external=new LinkedHashMap<AEKey,ExactCount>();
-                for(var e:cycle.net().entrySet())if(!cycle.keys().contains(e.getKey())&&e.getValue().signum()<0)
-                    external.put(e.getKey(),rounds.multiply(e.getValue().negate()).add(ExactCount.of(cycle.seed().getOrDefault(e.getKey(),BigInteger.ZERO).add(e.getValue()).max(BigInteger.ZERO))));
-                for(var e:cycle.seed().entrySet())if(!cycle.keys().contains(e.getKey())&&e.getValue().signum()>0)
-                    external.merge(e.getKey(),ExactCount.of(e.getValue()),ExactCount::max);
-                for(var e:external.entrySet()){
-                    var existing=trial.produced.getOrDefault(e.getKey(),ExactCount.ZERO);
-                    var n=e.getValue().subtract(existing);if(n.signum()<=0)continue;
-                    request(trial,e.getKey(),n,false,guards,depth+1);add(trial.produced,e.getKey(),n);
-                    add(trial.byteAmounts,Math.max(1,e.getKey().getAmountPerByte()),n.multiply(-8));
-                }
-                for(var p:word)for(var in:p.getInputs()){
-                    var k=source.templates(in)[0].what();trial.available.computeIfAbsent(k,x->ExactCount.of(source.available(x)));
-                }
-                var before=new State(trial);
-                for(var step:cycle.word())runBatch(trial,step.pattern(),ExactCount.of(step.copies()),guards,depth);
-                if(rounds.compareTo(ExactCount.ONE)>0){
-                    var after=new State(trial);
-                    var body=List.copyOf(after.schedule.subList(before.schedule.size(),after.schedule.size()));
-                    scaleDelta(trial,before,after,rounds.subtract(1));
-                    // Bootstrap work precedes this range and is never multiplied.
-                    trial.schedule.subList(before.schedule.size(),trial.schedule.size()).clear();
-                    trial.schedule.add(ExactSchedule.repeat(body,rounds));
-                }
+                var rounds=need.signum()>0?divideCeiling(need,cycle.net().get(key)):ExactCount.ONE;
+                fundLoop(trial,cycle,rounds,reserved,guards,depth);
                 add(trial.produced,key,amount.multiply(-1));
                 if(trial.produced.values().stream().anyMatch(n->n.signum()<0))throw new IllegalArgumentException("Cycle seed balance invalid");
                 boolean feasible=equalCounts(trial.missing,state.missing);
                 // This candidate already has a paid, executable integer witness. Other
                 // rotations are optional cost alternatives, not required for correctness.
                 // Exploring all of them recursively multiplies shared-cycle searches.
-                if(feasible){state.apply(trial);return true;}
-                if(best==null||(feasible&&!complete)||(feasible==complete&&betterCycle(trial,best,state))){best=trial;complete=feasible;}
+                if(feasible)return trial;
+                if(best==null||betterCycle(trial,best,state))best=trial;
             }catch(BudgetExceeded e){throw e;}catch(IllegalArgumentException|ArithmeticException invalid){/* other rings/routes remain transactional */}
             finally{solvingCycles.clear();solvingCycles.addAll(oldSolving);}
         }
-        if(best!=null&&(complete||recipes(key).size()==1)){state.apply(best);return true;}
-        return false;
+        if(best!=null&&amplifiers.size()>1)try{
+            var mixed=combineStockedAmplifiers(state,key,amount,root,path,depth,held,amplifiers);
+            if(mixed!=null&&betterCycle(mixed,best,state))return mixed;
+        }catch(BudgetExceeded limit){throw limit;}
+        catch(IllegalArgumentException | ArithmeticException invalid){ /* independent previews remain usable */ }
+        return best;
+    }
+    /** Different fuels can fund different stretches of the same growth chain.
+     * Draw finite supplies in priority order, reusing the previous output.
+     * Any remaining shortage is evaluated against the unspent fuel only. */
+    private State combineStockedAmplifiers(State state,AEKey key,ExactCount amount,boolean root,Set<AEKey> path,
+                                           int depth,ExactCount held,List<Cycle> amplifiers){
+        var trial=new State(state);
+        trial.multiplePaths=true;trial.cyclic=true;
+        if(root)trial.available.put(key,ExactCount.of(source.available(key)));
+        var guards=new HashSet<>(path);guards.add(key);
+        var need=root?amount:amount.subtract(held);
+        for(var cycle:amplifiers){
+            visit(depth);
+            var growth=cycle.net().get(key);
+            var rounds=divideCeiling(need,growth);
+            for(var entry:cycle.seed().entrySet()){
+                var k=entry.getKey();
+                var stored=trial.available.computeIfAbsent(k,x->ExactCount.of(source.available(x)));
+                var room=stored.add(trial.produced.getOrDefault(k,ExactCount.ZERO)).subtract(ExactCount.of(entry.getValue()));
+                if(room.signum()<0){rounds=ExactCount.ZERO;break;}
+                var net=cycle.net().get(k);
+                if(net.signum()<0)rounds=rounds.min(divideFloor(room,net.negate()).add(1));
+            }
+            if(rounds.isZero())continue;
+            var seed=ExactCount.of(cycle.seed().get(key));
+            if(!takeStored(trial,key,seed).isZero())return null;
+            var reserved=new LinkedHashMap<AEKey,ExactCount>();reserved.put(key,seed);
+            fundLoop(trial,cycle,rounds,reserved,guards,depth);
+            need=need.subtract(rounds.multiply(growth));
+            if(need.signum()<=0){
+                if(root)trial.available.put(key,ExactCount.ZERO);
+                if(!takeStored(trial,key,amount).isZero()||!equalCounts(trial.missing,state.missing))return null;
+                return trial;
+            }
+        }
+        if(trial.operations.compareTo(state.operations)==0)return null;
+        State best=null;
+        if(!solvingCycles.add(key))return null;
+        try{
+            for(var cycle:amplifiers){
+                var candidate=new State(trial);
+                var seed=ExactCount.of(cycle.seed().get(key));
+                if(!takeStored(candidate,key,seed).isZero())continue;
+                var reserved=new LinkedHashMap<AEKey,ExactCount>();reserved.put(key,seed);
+                fundLoop(candidate,cycle,divideCeiling(need,cycle.net().get(key)),reserved,guards,depth);
+                if(root)candidate.available.put(key,ExactCount.ZERO);
+                if(!takeStored(candidate,key,amount).isZero())continue;
+                if(equalCounts(candidate.missing,state.missing))return candidate;
+                if(best==null||betterCycle(candidate,best,state))best=candidate;
+            }
+        }finally{solvingCycles.remove(key);}
+        return best;
+    }
+    private void acquireSeed(State state,AEKey key,ExactCount amount,Set<AEKey> guards,
+                             List<IPatternDetails> word,int depth){
+        var deficit=takeStored(state,key,amount);
+        if(deficit.isZero())return;
+        // Only a different, funded producer can supply the startup deficit.
+        // Never substitute its missing ingredients for a missing physical seed.
+        if(source.canEmit(key)||recipes(key).stream().anyMatch(p->!word.contains(p)
+                &&!bootstrapBlocked.contains(p)&&!consumesTarget(p,key))){
+            var path=new HashSet<>(guards);path.remove(key);
+            var blocked=new HashSet<>(bootstrapBlocked);bootstrapBlocked.addAll(word);
+            var bootstrap=new State(state);
+            try{
+                request(bootstrap,key,deficit,false,path,depth+1);
+                if(equalCounts(bootstrap.missing,state.missing)){
+                    add(bootstrap.byteAmounts,Math.max(1,key.getAmountPerByte()),deficit.multiply(-8));
+                    state.apply(bootstrap);seedBootstraps++;return;
+                }
+            }finally{bootstrapBlocked.clear();bootstrapBlocked.addAll(blocked);}
+        }
+        recordMissing(state,key,deficit);
+    }
+
+    /**
+     * For a fixed firing order the worst prefix deficit across N rounds is
+     * seed + (N-1)*max(0,-net). Buy that amount once, then apply the exact
+     * balance. No first-round side effects or upstream batch rounding repeat.
+     */
+    private void fundLoop(State state,Cycle cycle,ExactCount rounds,Map<AEKey,ExactCount> reserved,
+                          Set<AEKey> guards,int depth){
+        visit(depth);
+        // Finish consumables before reserving reusable tools. A tool may also
+        // be needed and returned by a supplier of one of the consumables.
+        for(boolean consumable:new boolean[]{true,false})for(var entry:cycle.seed().entrySet()){
+            var k=entry.getKey();
+            if(cycle.keys().contains(k))continue;
+            var change=cycle.net().get(k);
+            if((change.signum()<0)!=consumable)continue;
+            var required=ExactCount.of(entry.getValue());
+            if(consumable)required=required.add(rounds.subtract(1).multiply(change.negate()));
+            if(required.isZero())continue;
+            // request() already draws produced surplus. Subtracting that surplus
+            // first would count the same partial batch twice.
+            request(state,k,required,false,guards,depth+1);
+            add(state.byteAmounts,Math.max(1,k.getAmountPerByte()),required.multiply(-8));
+            reserved.put(k,required);
+        }
+        for(var e:cycle.net().entrySet()){
+            var remainder=reserved.getOrDefault(e.getKey(),ExactCount.ZERO).add(rounds.multiply(e.getValue()));
+            if(remainder.signum()<0)throw new IllegalArgumentException("Unfunded cycle prefix");
+            add(state.produced,e.getKey(),remainder);
+        }
+        var body=new java.util.ArrayList<ExactSchedule.Part>();
+        for(var step:cycle.word()){
+            var p=step.pattern();
+            var times=rounds.multiply(step.copies());
+            for(int i=0;i<p.getInputs().length;i++){
+                address.add(p);address.add(i);
+                try{rememberNode();}finally{address.removeLast();address.removeLast();}
+                var input=p.getInputs()[i];var s=source.templates(input)[0];
+                var units=times.multiply(input.getMultiplier());
+                add(state.byteAmounts,Math.max(1,s.what().getAmountPerByte()),units.multiply(s.amount()).multiply(8));
+                var returned=source.remaining(input,s.what());
+                if(returned!=null)add(state.byteAmounts,Math.max(1,returned.getAmountPerByte()),units.multiply(8));
+            }
+            add(state.tasks,p,times);state.operations=state.operations.add(times);
+            body.add(ExactSchedule.step(p,ExactCount.of(step.copies())));
+        }
+        if(rounds.compareTo(ExactCount.ONE)==0)state.schedule.addAll(body);
+        else state.schedule.add(ExactSchedule.repeat(body,rounds));
+        fundedLoops++;
     }
     private List<List<IPatternDetails>> compileCycleCandidates(AEKey key,boolean reusable){
         var words=new java.util.ArrayList<List<IPatternDetails>>();
@@ -997,7 +1198,9 @@ public final class ExactCraftingPlanner {
                 if(source.remaining(in,template.what())!=null||p.getOutputs().stream().anyMatch(out->out.what().equals(template.what())))return true;
             return false;
         });
-        if (!sequential || java.util.Arrays.stream(pattern.getInputs()).allMatch(input ->
+        if (!sequential) { runBatch(state,pattern,times,path,depth);return; }
+        if(runFixedLoop(state,pattern,times,path,depth))return;
+        if(java.util.Arrays.stream(pattern.getInputs()).allMatch(input ->
                 java.util.Arrays.stream(source.templates(input)).anyMatch(template -> source.infinite(template.what())))) { runBatch(state, pattern, times, path, depth); return; }
         if(timePlanning && !state.cyclic && runStableReusable(state,pattern,times,path,depth))return;
         // Duplicate ingredient matches are one exact choice. Genuine alternative
@@ -1013,6 +1216,7 @@ public final class ExactCraftingPlanner {
         firings.add(ExactCount.ZERO);
         for (int step = 0; left.signum() > 0; step++) {
             if (step >= MAX_REUSABLE_TRANSITIONS) throw new IllegalArgumentException("Reusable recipe did not reach a stable material cycle after " + MAX_REUSABLE_TRANSITIONS + " transitions: " + pattern.getPrimaryOutput().what());
+            reusableTransitions++;
             visit(depth);
             var before = new State(state);
             runBatch(state, pattern, ExactCount.ONE, path, depth);
@@ -1049,6 +1253,33 @@ public final class ExactCraftingPlanner {
             left = left.subtract(repeat);
             history.set(history.size()-1,new State(state));firings.set(firings.size()-1,times.subtract(left));
         }
+    }
+    // For fixed branch counts the caller has already chosen the number of
+    // firings. Aggregate their upstream work even if intermediate batch sizes
+    // have no short common period. Substitutions still need dynamic allocation.
+    private boolean runFixedLoop(State state,IPatternDetails pattern,ExactCount times,Set<AEKey> path,int depth){
+        for(var input:pattern.getInputs()){
+            var choices=source.templates(input);
+            if(choices.length!=1||!choices[0].what().equals(source.fuzzyInput(input))
+                    ||!source.isValid(input,choices[0].what()))return false;
+        }
+        var step=materialStep(pattern);
+        var key=pattern.getPrimaryOutput().what();
+        var net=recipeDelta(pattern);
+        boolean growth=step.inputs().containsKey(key)&&net.get(key).signum()>0;
+        var cycle=new Cycle(List.of(new CycleStep(pattern,1)),step.inputs(),net,growth?Set.of(key):Set.of());
+        var reserved=new LinkedHashMap<AEKey,ExactCount>();
+        boolean added=growth&&solvingCycles.add(key);
+        try{
+            if(growth){
+                var seed=ExactCount.of(step.inputs().get(key));
+                acquireSeed(state,key,seed,path,List.of(pattern),depth);
+                reserved.put(key,seed);
+                state.cyclic=true;
+            }
+            fundLoop(state,cycle,times,reserved,path,depth);
+            return true;
+        }finally{if(added)solvingCycles.remove(key);}
     }
     private static ExactCount periodLimit(List<State> history,int start,int end,ExactCount requested){
         var limit=requested;var first=history.get(start);var last=history.get(end);

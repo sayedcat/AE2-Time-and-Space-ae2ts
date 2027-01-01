@@ -279,7 +279,10 @@ public final class VectorConnections {
         long now=host.getLevel().getGameTime();
         int inputs=inputClock.due(now,org.ae2ts.ae2ts.meinterface.InterfaceTransferConfig.interval(host,false));
         int outputs=outputClock.due(now,org.ae2ts.ae2ts.meinterface.InterfaceTransferConfig.interval(host,true));
-        for(int i=0;i<inputs;i++)transfer(false,Math.min(8,ports.size()));
+        for (int i = 0; i < inputs; i++) {
+            host.keyTransfers().beginInputRound(host, now);
+            transfer(false, Math.min(8, ports.size()));
+        }
         for(int i=0;i<outputs;i++)transfer(true,ports.size());
     }
     private void transfer(boolean output, int count) {

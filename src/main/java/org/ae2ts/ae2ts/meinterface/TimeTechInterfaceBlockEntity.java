@@ -20,7 +20,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 
 public final class TimeTechInterfaceBlockEntity extends InterfaceBlockEntity implements TimeTechInterfaceHost {
-    private final TimeInterfaceReturnInventory returns = new TimeInterfaceReturnInventory(this::saveChanges);
+    private final TimeInterfaceReturnInventory returns = new TimeInterfaceReturnInventory(this, this::saveChanges);
     private final GenericInternalInventory automation = new TimeInterfaceAutomationInventory(getStorage(), returns);
     private final GenericInternalInventory offlineVector = new OfflineVectorInventory(this);
     private static final String RETURN_TAG = "Ae2tsReturnBuffer";
@@ -136,15 +136,6 @@ public final class TimeTechInterfaceBlockEntity extends InterfaceBlockEntity imp
             var stack = returns.getStack(i);
             if (stack != null) stack.what().addDrops(stack.amount(), drops, level, pos);
         }
-    }
-
-    public boolean packReturnsInItem() {
-        long count = 0;
-        for (int i = 0; i < returns.size(); i++) count += returns.getAmount(i);
-        boolean nonItems = false;
-        for (int i = 0; i < returns.size(); i++)
-            if (returns.getKey(i) != null && !(returns.getKey(i) instanceof appeng.api.stacks.AEItemKey)) nonItems = true;
-        return count + timeLogic().ownedItemCount() > 4096 || timeLogic().ownsNonItems() || nonItems;
     }
 
     @Override public void exportSettings(SettingsFrom mode, DataComponentMap.Builder builder, Player player) {

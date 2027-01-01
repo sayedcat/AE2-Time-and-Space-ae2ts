@@ -104,13 +104,14 @@ public final class WaveCenterScreen extends AbstractContainerScreen<WaveCenterMe
                 int x=getX(), y=getY();
                 if (band || selected) {
                     int accent=band?tint(id):id==WaveCenterMenu.MAX?MINT:0xfff4bb8d;
-                    g.fill(x,y,x+w,y+h,selected?INK:AeGuiTheme.SHADOW);
-                    g.fill(x+1,y+1,x+w-1,y+h-1,selected?accent:isHoveredOrFocused()?0xff515875:0xff333950);
-                    if (selected) g.fill(x+2,y+2,x+w-2,y+h-2,DARK);
+                    g.fill(x,y,x+w,y+h,selected || isHoveredOrFocused()?INK:AeGuiTheme.SHADOW);
+                    int background=band?0xffffffff:DARK;
+                    g.fill(x+1,y+1,x+w-1,y+h-1,selected?accent:background);
+                    if (selected) g.fill(x+2,y+2,x+w-2,y+h-2,background);
                     if (band) g.fill(x+5,y+4,x+w-5,y+7,accent);
                 } else AeGuiTheme.button(g,x,y,w,h,isHoveredOrFocused());
                 g.drawString(font,label,x+(w-font.width(label))/2,y+(band?10:(h-8)/2),
-                        selected || band ? 0xfff4f6ff : INK,false);
+                        selected && !band ? 0xfff4f6ff : INK,false);
             }
         });
         if (id>WaveCenterMenu.OFF) limits.add(control);
