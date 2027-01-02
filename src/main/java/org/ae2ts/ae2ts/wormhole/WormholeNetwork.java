@@ -61,7 +61,7 @@ public final class WormholeNetwork {
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("1");
+        var registrar = event.registrar("2");
         registrar.playToClient(Visible.TYPE,Visible.CODEC,(p,c) -> WormholeClient.visible(p));
         registrar.playToClient(WormholeView.TYPE,WormholeView.CODEC,(p,c) -> WormholeClient.receive(p));
         registrar.playToClient(Transfer.TYPE,Transfer.CODEC,(p,c) -> WormholeClient.transfer(p));

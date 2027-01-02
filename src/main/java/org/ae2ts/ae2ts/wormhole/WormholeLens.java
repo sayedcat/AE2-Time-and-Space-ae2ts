@@ -53,11 +53,14 @@ public final class WormholeLens {
         var far=offset.normalize().scale(advance);
         double ground=1-smooth(.55,1.30,Math.abs(offset.y));
         var radial=new Vec3(offset.x,0,offset.z).normalize();
-        var horizontal=new Vec3(look.x,0,look.z).normalize();
+        // Keep a walking camera level. Looking down a vertical or sloped
+        // approach must preserve the transverse offset at the far surface.
+        double slope=smooth(.36,.88,Math.abs(look.y))*(1-ground);
+        var approach=new Vec3(look.x,look.y*slope,look.z).normalize();
         var level=radial.scale(Math.sqrt(Math.max(0,advance*advance-offset.y*offset.y)))
                 .add(0,-offset.y,0);
         var origin=far.lerp(level,ground);
-        double along=offset.dot(horizontal);
+        double along=offset.dot(approach);
         double h2=R*R-distance*distance+along*along;
         if (h2>0 && along>0) {
             double half=Math.sqrt(h2);
@@ -66,8 +69,8 @@ public final class WormholeLens {
             // approach toward the exit, never beyond the far end of the chord.
             double gap=Math.max(0,along-half);
             double lead=.8*gap*(1-smooth(0,.82,gap));
-            var chord=horizontal.scale(2*half+lead).subtract(offset);
-            double blend=ground*(1-smooth(R,2.65,distance))*smooth(0,.24,h2);
+            var chord=approach.scale(2*half+lead).subtract(offset);
+            double blend=(ground+slope)*(1-smooth(R,2.65,distance))*smooth(0,.24,h2);
             origin=origin.lerp(chord,blend);
         }
         return origin;

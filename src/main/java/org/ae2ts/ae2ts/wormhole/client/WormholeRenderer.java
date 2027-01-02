@@ -135,8 +135,15 @@ public final class WormholeRenderer {
 
     private static void draw(Vec3 offset,WormholeView view,int mode,Vec3 eye,boolean schedule) {
         int sky=0x668ee4;
-        if (view!=null) sky=textures.computeIfAbsent(view.at(),k->new WormholeTextures()).bind(view);
-        boolean live=view!=null && WormholeLiveView.bind(view.at(),eye,shader,schedule);
+        if (view!=null) {
+            var volume=textures.computeIfAbsent(view.at(),k->new WormholeTextures());
+            sky=volume.bind(view);
+            int fog=volume.fog();
+            boolean nether=view.at().dimension()==net.minecraft.world.level.Level.NETHER;
+            float kind=nether?-1:view.horizon().length>0?1:0;
+            shader.safeGetUniform("Fog").set((fog>>16&255)/255f,(fog>>8&255)/255f,(fog&255)/255f,kind);
+        }
+        boolean live=view!=null && schedule && WormholeLiveView.bind(view.at(),eye,shader,offset.lengthSqr());
         shader.safeGetUniform("Live").set(live?1f:0f);
         shader.safeGetUniform("ExitEye").set((float)eye.x,(float)eye.y,(float)eye.z);
         shader.safeGetUniform("Center").set((float)offset.x,(float)offset.y,(float)offset.z);

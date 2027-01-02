@@ -1,0 +1,14 @@
+{
+  "type": "ae2ts:interface_production",
+  "tier": 1,
+  "time_mb": 300000,
+  "amount": 100000,
+  "kind": "mother",
+  "form": "part",
+  "targets": ["ae2cs:charged_certus_quartz_budding_rock"],
+  "results": ["ae2:charged_certus_quartz_crystal"],
+  "neoforge:conditions": [
+    { "type": "neoforge:item_exists", "item": "ae2cs:charged_certus_quartz_budding_rock" },
+    { "type": "neoforge:item_exists", "item": "ae2:charged_certus_quartz_crystal" }
+  ]
+}

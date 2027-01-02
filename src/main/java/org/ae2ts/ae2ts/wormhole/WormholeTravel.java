@@ -94,7 +94,7 @@ public final class WormholeTravel {
         }
     }
     private static final class Camera {
-        int lastSeen, refresh, ticket;
+        int lastSeen, refresh, ticket, landscapeRefresh, interval;
         WormholeView view;
     }
     private final Map<ServerPlayer,Traveller> players = new IdentityHashMap<>();
@@ -175,6 +175,11 @@ public final class WormholeTravel {
                 if (dest==null) continue;
                 if (++active>MAX_ACTIVE_VIEWS) break;
                 var cam=cameras.computeIfAbsent(m.to(),k->new Camera());
+                double distanceSqr=m.at().pos().getCenter().distanceToSqr(eye);
+                int interval=distanceSqr<=10*10?6:distanceSqr<=24*24?12:24;
+                if (cam.lastSeen!=now) cam.interval=interval;
+                else cam.interval=Math.min(cam.interval,interval);
+                cam.refresh=Math.min(cam.refresh,now+interval);
                 cam.lastSeen=now;
                 if (now>=cam.ticket) {
                     ChunkPos chunk=new ChunkPos(m.to().pos());
@@ -219,8 +224,10 @@ public final class WormholeTravel {
     private static void refresh(MinecraftServer server, Map.Entry<GlobalPos,Camera> entry, int now) {
         var cam=entry.getValue();
         var level=server.getLevel(entry.getKey().dimension());
-        var fresh=level==null?null:WormholeView.capture(level,entry.getKey(),cam.view);
-        cam.refresh=now+(fresh==null?3:6);
+        boolean landscape=cam.view==null || now>=cam.landscapeRefresh;
+        var fresh=level==null?null:WormholeView.capture(level,entry.getKey(),cam.view,landscape);
+        if (fresh!=null && landscape) cam.landscapeRefresh=now+40;
+        cam.refresh=now+(fresh==null?3:cam.interval);
         if (fresh!=null) cam.view=fresh;
     }
 

@@ -49,7 +49,7 @@ final class WormholeDistortion {
             var center = opening.at().pos().getCenter();
             var offset = center.subtract(camera);
             double d2 = offset.lengthSqr();
-            if (d2 <= RADIUS * RADIUS) continue;
+            if (d2 <= 1.08*1.08*RADIUS*RADIUS) continue;
             // Convert the shader's tangent-plane limit back to a world-space
             // bounding radius. Even up close it never encloses the eye.
             float reach = RANGE * RADIUS * (float) Math.sqrt(d2 / (d2 + (RANGE*RANGE-1) * RADIUS*RADIUS));
@@ -74,7 +74,9 @@ final class WormholeDistortion {
             }
             if (count == MAX_LENSES) break;
         }
-        if (count == 0 || left >= right || bottom >= top || !capture(mc.getMainRenderTarget())) return;
+        if (count == 0 || left >= right || bottom >= top
+                || !capture(mc.getMainRenderTarget(),count==1?left:-1,count==1?bottom:-1,
+                        count==1?right:1,count==1?top:1)) return;
         RenderSystem.setShader(() -> shader);
         RenderSystem.setShaderTexture(0, scene.getColorTextureId());
         RenderSystem.setShaderTexture(1, scene.getDepthTextureId());
@@ -99,7 +101,7 @@ final class WormholeDistortion {
         }
     }
 
-    private static boolean capture(RenderTarget main) {
+    private static boolean capture(RenderTarget main,float left,float bottom,float right,float top) {
         int w = main.width, h = main.height;
         if (!main.useDepth || w <= 0 || h <= 0 || w != main.viewWidth || h != main.viewHeight
                 || GL30.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING) != main.frameBufferId) return false;
@@ -113,7 +115,14 @@ final class WormholeDistortion {
             }
             GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, main.frameBufferId);
             GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, scene.frameBufferId);
-            GlStateManager._glBlitFrameBuffer(0, 0, w, h, 0, 0, w, h,
+            // The displacement is toward the optical axis. Include a border for
+            // bilinear filtering and the two-pixel dispersion taps. Overlapping
+            // fields can add displacements, so keep the full source for those.
+            int x0=Math.max(0,(int)((left+1)*.5f*w)-4);
+            int y0=Math.max(0,(int)((bottom+1)*.5f*h)-4);
+            int x1=Math.min(w,(int)((right+1)*.5f*w)+5);
+            int y1=Math.min(h,(int)((top+1)*.5f*h)+5);
+            GlStateManager._glBlitFrameBuffer(x0, y0, x1, y1, x0, y0, x1, y1,
                     GL30.GL_COLOR_BUFFER_BIT | GL30.GL_DEPTH_BUFFER_BIT, GL30.GL_NEAREST);
             return true;
         } finally {
