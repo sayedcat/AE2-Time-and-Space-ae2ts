@@ -8,6 +8,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
+import org.ae2ts.ae2ts.client.AeGuiTheme;
 import org.ae2ts.ae2ts.mixin.SlotPositionAccessor;
 
 public final class SpacetimeLogicGateScreen extends AEBaseScreen<SpacetimeLogicGateMenu> {
@@ -93,11 +94,12 @@ public final class SpacetimeLogicGateScreen extends AEBaseScreen<SpacetimeLogicG
         int top = y + LIST_Y + (108 - 18) * offset / 26;
         g.fill(x + 307, y + LIST_Y, x + 312, y + LIST_Y + 108, 0xff939aa1);
         g.fill(x + 308, top, x + 311, top + 18, 0xffe3e7eb);
-        for (var slot : menu.slots) if (slot.isActive()) {
+        for (var slot : menu.slots) if (slot.isActive() && !(slot.container instanceof Inventory)) {
             g.fill(x + slot.x - 1, y + slot.y - 1, x + slot.x + 17, y + slot.y + 17, 0xff777d83);
             g.fill(x + slot.x, y + slot.y, x + slot.x + 17, y + slot.y + 17, 0xffeeeeee);
             g.fill(x + slot.x, y + slot.y, x + slot.x + 16, y + slot.y + 16, 0xffa3a7aa);
         }
+        AeGuiTheme.inventory(g, menu, x, y);
     }
     @Override public void drawFG(GuiGraphics g, int x, int y, int mx, int my) {
         g.drawString(font, title, 8, 7, 0xff343b43, false);

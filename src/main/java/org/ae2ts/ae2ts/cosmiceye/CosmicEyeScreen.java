@@ -25,7 +25,6 @@ public final class CosmicEyeScreen extends AbstractContainerScreen<CosmicEyeMenu
     }
     @Override protected void renderBg(GuiGraphics g,float partial,int mx,int my){
         org.ae2ts.ae2ts.client.AeGuiTheme.panel(g,leftPos,topPos,imageWidth,imageHeight);
-        for(var s:menu.slots)org.ae2ts.ae2ts.client.AeGuiTheme.slot(g,leftPos+s.x,topPos+s.y);
         org.ae2ts.ae2ts.client.AeGuiTheme.inventory(g,menu,leftPos,topPos);
     }
     @Override protected void renderLabels(GuiGraphics g,int mx,int my){
