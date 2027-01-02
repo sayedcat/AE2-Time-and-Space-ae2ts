@@ -28,10 +28,11 @@ import org.lwjgl.glfw.GLFW;
 public final class RipperScreen extends Screen {
     private static final int INK = 0xff233c4c, MUTED = 0xff536c7b, TEAL = 0xff166c78;
     private static final int PAPER = 0xffedf2f6, NAVY = 0xff263a4b, WHITE = 0xfff6fbff, AMBER = 0xff975518;
+    private static final int TASK_TOP = 80, WORK_HEIGHT = 304;
     private final ResourceLocation dimension;
     private final BlockPos pos;
     private View view;
-    private int x, y, w, h, refresh, pendingPage, chosenPage, outputPage;
+    private int x, y, w, h, feeLeft, refresh, pendingPage, chosenPage, outputPage;
     private Query query;
     private int pendingRequests;
     private ProcessingTaskList tasks;
@@ -120,7 +121,7 @@ public final class RipperScreen extends Screen {
 
     @Override protected void init() {
         w = Math.min(ProcessingTaskList.MAX_WIDTH, width - 12);
-        h = Math.min(ProcessingTaskList.MAX_HEIGHT, height - 12);
+        h = Math.min(page == null ? WORK_HEIGHT : ProcessingTaskList.MAX_HEIGHT, height - 12);
         tasks = null;
         rowActions.clear();
         if (page instanceof Detail d) outputPage = Math.min(outputPage, (d.recipe().materials().size()-1)/recipeSlots());
@@ -129,7 +130,7 @@ public final class RipperScreen extends Screen {
         button(w-25, 4, 20, 19, Component.literal("×"), true, this::onClose);
         if (page == null) {
             button(w-87, 4, 58, 19, tr("paths"), true, this::directory);
-            tasks = new ProcessingTaskList(x, y+102, w, y+h, dimension, pos, view, this::addRenderableWidget,
+            tasks = new ProcessingTaskList(x, y+TASK_TOP, w, y+h, dimension, pos, view, this::addRenderableWidget,
                     offset -> {
                         refresh = 0;
                         PacketDistributor.sendToServer(new Request(dimension,pos,offset));
@@ -275,17 +276,6 @@ public final class RipperScreen extends Screen {
         return tr(needsMore ? "short_fluid" : "running_fluid", amount(input));
     }
 
-    private void parallel(GuiGraphics g, boolean threads) {
-        long limit = threads ? view.taskLimit() : view.parallel();
-        String amount = limit == Long.MAX_VALUE ? "9.2E" : number(limit);
-        int left = x+columnX(threads), right = left+columnWidth();
-        int valueX = right-9-font.width(amount);
-        g.fill(left, y+61, right, y+81, PAPER);
-        g.fill(left, y+61, left+3, y+81, 0xff348e99);
-        text(g, tr(threads ? "thread_parallel" : "work_parallel"), left+9, y+67, valueX-left-14, INK);
-        g.drawString(font, amount, valueX, y+67, TEAL, false);
-    }
-
     private void work(GuiGraphics g) {
         String percent = String.format(Locale.ROOT, "%.1f", 100.0*view.matched()/Math.max(1,view.required()));
         var formation = Component.translatable("gui.ae2ts.mega.formation", percent, number(view.matched()), number(view.required()));
@@ -298,13 +288,13 @@ public final class RipperScreen extends Screen {
         text(g, online, right, y+37, margin-10, MUTED);
         g.fill(x+12, y+51, x+w-12, y+55, 0xffadbdc9);
         g.fill(x+12, y+51, x+12+(w-24)*view.matched()/Math.max(1,view.required()), y+55, 0xff348e99);
-        parallel(g, false);
-        parallel(g, true);
-        tasks.render(g, y+88);
+        int headingY = tasks.rowY(0)-14;
+        tasks.render(g, headingY);
         var fee = tr("fee", number(MolecularUnweaver.COST));
         int feeWidth = Math.min(font.width(fee), w/2-32);
-        g.renderItem(ModItem.ENTROPY.get().getDefaultInstance(), x+w-32-feeWidth, y+84);
-        text(g, fee, x+w-12-feeWidth, y+88, feeWidth, MUTED);
+        feeLeft = x+w-32-feeWidth;
+        g.renderItem(ModItem.ENTROPY.get().getDefaultInstance(), feeLeft, headingY-4);
+        text(g, fee, feeLeft+20, headingY, feeWidth, MUTED);
         for (int i=0; i<tasks.size(); i++) drawRow(g, view.reverse().rows().get(i), i);
     }
 
@@ -514,13 +504,7 @@ public final class RipperScreen extends Screen {
         }
         if (page instanceof Detail d && mx>=x+37 && mx<x+w-37 && my>=y+35 && my<y+55) {
             g.renderTooltip(font, font.split(Component.literal(d.recipe().id().toString()), width-36), mx, my);
-        } else if (page == null && my>=y+61 && my<y+81) {
-            boolean threads = mx>=x+w/2;
-            int left = x+columnX(threads);
-            if (mx>=left && mx<left+columnWidth())
-                g.renderTooltip(font, List.of(tr(threads ? "thread_parallel" : "work_parallel"),
-                        Component.literal(number(threads ? view.taskLimit() : view.parallel()))), Optional.empty(), mx, my);
-        } else if (page == null && mx>=x+w/2 && mx<x+w-10 && my>=y+83 && my<y+101) {
+        } else if (tasks != null && mx>=feeLeft && mx<x+w-12 && my>=tasks.rowY(0)-18 && my<tasks.rowY(0)-2) {
             g.renderTooltip(font, font.split(tr("help"), Math.min(width-32, 260)), mx, my);
         } else if (tasks != null) {
             for (int i=0; i<tasks.size(); i++) if (tasks.overRow(i,mx,my)) {

@@ -13,7 +13,7 @@ public final class BrainInterfaceStarterGift {
     private static final String CLAIMED="Ae2tsBrainStarterGift";
     public static boolean claimed(Player player){return player.getPersistentData().getBoolean(CLAIMED);}
     public static void grant(ServerPlayer player){
-        if(claimed(player)||player.isSpectator())return;
+        if(claimed(player)||player.isSpectator()||!BrainInterfaceConfig.starterGiftEnabled())return;
         // Keep the gift pending when full rather than dropping it into the world.
         if(player.getInventory().getFreeSlot()<0)return;
         var gift=new ItemStack(Ae2ts.BRAIN_INTERFACE.get());

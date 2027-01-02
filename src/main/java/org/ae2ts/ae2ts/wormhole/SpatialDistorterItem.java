@@ -7,6 +7,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -56,34 +57,62 @@ public final class SpatialDistorterItem extends Item {
     private static void place(ServerPlayer player, ItemStack stack, BlockPos ground) {
         var level = player.serverLevel();
         BlockPos center = ground.above(2);
-        if (!player.canInteractWithBlock(ground, 1) || !player.mayBuild() || player.isSpectator()
+        if (!inBounds(level, ground) || !loaded(level, ground)
+                || !player.canInteractWithBlock(ground, 1) || !player.mayBuild() || player.isSpectator()
                 || !level.mayInteract(player, ground) || !player.mayUseItemAt(ground.above(), Direction.UP, stack)) {
             info(player,"denied"); return;
         }
-        if (!level.getBlockState(ground).isFaceSturdy(level, ground, Direction.UP)) {
-            info(player,"ground"); return;
-        }
-        for (BlockPos cell : BlockPos.betweenClosed(center.offset(-1,-1,-1), center.offset(1,1,1))) {
-            if (!level.isInWorldBounds(cell) || !level.getWorldBorder().isWithinBounds(cell)
-                    || !level.hasChunkAt(cell) || !level.mayInteract(player, cell)) {
-                info(player,"denied"); return;
-            }
-            var state = level.getBlockState(cell);
-            if (!state.getCollisionShape(level, cell).isEmpty() || !state.getFluidState().isEmpty()) {
-                info(player,"space"); return;
-            }
-        }
+        var problem = siteProblem(level, center, player);
+        if (problem != null) { info(player,problem); return; }
         var data = WormholeData.get(level.getServer());
-        if (!data.nearby(level.dimension(), center.getCenter(), 3.0).isEmpty()) {
+        var at = GlobalPos.of(level.dimension(), center);
+        if (data.overlaps(at)) {
             info(player,"overlap"); return;
         }
-        var link = data.place(player.getUUID(), pending(data, player, stack), GlobalPos.of(level.dimension(), center));
+        var first = pending(data, player, stack);
+        if (first != null) {
+            var original = level.getServer().getLevel(first.first().dimension());
+            if (original == null || siteProblem(original, first.first().pos(), null) != null) {
+                info(player,"first_unavailable"); return;
+            }
+        }
+        var link = data.place(player.getUUID(), first, at);
         CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
             if (link.second() == null) tag.putUUID(PENDING, link.id());
             else tag.remove(PENDING);
         });
         player.getInventory().setChanged();
         info(player, link.second() == null ? "first" : "paired");
+    }
+
+    private static boolean inBounds(ServerLevel level, BlockPos pos) {
+        return level.isInWorldBounds(pos) && level.getWorldBorder().isWithinBounds(pos);
+    }
+
+    private static boolean loaded(ServerLevel level, BlockPos pos) {
+        // hasChunkAt can be true while a full chunk is still being generated.
+        return level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null;
+    }
+
+    // Recheck the existing end without forcing distant chunks to load or using the
+    // player's current dimension for remote placement permissions. Travel rechecks the landing.
+    private static String siteProblem(ServerLevel level, BlockPos center, ServerPlayer placing) {
+        var ground = center.below(2);
+        if (!inBounds(level, ground)) return "denied";
+        if (loaded(level, ground) && !level.getBlockState(ground).isFaceSturdy(level, ground, Direction.UP))
+            return "ground";
+        for (BlockPos cell : BlockPos.betweenClosed(center.offset(-1,-1,-1), center.offset(1,1,1))) {
+            if (!inBounds(level, cell)) return "denied";
+            if (!loaded(level, cell)) {
+                if (placing != null) return "denied";
+                continue;
+            }
+            if (placing != null && !level.mayInteract(placing, cell)) return "denied";
+            var state = level.getBlockState(cell);
+            if (!state.getCollisionShape(level, cell).isEmpty() || !state.getFluidState().isEmpty()
+                    || state.is(net.minecraft.tags.BlockTags.FIRE)) return "space";
+        }
+        return null;
     }
 
     private static void close(ServerPlayer player, ItemStack stack, BlockPos ground) {

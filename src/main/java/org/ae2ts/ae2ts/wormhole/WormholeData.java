@@ -29,6 +29,7 @@ public final class WormholeData extends SavedData {
 
     private final Map<UUID, Link> links = new HashMap<>();
     private final Map<ResourceKey<Level>, Map<Long, List<Mouth>>> index = new HashMap<>();
+    private long revision;
     final WormholeTravel travel = new WormholeTravel();
     final WormholeInteraction interaction = new WormholeInteraction();
 
@@ -38,6 +39,7 @@ public final class WormholeData extends SavedData {
 
     public Link find(UUID id) { return links.get(id); }
     public boolean isEmpty() { return links.isEmpty(); }
+    long revision() { return revision; }
 
     private void index(Link link, GlobalPos at, boolean add) {
         if (at == null) return;
@@ -46,8 +48,9 @@ public final class WormholeData extends SavedData {
         var mouths = map.computeIfAbsent(chunk, k -> new ArrayList<>());
         if (add) mouths.add(new Mouth(link, at));
         else {
-            mouths.removeIf(m -> m.at().equals(at));
+            mouths.removeIf(m -> m.link().id().equals(link.id()) && m.at().equals(at));
             if (mouths.isEmpty()) map.remove(chunk);
+            if (map.isEmpty()) index.remove(at.dimension());
         }
     }
 
@@ -55,12 +58,14 @@ public final class WormholeData extends SavedData {
         links.put(link.id(), link);
         index(link, link.first(), true);
         index(link, link.second(), true);
+        revision++;
     }
 
     public void remove(Link link) {
         if (!links.remove(link.id(), link)) return;
         index(link, link.first(), false);
         index(link, link.second(), false);
+        revision++;
         travel.invalidate(link);
         setDirty();
     }
@@ -100,10 +105,15 @@ public final class WormholeData extends SavedData {
     }
 
     private static GlobalPos read(CompoundTag nbt, String name) {
+        if (!nbt.contains(name, Tag.TAG_STRING) || !nbt.contains(name + "Pos", Tag.TAG_LONG)) return null;
         var key = ResourceLocation.tryParse(nbt.getString(name));
-        if (key == null || !nbt.contains(name + "Pos", Tag.TAG_LONG)) return null;
-        return GlobalPos.of(ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, key),
-                BlockPos.of(nbt.getLong(name + "Pos")));
+        var pos = BlockPos.of(nbt.getLong(name + "Pos"));
+        if (key == null || key.getPath().isEmpty() || !Level.isInSpawnableBounds(pos)) return null;
+        return GlobalPos.of(ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, key), pos);
+    }
+
+    boolean overlaps(GlobalPos at) {
+        return !nearby(at.dimension(), at.pos().getCenter(), 2 * RADIUS).isEmpty();
     }
 
     @Override public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
@@ -122,12 +132,21 @@ public final class WormholeData extends SavedData {
 
     public static WormholeData load(CompoundTag tag, HolderLookup.Provider registries) {
         WormholeData data = new WormholeData();
-        for (Tag entry : tag.getList("Links", Tag.TAG_COMPOUND)) {
+        var entries = tag.getList("Links", Tag.TAG_COMPOUND);
+        for (Tag entry : entries) {
             var n = (CompoundTag)entry;
             if (!n.hasUUID("Id") || !n.hasUUID("Owner") || data.links.containsKey(n.getUUID("Id"))) continue;
             GlobalPos a = read(n, "A"), b = read(n, "B");
-            if (a != null && !a.equals(b)) data.insert(new Link(n.getUUID("Id"), n.getUUID("Owner"), a, b));
+            // A genuine pending link has neither B field. Never turn a broken pair into a new pending end.
+            if (a == null || data.overlaps(a)) continue;
+            if (n.contains("B") || n.contains("BPos")) {
+                if (b == null || data.overlaps(b) || (a.dimension().equals(b.dimension())
+                        && a.pos().distSqr(b.pos()) <= 4 * RADIUS * RADIUS)) continue;
+            }
+            data.insert(new Link(n.getUUID("Id"), n.getUUID("Owner"), a, b));
         }
+        if (entries.size() != data.links.size()) com.mojang.logging.LogUtils.getLogger().warn(
+                "Skipped {} malformed or conflicting wormhole records", entries.size() - data.links.size());
         return data;
     }
 }

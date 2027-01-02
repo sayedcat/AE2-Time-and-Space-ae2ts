@@ -301,6 +301,7 @@ public class Ae2ts {
     public Ae2ts(IEventBus modEventBus, ModContainer modContainer) {
         modEventBus.addListener(this::commonSetup);
         modEventBus.addListener(BrainInterfaceNetwork::register);
+        BrainInventoryMenu.register(modEventBus);
         modEventBus.addListener(org.ae2ts.ae2ts.equipment.gravity.GravityProbeNetwork::register);
         modEventBus.addListener(org.ae2ts.ae2ts.wormhole.WormholeNetwork::register);
         modEventBus.addListener(org.ae2ts.ae2ts.equipment.travel.TravelArmorNetwork::register);
@@ -397,6 +398,7 @@ public class Ae2ts {
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         modContainer.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
         modContainer.registerConfig(ModConfig.Type.SERVER, ServerConfig.SPEC);
+        modContainer.registerConfig(ModConfig.Type.SERVER, BrainInterfaceConfig.SPEC, BrainInterfaceConfig.FILE_NAME);
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {
@@ -433,6 +435,7 @@ public class Ae2ts {
     public static class ClientModEvents {
         @SubscribeEvent
         public static void onClientSetup(FMLClientSetupEvent event) {
+            BrainInterfaceConfig.prepareForFirstWorld();
             net.neoforged.fml.ModList.get().getModContainerById(MOD_ID).orElseThrow()
                     .registerExtensionPoint(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class,
                             net.neoforged.neoforge.client.gui.ConfigurationScreen::new);

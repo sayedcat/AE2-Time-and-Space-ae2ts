@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["TMT", "DID", "CBC"],
+  "key": {
+    "T": { "item": "ae2ts:time_processor" },
+    "M": { "item": "ae2ts:spacetime_inventory_management_terminal" },
+    "D": { "item": "ae2:drive" },
+    "I": { "item": "ae2:io_port" },
+    "C": { "item": "ae2:calculation_processor" },
+    "B": { "item": "ae2:storage_bus" }
+  },
+  "result": { "id": "ae2ts:me_sympathetic_unit", "count": 1 }
+}

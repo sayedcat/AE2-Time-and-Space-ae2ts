@@ -13,7 +13,9 @@ import java.util.*;
 
 /** Reads already-mounted inventories only. Never extracts, inserts, remounts or loads chunks. */
 public final class StorageGraphScan {
-    private record Source(IGridNode node,MEStorage inventory,BlockEntity host,BlockEntity target,AEItemKey icon,String id,String location){}
+    record Source(IGridNode node,MEStorage inventory,BlockEntity host,BlockEntity target,AEItemKey icon,String id,String location,int slot){}
+    private final Map<Integer,Source> cells=new HashMap<>();
+    Map<Integer,Source> cells(){return cells;}
     private final IGrid grid;
     private final List<Source> sources=new ArrayList<>();
     private final List<StorageGraph.Node> nodes=new ArrayList<>();
@@ -36,7 +38,7 @@ public final class StorageGraphScan {
                 for(int slot=0;slot<drive.getCellCount();slot++){
                     var inventory=drive.getCellInventory(slot);var item=drive.getCellItem(slot);
                     if(inventory==null||item==null||!provider.inventories().contains(inventory)||!seen.add(inventory))continue;
-                    add(new Source(node,inventory,host,host,AEItemKey.of(item),location+"/cell/"+slot,location+" #"+(slot+1)));
+                    add(new Source(node,inventory,host,host,AEItemKey.of(item),location+"/cell/"+slot,location+" #"+(slot+1),slot));
                 }
             }else{
                 BlockEntity target=host;
@@ -48,15 +50,15 @@ public final class StorageGraphScan {
                 if(icon==null)icon=AEItemKey.of(Items.CHEST);
                 int index=0;for(var inventory:provider.inventories())if(seen.add(inventory)){
                     String id=location+"/"+(owner instanceof AEBasePart part?part.getSide().getName():"block")+"/"+index++;
-                    add(new Source(node,inventory,host,target,icon,id,location));
+                    add(new Source(node,inventory,host,target,icon,id,location,-1));
                 }
             }
         }
         sources.sort(Comparator.comparing(Source::id));
     }
     private void add(Source source){if(sources.size()<StorageGraph.MAX_NODES)sources.add(source);else truncated=true;}
-    private static boolean present(BlockEntity be){return be!=null&&!be.isRemoved()&&be.getLevel()!=null&&be.getLevel().hasChunkAt(be.getBlockPos())&&be.getLevel().getBlockEntity(be.getBlockPos())==be;}
-    private Map<IGridNode,Set<MEStorage>> mounted(){
+    static boolean present(BlockEntity be){return be!=null&&!be.isRemoved()&&be.getLevel()!=null&&be.getLevel().hasChunkAt(be.getBlockPos())&&be.getLevel().getBlockEntity(be.getBlockPos())==be;}
+    static Map<IGridNode,Set<MEStorage>> mounted(IGrid grid){
         var result=new IdentityHashMap<IGridNode,Set<MEStorage>>();
         if(grid.getStorageService() instanceof TerminalStorageView table)for(var p:table.ae2ts$storageProviders()){
             var inventories=Collections.newSetFromMap(new IdentityHashMap<MEStorage,Boolean>());inventories.addAll(p.inventories());result.put(p.node(),inventories);
@@ -68,7 +70,7 @@ public final class StorageGraphScan {
     }
     public boolean step(){
         long deadline=System.nanoTime()+2_000_000;int entries=512,reads=4;
-        var mounted=mounted();
+        var mounted=mounted(grid);
         while(entries>0&&System.nanoTime()<deadline){
             if(contents==null){
                 if(cursor>=sources.size())return true;
@@ -76,6 +78,7 @@ public final class StorageGraphScan {
                 current=sources.get(cursor++);if(!valid(current,mounted))continue;
                 if(nodes.size()>=StorageGraph.MAX_NODES){truncated=true;return true;}
                 currentStorage=nodes.size();nodes.add(new StorageGraph.Node(current.id,current.icon,current.icon.getDisplayName().getString(),current.location,true));
+                if(current.slot>=0)cells.put(currentStorage,current);
                 var available=new KeyCounter();
                 try{current.inventory.getAvailableStacks(available);}catch(RuntimeException unsupported){truncated=true;}
                 contents=available.iterator();
@@ -97,7 +100,7 @@ public final class StorageGraphScan {
     }
     public StorageGraph result(){
         // Do not publish stale inventories removed while a large scan was in progress.
-        var mounted=mounted();
+        var mounted=mounted(grid);
         if(sources.stream().anyMatch(source->!valid(source,mounted)))return new StorageGraph(List.of(),List.of(),true,false);
         return new StorageGraph(nodes,links,true,truncated);
     }

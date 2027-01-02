@@ -3,12 +3,14 @@ package org.ae2ts.ae2ts.wormhole;
 import Item.ModItem;
 import appeng.core.definitions.AEItems;
 import io.netty.buffer.Unpooled;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -28,6 +30,183 @@ import org.ae2ts.ae2ts.entity.LargeDrop;
 @GameTestHolder("ae2ts")
 @PrefixGameTestTemplate(false)
 public final class WormholeGameTests {
+    @GameTest(template="empty")
+    public static void restoreWormholes(GameTestHelper h) {
+        var world=h.getLevel();
+        var data=new WormholeData();
+        var owner=UUID.randomUUID();
+        var pos=new BlockPos(48015,150,-48001);
+        var a=GlobalPos.of(Level.OVERWORLD,pos);
+        var b=GlobalPos.of(Level.NETHER,pos);
+        var pair=data.place(owner,data.place(owner,null,a),b);
+        var open=data.place(owner,null,GlobalPos.of(Level.OVERWORLD,pos.east(32)));
+        var saved=data.save(new CompoundTag(),world.registryAccess());
+        var entries=saved.getList("Links",Tag.TAG_COMPOUND);
+        var valid=entries.getCompound(0).contains("B") ? entries.getCompound(0) : entries.getCompound(1);
+        var broken=valid.copy();
+        broken.putUUID("Id",UUID.randomUUID());
+        broken.putLong("APos",pos.south(16).asLong());
+        broken.remove("BPos");
+        entries.add(broken);
+        var missing=broken.copy();
+        missing.putUUID("Id",UUID.randomUUID());
+        missing.remove("B");
+        missing.remove("A");
+        entries.add(missing);
+        var conflict=valid.copy();
+        conflict.putUUID("Id",UUID.randomUUID());
+        conflict.putLong("APos",pos.north(16).asLong());
+        entries.add(conflict);
+        var overlap=valid.copy();
+        overlap.putUUID("Id",UUID.randomUUID());
+        overlap.putLong("APos",pos.west(12).asLong());
+        overlap.putString("B","minecraft:overworld");
+        overlap.putLong("BPos",pos.west(10).asLong());
+        entries.add(overlap);
+        entries.add(valid.copy());
+        var restored=WormholeData.load(saved,world.registryAccess());
+        h.assertTrue(pair.equals(restored.find(pair.id())) && open.equals(restored.find(open.id()))
+                && restored.save(new CompoundTag(),world.registryAccess()).getList("Links",Tag.TAG_COMPOUND).size()==2,
+                "keep valid cross-dimensional and pending records only");
+        h.assertTrue(restored.nearby(b.dimension(),pos.getCenter(),1).size()==1
+                && restored.nearby(a.dimension(),pos.getCenter(),1).getFirst().to().equals(b),
+                "no conflicting endpoints in either index");
+        h.assertTrue(world.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4)==null,
+                "rebuilding the index does not force terrain loads");
+        restored.remove(pair);
+        h.assertTrue(!restored.overlaps(a) && !restored.overlaps(b) && restored.overlaps(open.first()),
+                "removal after recovery affects only the correct link");
+        h.succeed();
+    }
+
+    @GameTest(template="empty",batch="cold_wormhole",timeoutTicks=120)
+    public static void coldExit(GameTestHelper h) {
+        var world=h.getLevel();
+        var p=GameTestPlayers.create(h);
+        var retreat=GameTestPlayers.create(h);
+        var data=new WormholeData();
+        var a=h.absolutePos(new BlockPos(2,40,3));
+        var b=new BlockPos(32015,170,-32001);
+        floor(world,a);
+        var source=GlobalPos.of(world.dimension(),a.above(2));
+        var dest=GlobalPos.of(world.dimension(),b.above(2));
+        var link=data.place(p.getUUID(),data.place(p.getUUID(),null,source),dest);
+        var from=a.getBottomCenter().add(0,1,-2.5);
+        var back=from.add(.7,0,1.4);
+        p.setPos(from);
+        retreat.setPos(from.add(.7,0,0));
+        data.travel.update(p.server,data);
+        p.setPos(from.add(0,0,5));
+        retreat.setPos(back);
+        data.travel.update(p.server,data);
+        h.assertTrue(p.getX()==from.x && world.getChunkSource().getChunkNow(b.getX()>>4,b.getZ()>>4)==null,
+                "fast sweep waits without synchronously loading an exit");
+        retreat.setPos(back.add(0,0,-.12));
+        data.travel.update(p.server,data);
+        // Control the tick at which the test world supplies an intact landing. GameTestServer
+        // runs ticks without sleeping, so terrain generation speed is tested independently below.
+        h.runAfterDelay(2,()->{
+            try {
+                floor(world,b);
+                data.travel.update(p.server,data);
+                h.assertTrue(Math.abs(p.getX()-b.getX()-.5)<.001 && p.getZ()>b.getZ()+.5,
+                        "a full sweep survives cold loading at a four-chunk corner");
+                h.assertTrue(Math.abs(retreat.getX()-back.x)<.001,"backing up inside cancels a waiting transfer");
+                data.travel.update(p.server,data);
+                h.assertTrue(p.getX()>32000,"no duplicate transfer on next update");
+                h.succeed();
+            } finally {
+                data.remove(link);
+                p.server.getPlayerList().remove(p);
+                p.server.getPlayerList().remove(retreat);
+            }
+        });
+    }
+
+    @GameTest(template="empty",batch="wormhole_wait",timeoutTicks=150)
+    public static void boundedCrossingWait(GameTestHelper h) {
+        var world=h.getLevel();
+        var p=GameTestPlayers.create(h);
+        var fast=GameTestPlayers.create(h);
+        var data=new WormholeData();
+        var a=h.absolutePos(new BlockPos(2,64,3));
+        var b=new BlockPos(24015,170,24015);
+        floor(world,a);
+        var first=data.place(p.getUUID(),null,GlobalPos.of(world.dimension(),a.above(2)));
+        var link=data.place(p.getUUID(),first,GlobalPos.of(world.dimension(),b.above(2)));
+        var from=a.getBottomCenter().add(0,1,-2.5);
+        var inside=from.add(.5,0,1.5);
+        var past=from.add(0,0,5);
+        // Replay the same pending movements with the landing supplied at two different times.
+        var late=new WormholeTravel();
+        p.setPos(from.add(.5,0,0));
+        fast.setPos(from);
+        data.travel.update(p.server,data);
+        late.update(p.server,data);
+        p.setPos(inside);
+        fast.setPos(past);
+        data.travel.update(p.server,data);
+        late.update(p.server,data);
+        h.runAfterDelay(50,()->{
+            floor(world,b);
+            p.setPos(inside);
+            fast.setPos(past);
+            data.travel.update(p.server,data);
+            h.assertTrue(Math.abs(p.getX()-b.getX()-1)<.001 && Math.abs(fast.getX()-past.x)<.001,
+                    "after 50 ticks only the player still in the entrance travels");
+        });
+        h.runAfterDelay(102,()->{
+            try {
+                floor(world,b);
+                p.setPos(inside);
+                fast.setPos(past);
+                late.update(p.server,data);
+                h.assertTrue(Math.abs(p.getX()-inside.x)<.001 && Math.abs(fast.getX()-past.x)<.001,
+                        "expired transfers never fire even if an exit is now safe");
+                h.succeed();
+            } finally {
+                data.remove(link);
+                p.server.getPlayerList().remove(p);
+                p.server.getPlayerList().remove(fast);
+            }
+        });
+    }
+
+    @GameTest(template="empty",batch="wormhole_tickets",timeoutTicks=1500)
+    public static void warmExitWithoutForcedLoads(GameTestHelper h) {
+        var world=h.getLevel();
+        var p=GameTestPlayers.create(h);
+        var data=WormholeData.get(p.server);
+        var a=h.absolutePos(new BlockPos(2,52,3));
+        var b=new BlockPos(-16001,170,16015);
+        floor(world,a);
+        var source=GlobalPos.of(world.dimension(),a.above(2));
+        var dest=GlobalPos.of(world.dimension(),b.above(2));
+        var link=data.place(p.getUUID(),data.place(p.getUUID(),null,source),dest);
+        var from=a.getBottomCenter().add(0,1,-2.5);
+        p.setPos(from);
+        data.travel.update(p.server,data);
+        h.assertTrue(world.getChunkSource().getChunkNow(b.getX()>>4,b.getZ()>>4)==null,
+                "new connection does not synchronously generate a distant chunk");
+        int start=p.server.getTickCount();
+        long started=System.nanoTime();
+        h.onEachTick(()->{
+            if (WormholeView.capture(world,dest)==null) return;
+            try {
+                com.mojang.logging.LogUtils.getLogger().info("Wormhole 3x3 exit chunks ready after {} test ticks ({} ms)",
+                        p.server.getTickCount()-start,(System.nanoTime()-started)/1_000_000);
+                floor(world,b);
+                p.setPos(from.add(0,0,5));
+                data.travel.update(p.server,data);
+                h.assertTrue(Math.abs(p.getX()-b.getX()-.5)<.001,"ticket warmed an actual corner exit for a fast crossing");
+                h.succeed();
+            } finally {
+                data.remove(link);
+                p.server.getPlayerList().remove(p);
+            }
+        });
+    }
+
     @GameTest(template="empty", timeoutTicks=150)
     public static void singularityToss(GameTestHelper h) {
         var world=h.getLevel();
@@ -229,6 +408,16 @@ public final class WormholeGameTests {
             place(p,b);
             h.assertTrue(data.nearby(world.dimension(),b.above(2).getCenter(),1).isEmpty(),"overlap/obstruction rejection");
             world.removeBlock(b.above(2),false);
+            world.setBlock(a.above(2),Blocks.GLASS.defaultBlockState(),2);
+            place(p,b);
+            h.assertTrue(first.getFirst().link().equals(data.find(first.getFirst().link().id())),
+                    "first end blocked after placement stays pending");
+            world.removeBlock(a.above(2),false);
+            world.removeBlock(a,false);
+            place(p,b);
+            h.assertTrue(data.nearby(world.dimension(),b.above(2).getCenter(),1).isEmpty(),
+                    "missing support under original end prevents pairing");
+            world.setBlock(a,Blocks.STONE.defaultBlockState(),2);
             place(p,b);
             var ga=GlobalPos.of(world.dimension(),a.above(2));
             var gb=GlobalPos.of(world.dimension(),b.above(2));
@@ -238,13 +427,16 @@ public final class WormholeGameTests {
             for (int dx=-1;dx<=1;dx++) for (int dz=-1;dz<=1;dz++) world.getChunk((b.getX()>>4)+dx,(b.getZ()>>4)+dz);
             var snap=WormholeView.capture(world,gb);
             h.assertTrue(snap!=null,"remote chunks ready");
+            h.assertTrue(WormholeView.capture(world,gb,snap)==snap,"unchanged terrain reuses the published snapshot");
             var buf=new RegistryFriendlyByteBuf(Unpooled.buffer(),world.registryAccess());
             try {
                 WormholeView.CODEC.encode(buf,snap);
                 h.assertTrue(snap.sameAs(WormholeView.CODEC.decode(buf)) && !buf.isReadable(),"terrain payload roundtrip");
             } finally {buf.release();}
             world.setBlock(b.south(3).above(),Blocks.DIAMOND_BLOCK.defaultBlockState(),2);
-            h.assertTrue(!snap.sameAs(WormholeView.capture(world,gb)),"destination edits detected");
+            var edited=WormholeView.capture(world,gb,snap);
+            h.assertTrue(!snap.sameAs(edited) && edited.getBlockState(b.south(3).above()).is(Blocks.DIAMOND_BLOCK)
+                    && snap.getBlockState(b.south(3).above()).isAir(),"edits produce a new frame without mutating the old one");
             var from=a.getBottomCenter().add(.2,1,-1.7);
             p.setPos(from);p.setYRot(37);p.setXRot(8);
             data.travel.update(p.server,data);

@@ -4,16 +4,56 @@ import java.util.*;
 import appeng.api.AECapabilities;
 import appeng.api.networking.*;
 import appeng.core.definitions.AEBlocks;
+import appeng.core.definitions.AEItems;
+import appeng.core.definitions.AEParts;
+import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.core.*;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.*;
 import org.ae2ts.ae2ts.neural.*;
+import org.ae2ts.ae2ts.terminal.SpacetimeInventoryTerminalRegistration;
 
 @GameTestHolder("ae2ts") @PrefixGameTestTemplate(false)
 public final class SympatheticUnitGameTests {
     private static final BlockPos POS=new BlockPos(3,4,3);
+    @GameTest(template="empty",batch="neural_recipe")
+    public static void workbenchRecipe(GameTestHelper h) {
+        var level=h.getLevel();
+        var recipes=level.getRecipeManager();
+        var id=ResourceLocation.parse("ae2ts:me_sympathetic_unit");
+        var terminal=new ItemStack(SpacetimeInventoryTerminalRegistration.ITEM.get());
+        var grid=new ArrayList<>(List.of(
+                new ItemStack(Item.ModItem.TIME_PROCESSOR.get()),terminal,new ItemStack(Item.ModItem.TIME_PROCESSOR.get()),
+                AEBlocks.DRIVE.stack(),AEBlocks.IO_PORT.stack(),AEBlocks.DRIVE.stack(),
+                AEItems.CALCULATION_PROCESSOR.stack(),AEParts.STORAGE_BUS.stack(),AEItems.CALCULATION_PROCESSOR.stack()));
+        var input=CraftingInput.of(3,3,grid);
+        var matches=recipes.getRecipesFor(RecipeType.CRAFTING,input,level);
+        h.assertTrue(matches.size()==1 && matches.getFirst().id().equals(id),"Unique sympathetic unit recipe");
+        var result=matches.getFirst().value().assemble(input,level.registryAccess());
+        h.assertTrue(result.is(SympatheticRegistration.ITEM.get()) && result.getCount()==1,"Craft one unit");
+        for (int i=0;i<9;i++) {
+            var original=grid.set(i,ItemStack.EMPTY);
+            h.assertTrue(!matches.getFirst().value().matches(CraftingInput.of(3,3,grid),level),"Required slot "+i);
+            grid.set(i,original);
+        }
+        var player=GameTestPlayers.create(h);
+        try {
+            h.assertTrue(!player.getRecipeBook().contains(id),"Not unlocked on first login");
+            player.getInventory().setItem(0,terminal);
+            CriteriaTriggers.INVENTORY_CHANGED.trigger(player,player.getInventory(),terminal);
+            h.assertTrue(player.getRecipeBook().contains(id),"Inventory terminal unlocks the recipe");
+        } finally {
+            player.server.getPlayerList().remove(player);
+        }
+        h.succeed();
+    }
+
     @GameTest(template="empty",batch="neural_north",timeoutTicks=250) public static void eightNorth(GameTestHelper h){channels(h,Direction.NORTH);}
     @GameTest(template="empty",batch="neural_south",timeoutTicks=250) public static void eightSouth(GameTestHelper h){channels(h,Direction.SOUTH);}
     @GameTest(template="empty",batch="neural_west",timeoutTicks=250) public static void eightWest(GameTestHelper h){channels(h,Direction.WEST);}

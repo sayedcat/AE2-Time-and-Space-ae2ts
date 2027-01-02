@@ -1,0 +1,17 @@
+{
+  "$schema": "../schema.json",
+  "includes": ["base_terminal.json"],
+  "slots": {
+    "PLAYER_INVENTORY": { "left": 8, "top": 84, "grid": "BREAK_AFTER_9COLS" },
+    "PLAYER_HOTBAR": { "left": 8, "top": 142, "grid": "HORIZONTAL" },
+    "CRAFTING_GRID": { "left": 96, "top": 19, "grid": "BREAK_AFTER_3COLS" },
+    "CRAFTING_RESULT": { "left": 161, "top": 37 }
+  },
+  "widgets": {
+    "clearCraftingGrid": { "left": 151, "top": 62 },
+    "clearToPlayerInv": { "left": 162, "top": 62 },
+    "scrollbar": { "left": 350, "top": 18 },
+    "search": { "left": 233, "top": 4, "width": 112, "height": 12 },
+    "craftingStatus": { "left": 347, "top": -4, "width": 20, "height": 20 }
+  }
+}

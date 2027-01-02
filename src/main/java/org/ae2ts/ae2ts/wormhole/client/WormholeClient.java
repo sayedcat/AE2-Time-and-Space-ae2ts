@@ -42,12 +42,16 @@ public final class WormholeClient {
         if (mc.player==null || mc.level==null) return;
         if (t.begin()) {
             if (mc.level.dimension()!=t.from().dimension()) return;
+            if (arriving!=null) {
+                arriving=null;
+                prune();
+            }
             movement=mc.player.getDeltaMovement();
             transition=t;
             deadline=System.nanoTime()+5_000_000_000L;
             return;
         }
-        if (transition==null || !transition.to().equals(t.to())) return;
+        if (transition==null || !transition.from().equals(t.from()) || !transition.to().equals(t.to())) return;
         transition=null;
         if (mc.level.dimension()!=t.to().dimension()) return;
         mc.player.setDeltaMovement(movement);

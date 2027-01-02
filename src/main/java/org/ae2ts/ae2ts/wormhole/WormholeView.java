@@ -58,6 +58,10 @@ public record WormholeView(GlobalPos at, ResourceLocation biome, int daylight, i
     }
 
     static WormholeView capture(ServerLevel level, GlobalPos at) {
+        return capture(level, at, null);
+    }
+
+    static WormholeView capture(ServerLevel level, GlobalPos at, WormholeView previous) {
         var center = at.pos();
         int x0 = center.getX()-R, z0 = center.getZ()-R;
         LevelChunk[][] chunks = new LevelChunk[3][3];
@@ -67,7 +71,10 @@ public record WormholeView(GlobalPos at, ResourceLocation biome, int daylight, i
             chunks[x][z]=chunk;
         }
         var pos = new BlockPos.MutableBlockPos();
-        var cells = new int[COUNT];
+        // Published arrays may still be encoded on the network thread. Copy only
+        // on the first change, keeping unchanged frames allocation-free for the grid.
+        if (previous != null && !previous.at.equals(at)) previous = null;
+        var cells = previous == null ? new int[COUNT] : previous.cells;
         int dark=level.getSkyDarken(), i=0;
         var light=level.getLightEngine();
         for (int y=center.getY()-R;y<=center.getY()+R;y++) {
@@ -77,12 +84,20 @@ public record WormholeView(GlobalPos at, ResourceLocation biome, int daylight, i
                     pos.set(x,y,z);
                     var state=chunks[(x>>4)-(x0>>4)][(z>>4)-(z0>>4)].getBlockState(pos);
                     int id=state.isAir()?0:Block.getId(state);
-                    cells[i++]=(id<<4) | light.getRawBrightness(pos,dark);
+                    int value=(id<<4) | light.getRawBrightness(pos,dark);
+                    if (cells[i] != value) {
+                        if (previous != null && cells == previous.cells) cells=cells.clone();
+                        cells[i]=value;
+                    }
+                    i++;
                 }
             }
         }
         var biome=level.getBiome(center).unwrapKey().orElseThrow().location();
-        return new WormholeView(at,biome,level.dimensionType().hasSkyLight()?15-dark:0,cells);
+        int daylight=level.dimensionType().hasSkyLight()?15-dark:0;
+        if (previous!=null && cells==previous.cells && daylight==previous.daylight && biome.equals(previous.biome))
+            return previous;
+        return new WormholeView(at,biome,daylight,cells);
     }
 
     boolean sameAs(WormholeView old) {

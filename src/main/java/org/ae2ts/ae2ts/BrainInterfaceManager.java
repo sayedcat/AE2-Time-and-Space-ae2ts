@@ -53,6 +53,7 @@ public final class BrainInterfaceManager {
         RuntimeCpu cpu = new RuntimeCpu(player, installed);
         LIVE.put(player.getUUID(), cpu);
         cpu.refresh(); cpu.save();
+        BrainInterfaceNetwork.sync(player);
     }
 
     public static void uninstall(ServerPlayer player) {
@@ -73,6 +74,7 @@ public final class BrainInterfaceManager {
         if (cpu != null) cpu.detach();
         LIVE.remove(player.getUUID());
         player.getPersistentData().remove(IMPLANT);
+        BrainInterfaceNetwork.sync(player);
         player.getInventory().setChanged();
         message(player, "removed");
     }
@@ -123,7 +125,53 @@ public final class BrainInterfaceManager {
     }
 
     @SubscribeEvent public static void login(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) restore(player);
+        if (event.getEntity() instanceof ServerPlayer player) {
+            restore(player);
+            BrainInterfaceNetwork.sync(player);
+        }
+    }
+
+    @SubscribeEvent public static void respawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) BrainInterfaceNetwork.sync(player);
+    }
+
+    static ItemStack installedStack(ServerPlayer player) {
+        if (!hasImplant(player)) return ItemStack.EMPTY;
+        var cpu = LIVE.get(player.getUUID());
+        if (cpu == null || cpu.player != player) {
+            restore(player);
+            cpu = LIVE.get(player.getUUID());
+        }
+        return cpu == null ? ItemStack.EMPTY : cpu.stack;
+    }
+
+    static void saveInstalledStack(ServerPlayer player, ItemStack stack) {
+        if (!stack.isEmpty() && installedStack(player) == stack) LIVE.get(player.getUUID()).saveStack();
+    }
+
+    // Keep a single live matrix even while switching between the terminal, its submenus and compact mode.
+    static appeng.util.inv.AppEngInternalInventory craftingMatrix(ServerPlayer player, ItemStack stack) {
+        var cpu = LIVE.get(player.getUUID());
+        if (cpu == null || cpu.player != player || cpu.stack != stack)
+            throw new IllegalStateException("Brain interface is no longer installed");
+        if (cpu.matrix == null) {
+            cpu.matrix = new appeng.util.inv.AppEngInternalInventory(new appeng.util.inv.InternalInventoryHost() {
+                @Override public boolean isClientSide() { return false; }
+                @Override public void saveChangedInventory(appeng.util.inv.AppEngInternalInventory inv) {
+                    cpu.matrixDirty = true;
+                }
+            }, 9);
+            cpu.matrix.fromItemContainerContents(stack.getOrDefault(appeng.api.ids.AEComponents.CRAFTING_INV,
+                    net.minecraft.world.item.component.ItemContainerContents.EMPTY));
+        }
+        return cpu.matrix;
+    }
+
+    static IGridNode terminalNode(ServerPlayer player, ItemStack stack) {
+        if (!player.isAlive() || player.isSpectator() || installedStack(player) != stack) return null;
+        var ap = accessPoint(player, stack);
+        var node = ap == null || !ap.isActive() ? null : ap.getActionableNode();
+        return node != null && node.isActive() ? node : null;
     }
 
     @SubscribeEvent public static void beforeTick(ServerTickEvent.Pre event) {
@@ -168,6 +216,8 @@ public final class BrainInterfaceManager {
         private IGridNode node;
         private ServerLevel level;
         private boolean loaded;
+        private appeng.util.inv.AppEngInternalInventory matrix;
+        private boolean matrixDirty;
         private long damageBytes,damageTicks;
         public long damageBytes(){return damageBytes;}
         public boolean damageBusy(){return damageTicks>0;}
@@ -225,7 +275,16 @@ public final class BrainInterfaceManager {
             grid = null; node = null;
         }
 
+        private void saveStack() {
+            if (matrixDirty) {
+                stack.set(appeng.api.ids.AEComponents.CRAFTING_INV, matrix.toItemContainerContents());
+                matrixDirty = false;
+            }
+            player.getPersistentData().getCompound(IMPLANT).put("Stack", stack.save(player.registryAccess()));
+        }
+
         public void save() {
+            if (matrixDirty && hasImplant(player)) saveStack();
             if (!loaded || !hasImplant(player)) return;
             CompoundTag data = new CompoundTag();
             cluster.writeToNBT(data, player.registryAccess());
