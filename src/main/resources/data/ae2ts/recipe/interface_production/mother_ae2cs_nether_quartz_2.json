@@ -1,0 +1,14 @@
+{
+  "type": "ae2ts:interface_production",
+  "tier": 2,
+  "time_mb": 1000000,
+  "amount": 5000000,
+  "kind": "mother",
+  "form": "part",
+  "targets": ["ae2cs:nether_quartz_budding_rock"],
+  "results": ["minecraft:quartz"],
+  "neoforge:conditions": [
+    { "type": "neoforge:item_exists", "item": "ae2cs:nether_quartz_budding_rock" },
+    { "type": "neoforge:item_exists", "item": "minecraft:quartz" }
+  ]
+}

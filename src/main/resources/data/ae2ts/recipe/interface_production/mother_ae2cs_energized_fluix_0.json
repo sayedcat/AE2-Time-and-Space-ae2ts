@@ -1,0 +1,14 @@
+{
+  "type": "ae2ts:interface_production",
+  "tier": 0,
+  "time_mb": 30000,
+  "amount": 1000,
+  "kind": "mother",
+  "form": "part",
+  "targets": ["ae2cs:energized_fluix_budding_rock"],
+  "results": ["neoecoae:energized_fluix_crystal"],
+  "neoforge:conditions": [
+    { "type": "neoforge:item_exists", "item": "ae2cs:energized_fluix_budding_rock" },
+    { "type": "neoforge:item_exists", "item": "neoecoae:energized_fluix_crystal" }
+  ]
+}

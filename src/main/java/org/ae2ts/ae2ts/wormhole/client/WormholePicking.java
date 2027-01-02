@@ -53,6 +53,7 @@ public final class WormholePicking {
                 var pos=hit.getBlockPos().immutable();
                 var state=view.getBlockState(pos);
                 var shape=state.getShape(view,pos,CollisionContext.of(player));
+                if (view instanceof org.ae2ts.ae2ts.wormhole.WormholeView snapshot) shape=snapshot.outline(pos,shape);
                 var bounds=shape.isEmpty()?new AABB(pos):shape.bounds().move(pos);
                 return new Pick(front,pos,Block.getId(state),bounds);
             }

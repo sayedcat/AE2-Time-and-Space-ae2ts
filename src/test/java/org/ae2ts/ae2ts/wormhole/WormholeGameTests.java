@@ -30,6 +30,67 @@ import org.ae2ts.ae2ts.entity.LargeDrop;
 @GameTestHolder("ae2ts")
 @PrefixGameTestTemplate(false)
 public final class WormholeGameTests {
+    @GameTest(template="empty",batch="wormholeGraphics",timeoutTicks=160)
+    public static void cableAndFenceSnapshot(GameTestHelper h) {
+        var world=h.getLevel();
+        var center=h.absolutePos(new BlockPos(2,18,4));
+        var dest=GlobalPos.of(world.dimension(),center);
+        for (int x=-1;x<=1;x++) for(int z=-1;z<=1;z++)
+            world.getChunk((center.getX()>>4)+x,(center.getZ()>>4)+z);
+        var cable=center.south(3);
+        var item=appeng.core.definitions.AEParts.GLASS_CABLE.item(appeng.api.util.AEColor.PINK);
+        for (int x=-1;x<=1;x++) appeng.api.parts.PartHelper.setPart(world,cable.offset(x,0,0),null,null,item);
+        var fence=center.north(3);
+        for (int x=-1;x<=1;x++) world.setBlockAndUpdate(fence.offset(x,0,0),Blocks.OAK_FENCE.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.FenceBlock.WEST,x>-1)
+                .setValue(net.minecraft.world.level.block.FenceBlock.EAST,x<1));
+        world.setBlockAndUpdate(center.east(3),Blocks.SEA_LANTERN.defaultBlockState());
+        h.runAfterDelay(28,()->{
+            var view=WormholeView.capture(world,dest);
+            h.assertTrue(view!=null && view.cables().size()==3,"All three cable cores captured");
+            var buf=new RegistryFriendlyByteBuf(Unpooled.buffer(),world.registryAccess());
+            WormholeView sample;
+            try {
+                WormholeView.CODEC.encode(buf,view);
+                sample=WormholeView.CODEC.decode(buf);
+                h.assertTrue(!buf.isReadable() && view.sameAs(sample),"Cable and lighting payload roundtrips");
+            } finally {buf.release();}
+            var pos=cable.getCenter();
+            var front=pos.add(0,0,-1);
+            var ray=new WormholeLens.Ray(null,0,front,new Vec3(0,0,1),2);
+            var player=GameTestPlayers.create(h);
+            var hit=ray.pick(sample,player);
+            h.assertTrue(hit!=null && hit.getBlockPos().equals(cable) && Math.abs(hit.getLocation().z-pos.z+.125)<.001,
+                    "Glass cable has a quarter-block diameter in snapshots");
+            h.assertTrue(new WormholeLens.Ray(null,0,front.add(0,.3,0),ray.direction(),2).pick(sample,player)==null,
+                    "Above the cable remains empty");
+            int size=WormholeView.SIZE, mid=view.cells().length/2;
+            int bits=sample.cables().get(mid+3*size);
+            h.assertTrue(WormholeCable.color(bits)==appeng.api.util.AEColor.PINK
+                    && WormholeCable.branch(bits,Direction.EAST)==appeng.api.util.AECableType.GLASS
+                    && WormholeCable.branch(bits,Direction.WEST)==appeng.api.util.AECableType.GLASS,
+                    "Cable dye and actual grid connections preserved");
+            var rails=sample.getBlockState(fence);
+            h.assertTrue(rails.getValue(net.minecraft.world.level.block.FenceBlock.WEST)
+                    && rails.getValue(net.minecraft.world.level.block.FenceBlock.EAST),"Fence rail connections retained");
+            int light=sample.cells()[mid+3];
+            h.assertTrue(((light>>>4)&15)==15 && (light&15)==world.getBrightness(net.minecraft.world.level.LightLayer.SKY,center.east(3)),
+                    "Block emission and sky stored independently");
+            world.removeBlock(cable.east(),false);
+            h.runAfterDelay(6,()->{
+                var edited=WormholeView.capture(world,dest,view);
+                h.assertTrue(edited!=view && WormholeCable.branch(edited.cables().get(mid+3*size),Direction.EAST)
+                        ==appeng.api.util.AECableType.NONE && view.cables().get(mid+3*size)==bits,"Reconnect without mutating sent views");
+                for (int x=-1;x<=1;x++) {
+                    world.removeBlock(cable.offset(x,0,0),false);
+                    world.removeBlock(fence.offset(x,0,0),false);
+                }
+                world.removeBlock(center.east(3),false);
+                h.succeed();
+            });
+        });
+    }
+
     @GameTest(template="empty")
     public static void restoreWormholes(GameTestHelper h) {
         var world=h.getLevel();
@@ -306,6 +367,10 @@ public final class WormholeGameTests {
                         "walking view follows the exit chord before transfer");
                 var atSurface=WormholeLens.camera(new Vec3(-side,-.12,half),forward);
                 h.assertTrue(atSurface.distanceTo(new Vec3(side,.12,half))<1e-6,"exact off-center surface alignment");
+                for (int sign : new int[]{-1,1}) {
+                    var vertical=WormholeLens.camera(new Vec3(-side,sign*half,-.12),new Vec3(0,sign,0));
+                    h.assertTrue(vertical.distanceTo(new Vec3(side,sign*half,.12))<1e-6,"vertical approach retains lateral offset");
+                }
             }
             floor(world,a);floor(world,b);
             for(int dx=-1;dx<=1;dx++) for(int dz=-1;dz<=1;dz++) world.getChunk((b.getX()>>4)+dx,(b.getZ()>>4)+dz);

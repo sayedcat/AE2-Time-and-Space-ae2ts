@@ -20,14 +20,60 @@ import org.ae2ts.ae2ts.substance.TimeKey;
 @GameTestHolder("ae2ts") @PrefixGameTestTemplate(false)
 public final class MotherCompatGameTests {
  private record Pair(Block block,AEItemKey item){}
+ private static final Map<String,String> CRYSTAL_SCIENCE = Map.of(
+     "nether_quartz", "minecraft:quartz",
+     "charged_certus_quartz", "ae2:charged_certus_quartz_crystal",
+     "energized_fluix", "neoecoae:energized_fluix_crystal",
+     "fluix", "ae2:fluix_crystal",
+     "ender_quartz", "ae2cs:ender_quartz",
+     "quantum", "ae2cs:quantum_crystal",
+     "redstone", "appflux:redstone_crystal",
+     "resonating", "ae2cs:resonating_crystal",
+     "link", "ae2cs:link_crystal",
+     "meteor", "ae2cs:meteor_crystal");
+
+ private static List<Pair> crystalSciencePairs(GameTestHelper h) {
+  var pairs = new ArrayList<Pair>();
+  if (!net.neoforged.fml.ModList.get().isLoaded("ae2cs")) return pairs;
+  CRYSTAL_SCIENCE.forEach((name, output) -> {
+   var id = ResourceLocation.parse("ae2cs:" + name + "_budding_rock");
+   var product = ResourceLocation.parse(output);
+   if ((name.equals("redstone") || name.equals("energized_fluix"))
+       && !net.neoforged.fml.ModList.get().isLoaded(product.getNamespace())) return;
+   h.assertTrue(BuiltInRegistries.BLOCK.containsKey(id), "Missing Crystal Science mother " + id);
+   h.assertTrue(BuiltInRegistries.ITEM.containsKey(product), "Missing cluster product " + product);
+   pairs.add(new Pair(BuiltInRegistries.BLOCK.get(id), AEItemKey.of(BuiltInRegistries.ITEM.get(product))));
+  });
+  return pairs;
+ }
+
+ @GameTest(template="empty",batch="motherMappings")
+ public static void crystalScienceRecipesFollowInstalledProducts(GameTestHelper h) {
+  var expected = crystalSciencePairs(h);
+  var recipes = InterfaceProductionRecipes.all(h.getLevel()).stream()
+      .filter(holder -> holder.id().getNamespace().equals("ae2ts")
+          && holder.id().getPath().startsWith("interface_production/mother_ae2cs_"))
+      .map(holder -> holder.value()).toList();
+  h.assertTrue(recipes.size() == expected.size() * 3, "Unexpected Crystal Science recipe count " + recipes.size());
+  for (var pair : expected) {
+   var matches = recipes.stream().filter(r -> r.target(pair.block().defaultBlockState())).toList();
+   h.assertTrue(matches.size() == 3 && matches.stream().map(InterfaceProductionRecipe::tier).distinct().count() == 3
+       && matches.stream().allMatch(r -> r.kind().equals("mother") && r.form().equals("part")
+           && r.interval() == 10 && r.markerPerItem() == 0 && r.products(List.of()).equals(List.of(pair.item()))),
+       "Expected three production tiers and a single matching JEI output for " + pair.block());
+  }
+  h.succeed();
+ }
+
  private static List<Pair> pairs(GameTestHelper h){
-  var list=new ArrayList<Pair>();
+  var list=crystalSciencePairs(h);
   String[][] groups={
    {"data_energistics","data_dust","budding_data_crystal_1","budding_data_crystal_2","budding_data_crystal_3","budding_data_crystal_4"},
    {"molecularmanipulator","star_marrow_crystal","flawless_star_marrow_parent_rock","flawed_star_marrow_parent_rock","damaged_star_marrow_parent_rock","heavily_damaged_star_marrow_parent_rock"},
    {"extendedae","entro_crystal","entro_budding_fully","entro_budding_mostly","entro_budding_half","entro_budding_hardly"},
    {"extendedae_plus","lattra_crystal","lattra_budding_fully","lattra_budding_mostly","lattra_budding_half","lattra_budding_hardly"},
    {"neoecoae","energized_crystal","flawless_budding_energized_crystal","flawed_budding_energized_crystal","chipped_budding_energized_crystal","damaged_budding_energized_crystal"},
+   {"neoecoprototype","grette_crystal","flawless_budding_grette","flawed_budding_grette","chipped_budding_grette","damaged_budding_grette"},
    {"ae2lt","overload_crystal","flawless_budding_overload_crystal","flawed_budding_overload_crystal","cracked_budding_overload_crystal","damaged_budding_overload_crystal"},
    {"ae2_gvt","paradox_crystal","almost_flawless_budding_paradox","flawed_budding_paradox","chipped_budding_paradox","damaged_budding_paradox"},
    {"ae2_gvt","gravity_crystal","black_hole"},
@@ -43,6 +89,15 @@ public final class MotherCompatGameTests {
  private static void atBoundary(GameTestHelper h,Runnable action){long delay=Math.floorMod(-h.getLevel().getGameTime(),10);h.runAfterDelay(delay==0?10:delay,action);}
  @GameTest(template="empty",batch="motherMappings") public static void realRegistryMappingsAndUnsupportedBlocks(GameTestHelper h){
   for(var pair:pairs(h))h.assertTrue(pair.item().equals(TimePartAttachedProduction.motherProduct(h.getLevel(),pair.block().defaultBlockState())),"Exact registered mother output "+BuiltInRegistries.BLOCK.getKey(pair.block()));
+  var grette = InterfaceProductionRecipes.all(h.getLevel()).stream()
+      .filter(r -> r.id().toString().startsWith("ae2ts:interface_production/mother_neoecoprototype_"))
+      .map(r -> r.value()).toList();
+  boolean ecp = net.neoforged.fml.ModList.get().isLoaded("neoecoprototype");
+  h.assertTrue(grette.size() == (ecp ? 3 : 0), "Grette recipes follow ECP availability");
+  for (var recipe : grette) {
+   h.assertTrue(recipe.targets().size() == 4 && recipe.form().equals("part") && recipe.interval() == 10
+       && recipe.results().equals(List.of("neoecoprototype:grette_crystal")), "Four Grette mothers yield only crystals");
+  }
   if(net.neoforged.fml.ModList.get().isLoaded("data_energistics"))h.assertTrue(TimePartAttachedProduction.motherProduct(h.getLevel(),BuiltInRegistries.BLOCK.get(ResourceLocation.parse("data_energistics:budding_data_crystal_0")).defaultBlockState())==null,"Inactive data mother excluded");
   for(var block:List.of(Blocks.STONE,Blocks.DIAMOND_BLOCK,Blocks.AMETHYST_BLOCK))h.assertTrue(TimePartAttachedProduction.motherProduct(h.getLevel(),block.defaultBlockState())==null,"Ordinary named crystal/mineral blocks never guessed");h.succeed();
  }
@@ -80,6 +135,52 @@ public final class MotherCompatGameTests {
      initial+=20;
     }
    }finally{l.getServer().getWorldData().overworldData().setGameTime(original);l.removeBlock(target,false);}
+   h.succeed();
+  }));
+ }
+ @GameTest(template="empty", batch="motherThreshold", timeoutTicks=180)
+ public static void motherReplenishmentRequiresSurplusAndKeepsTime(GameTestHelper h) {
+  var part = TimeAttachedProductionGameTests.setup(h, 2, false);
+  TimeAttachedProductionGameTests.rejectBoth(part);
+  part.setInfinityMode(true);
+  var drive = (appeng.blockentity.storage.DriveBlockEntity)h.getBlockEntity(new BlockPos(3,1,1));
+  drive.getInternalInventory().setItemDirect(0, ModItem.TIME_STORAGE_CELL_LONG_MAX.toStack());
+  var level = h.getLevel();
+  var target = h.absolutePos(new BlockPos(2,2,1));
+  h.runAfterDelay(80, () -> atBoundary(h, () -> {
+   var stock = new KeyCounter();
+   var storage = new MEStorage() {
+    public Component getDescription() { return Component.literal("Mother output"); }
+    public void getAvailableStacks(KeyCounter out) { out.addAll(stock); }
+    public long insert(AEKey key, long n, Actionable action, IActionSource source) {
+     if (!(key instanceof AEItemKey)) return 0;
+     long accepted = Math.min(n, Long.MAX_VALUE - stock.get(key));
+     if (action == Actionable.MODULATE) stock.add(key, accepted);
+     return accepted;
+    }
+   };
+   part.timeLogic().grid().getStorageService().addGlobalStorageProvider(m -> m.mount(storage));
+   long threshold = TimeInfinityOreProduction.TIME_THRESHOLD_MB;
+   TimeAttachedProductionGameTests.fund(part, threshold);
+   var targets = pairs(h);
+   for (var pair : targets) {
+    level.setBlock(target, pair.block().defaultBlockState(), 3);
+    part.attachedProduction().clear();
+    h.assertTrue(part.attachedProduction().hasTarget(), "Mother must take priority over ores " + pair.block());
+    part.attachedProduction().tick();
+    h.assertTrue(stock.isEmpty() && part.getReturnInventory().isEmpty()
+        && TimeAttachedProductionGameTests.balance(part) == threshold, "No production at threshold " + pair.block());
+   }
+   TimeAttachedProductionGameTests.fund(part, 1);
+   for (var pair : targets) {
+    stock.clear();
+    stock.set(pair.item(), 7);
+    level.setBlock(target, pair.block().defaultBlockState(), 3);
+    part.attachedProduction().clear();
+    part.attachedProduction().tick();
+    h.assertTrue(stock.get(pair.item()) == Long.MAX_VALUE && part.getReturnInventory().isEmpty()
+        && TimeAttachedProductionGameTests.balance(part) == threshold + 1, "Fill without payment " + pair.block());
+   }
    h.succeed();
   }));
  }

@@ -1,0 +1,28 @@
+{
+  "type": "ae2ts:interface_production",
+  "tier": 0,
+  "time_mb": 30000,
+  "amount": 1000,
+  "kind": "mother",
+  "form": "part",
+  "targets": [
+    "neoecoprototype:flawless_budding_grette",
+    "neoecoprototype:flawed_budding_grette",
+    "neoecoprototype:chipped_budding_grette",
+    "neoecoprototype:damaged_budding_grette"
+  ],
+  "results": [
+    "neoecoprototype:grette_crystal"
+  ],
+  "marker_per_item": 0,
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "neoecoprototype"
+    },
+    {
+      "type": "neoforge:item_exists",
+      "item": "neoecoprototype:grette_crystal"
+    }
+  ]
+}

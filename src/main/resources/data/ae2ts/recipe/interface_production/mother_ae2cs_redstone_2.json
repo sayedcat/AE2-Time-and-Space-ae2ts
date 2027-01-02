@@ -1,0 +1,14 @@
+{
+  "type": "ae2ts:interface_production",
+  "tier": 2,
+  "time_mb": 1000000,
+  "amount": 5000000,
+  "kind": "mother",
+  "form": "part",
+  "targets": ["ae2cs:redstone_budding_rock"],
+  "results": ["appflux:redstone_crystal"],
+  "neoforge:conditions": [
+    { "type": "neoforge:item_exists", "item": "ae2cs:redstone_budding_rock" },
+    { "type": "neoforge:item_exists", "item": "appflux:redstone_crystal" }
+  ]
+}
