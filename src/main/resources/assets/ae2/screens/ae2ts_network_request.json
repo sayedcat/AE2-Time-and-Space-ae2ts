@@ -5,7 +5,7 @@
     "AE2TS_REQUEST_INPUT":{"left":10,"top":42},
     "AE2TS_REQUEST_OUTPUT":{"left":164,"top":42},
     "AE2TS_REQUEST_CACHE":{"left":12,"top":42},
-    "PLAYER_INVENTORY":{"left":79,"top":190,"grid":"BREAK_AFTER_9COLS"},
+    "PLAYER_INVENTORY":{"left":79,"top":194,"grid":"BREAK_AFTER_9COLS"},
     "PLAYER_HOTBAR":{"left":79,"top":248,"grid":"HORIZONTAL"}
   }
 }

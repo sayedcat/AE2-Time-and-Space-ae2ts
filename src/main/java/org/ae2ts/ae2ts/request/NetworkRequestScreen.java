@@ -9,6 +9,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
+import org.ae2ts.ae2ts.client.AeGuiTheme;
 import org.ae2ts.ae2ts.mixin.SlotPositionAccessor;
 import org.ae2ts.ae2ts.terminal.TerminalFlowDisplay;
 
@@ -87,11 +88,12 @@ public final class NetworkRequestScreen extends AEBaseScreen<NetworkRequestMenu>
             g.fill(x+159,y+25,x+160,y+153,0xff9ca7ad);
             for(int side=0;side<2;side++){g.fill(x+8+side*154,y+25,x+150+side*154,y+39,0xffb1c3c9);bar(g,x+149+side*154,y+42,108,offset[side],26);}
         }else{g.fill(x+8,y+25,x+312,y+39,0xffb1c3c9);bar(g,x+307,y+42,108,menu.cacheOffset,Math.max(0,menu.cacheSize-6));}
-        for(var slot:menu.slots){if(!slot.isActive())continue;
+        for(var slot:menu.slots){if(!slot.isActive()||slot.container instanceof Inventory)continue;
             g.fill(x+slot.x-1,y+slot.y-1,x+slot.x+17,y+slot.y+17,0xff777d83);
             g.fill(x+slot.x,y+slot.y,x+slot.x+17,y+slot.y+17,0xffeeeeee);
             g.fill(x+slot.x,y+slot.y,x+slot.x+16,y+slot.y+16,0xffa3a7aa);
         }
+        AeGuiTheme.inventory(g,menu,x,y);
     }
     private void bar(GuiGraphics g,int x,int y,int height,int value,int max){
         g.fill(x,y,x+5,y+height,0xff939aa1);int thumb=max==0?height:Math.max(12,height*6/(max+6));int top=y+(max==0?0:(height-thumb)*value/max);
