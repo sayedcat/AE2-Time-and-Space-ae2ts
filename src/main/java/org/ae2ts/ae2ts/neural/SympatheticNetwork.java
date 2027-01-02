@@ -30,8 +30,44 @@ public final class SympatheticNetwork {
         @Override public Type<? extends CustomPacketPayload> type(){return TYPE;}
     }
     private static int bounded(int n,int max){if(n<0||n>max)throw new IllegalArgumentException("Storage graph page limit");return n;}
-    public static void register(RegisterPayloadHandlersEvent event){event.registrar("1").playToClient(Update.TYPE,Update.CODEC,
-            (update,context)->{if(context.player().containerMenu instanceof SympatheticMenu menu)menu.receive(update);});}
+    public enum Outcome { RUNNING, DONE, LIMITED, NO_MATCH, STALE }
+    public record Flow(int from, int resource, int to, long amount) {}
+    /** Indices refer to the confirmed pre-transfer graph. No item data needs to be sent again. */
+    public record Progress(int menu, int revision, Outcome outcome, int transfers, List<Flow> flows)
+            implements CustomPacketPayload {
+        static final int MAX_FLOWS = 6;
+        static final Type<Progress> TYPE = new Type<>(ResourceLocation.parse("ae2ts:sympathetic_progress"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Progress> CODEC = StreamCodec.of((b, p) -> {
+            b.writeVarInt(p.menu);
+            b.writeVarInt(p.revision);
+            b.writeEnum(p.outcome);
+            b.writeVarInt(p.transfers);
+            b.writeVarInt(p.flows.size());
+            for (var f : p.flows) {
+                b.writeVarInt(f.from);
+                b.writeVarInt(f.resource);
+                b.writeVarInt(f.to);
+                b.writeVarLong(f.amount);
+            }
+        }, b -> {
+            int menu = b.readVarInt(), revision = b.readVarInt();
+            var outcome = b.readEnum(Outcome.class);
+            int count = b.readVarInt(), n = bounded(b.readVarInt(), MAX_FLOWS);
+            var flows = new ArrayList<Flow>(n);
+            for (int i = 0; i < n; i++) {
+                flows.add(new Flow(b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarLong()));
+            }
+            return new Progress(menu, revision, outcome, count, List.copyOf(flows));
+        });
+        @Override public Type<Progress> type() { return TYPE; }
+    }
+    public static void register(RegisterPayloadHandlersEvent event){
+        var registrar=event.registrar("1");
+        registrar.playToClient(Update.TYPE,Update.CODEC,
+            (update,context)->{if(context.player().containerMenu instanceof SympatheticMenu menu)menu.receive(update);});
+        registrar.playToClient(Progress.TYPE, Progress.CODEC,
+            (progress,context)->{if(context.player().containerMenu instanceof SympatheticMenu menu)menu.receive(progress);});
+    }
     public static void send(ServerPlayer player,int menu,int revision,StorageGraph graph){
         int node=0,link=0;
         var pages=new ArrayList<Update>();

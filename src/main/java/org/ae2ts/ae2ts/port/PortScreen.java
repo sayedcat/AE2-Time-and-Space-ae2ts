@@ -147,10 +147,12 @@ public final class PortScreen extends AbstractContainerScreen<PortMenu> {
             }
             if (inside(mx,my,122,y,50,18)) {
                 g.fill(123,y+1,171,y+17,0x55ffffff);
-                tips.add(stack==null ? tr("empty") : stack.what().getDisplayName());
-                tips.add(tr("tanks",stack==null ? "0 B" : stack.what().formatAmount(amount,AmountFormat.FULL)));
-                tips.add(Component.literal(amount+" mB"));
-                tips.add(tr(input ? "hint_input" : "hint_output"));
+                if (stack!=null && amount>0) {
+                    tips.add(stack.what().getDisplayName());
+                    tips.add(tr("tanks",stack.what().formatAmount(amount,AmountFormat.FULL)));
+                    tips.add(Component.literal(amount+" mB"));
+                    tips.add(tr(input ? "hint_input" : "hint_output"));
+                }
             }
         }
         right(g,tanks+"/6",172,27,HINT);
@@ -219,18 +221,12 @@ public final class PortScreen extends AbstractContainerScreen<PortMenu> {
                     g.renderOutline(x,sy,18,18,0xffdaffff);
                     g.fillGradient(net.minecraft.client.renderer.RenderType.guiOverlay(),x+1,sy+1,x+17,sy+17,
                             0x669cd3ff,0x669cd3ff,0);
-                    if (item!=null) tips.addAll(AEKeyRendering.getTooltip(item.what()));
-                    if (menu.held(slot)) tips.add(tr("held"));
                     if (config) {
+                        if (item!=null) tips.addAll(AEKeyRendering.getTooltip(item.what()));
+                        if (menu.held(slot)) tips.add(tr("held"));
                         if (manual && item!=null) tips.add(tr("configured",item.what().formatAmount(item.amount(),AmountFormat.FULL)));
                         tips.add(tr(manual ? "hint_config" : "hint_auto"));
                         if (manual) tips.add(tr("hint_container"));
-                    } else if (item!=null) {
-                        var available=menu.display(slot);
-                        if (manual) tips.add(tr("configured",item.what().formatAmount(item.amount(),AmountFormat.FULL)));
-                        if (!menu.online()) tips.add(tr("offline"));
-                        else if (available!=null && available.what().equals(item.what()))
-                            tips.add(tr("amount",available.what().formatAmount(available.amount(),AmountFormat.FULL)));
                     }
                 }
             }

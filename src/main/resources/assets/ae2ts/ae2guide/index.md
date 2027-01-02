@@ -28,8 +28,10 @@ AE2TS 可以把机器加工时收集的时间存进 ME 网络，用来加速生�
 
 ## ME 网络与库存管理
 
+- 用[轮询编码](pattern_cycle.md)切换样板里的原料。比如把木剑配方里的两块橡木木板一起换成金合欢木板。
 - [超时空控制器](spacetime_controller.md)可以查看联网设备。[AE脑机接口](brain_interface.md)提供随身合成 CPU。
 - 用[超时空库存管理终端](inventory_terminal.md)追踪物品去向，用[超时空网络访问点](network_access.md)限制存取数量。库存不足时，[超时空逻辑或与非门](logic_gate.md)可以自动下单。
+- [ME 交感神经单元](me_sympathetic_unit.md)能查看同一种资源分布在哪些存储元件里，也能把分散存放的资源合并起来。
 - [超时空IO端口](spacetime_io_port.md)负责在网络和存储盘之间转移资源。[宇宙奇点盘](cosmic_singularity_disc.md)可以同时存放物品、流体和时间。
 - [ME超越接口](surpass_interface.md)支持高速加工和资源补给。安装相应模组后，还可以用[反常种子与反常精华](anomalous_seed_essence.md)为网络补充 FE。
 

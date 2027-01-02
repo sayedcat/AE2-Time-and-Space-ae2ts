@@ -57,6 +57,8 @@ public final class TerminalPartitionClient {
     @SubscribeEvent public static void init(ScreenEvent.Init.Post event){
         if(!(event.getScreen() instanceof MEStorageScreen<?> screen)||!REPOS.containsKey(screen))return;
         bind(screen);
+        // The backpack owns its responsive search/partition row, including AE2's in-place style changes.
+        if(screen.getMenu() instanceof org.ae2ts.ae2ts.BrainInventoryMenu)return;
         var search=((TerminalPartitionToolbarAccessor)screen).ae2ts$searchField();
         var button=button(screen);
         // Reserve the search widget's left edge without covering the terminal title.

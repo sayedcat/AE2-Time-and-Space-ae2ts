@@ -146,6 +146,10 @@ dependencies {
     compileOnly files('build/create-embedded-api/META-INF/jarjar/ponder-neoforge-1.0.82+mc1.21.1.jar',
             'build/create-embedded-api/META-INF/jarjar/Registrate-MC1.21-1.3.0+67.jar',
             'build/create-embedded-api/META-INF/jarjar/flywheel-neoforge-1.21.1-1.0.6.jar').builtBy(unpackCreateApi)
+    // Cooling recipes are only inspected when Neo ECO AE is loaded.
+    compileOnly files('run/mods/neoecoae-21.3.1.jar')
+    // Optional AE chemical keys for ME networks with Applied Mekanistics.
+    compileOnly files('run/mods/Applied-Mekanistics-1.6.3.jar')
     // Optional long energy capabilities for the offline block-interface bridge; never bundled.
     compileOnly files('run/mods/Mekanism-1.21.1-10.7.19.85.jar', 'run/mods/FluxNetworks-1.21.1-8.0.0.jar')
     compileOnly files(fileTree("build/work-time-mods") { include "*.jar" })
